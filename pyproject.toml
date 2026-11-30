@@ -1,0 +1,6 @@
+[project]
+name = "multi-uav-coordination"
+version = "0.1.0"
+description = "Simulation-first multi-UAV corridor coordination"
+requires-python = ">=3.10"
+dependencies = []

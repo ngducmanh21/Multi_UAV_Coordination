@@ -1,0 +1,36 @@
+name: Codebase checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.17.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: python -m unittest discover -s tests
+      - run: python -m core --run-id ci-smoke
+      - name: Check generated output
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          p = Path('runs/ci-smoke')
+          run = json.loads((p/'run.json').read_text())
+          with (p/'telemetry.csv').open() as f:
+              rows = list(csv.DictReader(f))
+          assert len(rows) == len(run['telemetry']) == 98
+          assert run['metrics']['minimum_separation_m'] >= 12
+          assert json.loads(Path('web/run.json').read_text()) == run
+          PY

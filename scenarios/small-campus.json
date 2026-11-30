@@ -1,0 +1,9 @@
+{
+  "schema_version":"1.0", "name":"Synthetic small campus — not surveyed UTC", "coordinate_frame":"ENU",
+  "origin":{"lon_lat_height":[105.803,21.028,0],"height_reference":"WGS84 ellipsoid; illustrative anchor only"},
+  "nodes":{"west":[-100,0,35],"center":[0,0,35],"east":[100,0,35],"south":[0,-100,35],"north":[0,100,35]},
+  "edges":[["west","center"],["center","east"],["south","center"],["center","north"]],
+  "obstacles":[{"id":"B1","min":[-85,20,0],"max":[-25,80,50]},{"id":"B2","min":[25,20,0],"max":[80,75,25]},{"id":"B3","min":[25,-80,0],"max":[75,-25,45]},{"id":"B4","min":[-75,-75,0],"max":[-25,-25,20]}],
+  "rules":{"separation_m":12,"obstacle_clearance_m":5,"max_delay_s":120,"pickup_s":3,"delivery_s":3,"sample_step_s":1},
+  "missions":[{"uav_id":"UAV-01","start":"west","goal":"east","speed_mps":5,"priority":2},{"uav_id":"UAV-02","start":"south","goal":"north","speed_mps":5,"priority":1}]
+}
