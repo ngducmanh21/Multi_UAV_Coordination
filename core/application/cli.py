@@ -10,7 +10,7 @@ from ..evaluation.metrics import summarize
 
 def main():
     parser = argparse.ArgumentParser(description='Run an offline multi-UAV scenario')
-    parser.add_argument('--scenario',default='scenarios/small-campus.json')
+    parser.add_argument('--scenario',default='scenarios/examples/small-campus.json')
     parser.add_argument('--run-id',default='demo-001')
     args = parser.parse_args()
     if not args.run_id or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.run_id):

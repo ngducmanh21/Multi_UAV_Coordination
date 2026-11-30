@@ -32,8 +32,8 @@ Không làm LOD 300 nội thất cho nhiệm vụ bay ngoài trời. Chưa có m
 - `CampusLayer`: vật cản và cạnh hành lang từ scenario.
 - `UavLayer`: vị trí theo thời gian, nhãn và vệt bay.
 - `PlaybackControls`: phát/dừng, về đầu và đồng hồ.
-- `app.js`: tải run, chuyển ENU, ghép các component.
+- `app/bootstrap.js`: tải run, chuyển ENU, ghép các component.
 
 Theo phạm vi hiện tại, dừng ở codebase/component và ví dụ kết nối nhỏ. Không mở rộng thuật toán hoặc dữ liệu thật trước khi chốt thiết kế với nhóm.
 
-Cây thư mục chi tiết và nguyên tắc phụ thuộc: [core/README.md](../core/README.md).
+Cây thư mục chi tiết và nguyên tắc phụ thuộc: [core/README.md](../../core/README.md).

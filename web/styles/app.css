@@ -1,0 +1,15 @@
+html,body{height:100%;width:100%;overflow:hidden}
+*{box-sizing:border-box}
+body{display:flex;flex-direction:column;margin:0;background:#10232d;color:#eff9f7;font:15px system-ui}
+header{padding:18px 24px;display:flex;align-items:center;justify-content:space-between}
+h1{font-size:21px;margin:0}
+p{margin:7px 0;color:#b0c5cd}
+#viewer{flex:1;min-height:0;width:100%}
+header,footer{flex-shrink:0}
+header{gap:16px;flex-wrap:wrap}
+#metrics{white-space:nowrap}
+footer{flex-wrap:wrap;padding:12px 24px;display:flex;gap:20px;align-items:center}
+button{padding:9px 18px;border:0;border-radius:6px;background:#70dcc0;color:#10232d;cursor:pointer}
+#error{color:#ffb4a2}
+a{color:#70dcc0}
+

@@ -7,3 +7,4 @@ data/raw/*
 runs/*
 !runs/.gitkeep
 web/run.json
+!runs/README.md

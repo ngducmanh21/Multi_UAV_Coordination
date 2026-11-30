@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "python3 -m http.server 4180 --bind 127.0.0.1",
-    "check": "node scripts/check-js.mjs"
+    "check": "node scripts/checks/javascript.mjs"
   },
   "dependencies": {
     "cesium": "1.147.0"

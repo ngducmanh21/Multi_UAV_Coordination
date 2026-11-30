@@ -62,7 +62,7 @@ python3 --version
 node --version
 npm ci
 python3 -m unittest discover -s tests
-python3 -m core --scenario scenarios/small-campus.json --run-id demo-001
+python3 -m core --scenario scenarios/examples/small-campus.json --run-id demo-001
 npm start
 ```
 
@@ -75,7 +75,7 @@ git clone https://github.com/ngducmanh21/Multi_UAV_Coordination.git
 cd Multi_UAV_Coordination
 npm ci
 py -3 -m unittest discover -s tests
-py -3 -m core --scenario scenarios/small-campus.json --run-id demo-001
+py -3 -m core --scenario scenarios/examples/small-campus.json --run-id demo-001
 py -3 -m http.server 4180 --bind 127.0.0.1
 ```
 
@@ -97,7 +97,7 @@ Dùng `Ctrl+C` trong terminal để dừng server. Không có bước build fron
 ### Chạy lại với run mới
 
 ```bash
-python3 -m core --scenario scenarios/small-campus.json --run-id demo-002
+python3 -m core --scenario scenarios/examples/small-campus.json --run-id demo-002
 ```
 
 Sau đó tải lại trang. Không dùng lại ID đã tồn tại: CLI chủ động báo lỗi để bảo vệ kết quả cũ. ID chỉ gồm chữ ASCII, chữ số, `-`, `_`.
@@ -128,34 +128,59 @@ Multi_UAV_Coordination/
 │   └── evaluation/
 │       └── metrics.py           # Tổng hợp chỉ số mỗi run
 ├── web/
-│   ├── index.html          # Layout, tải Cesium cục bộ
-│   ├── app.js              # Ghép component, thời gian và chuyển tọa độ
-│   ├── components/
-│   │   ├── SceneViewer.js
-│   │   ├── CampusLayer.js
-│   │   ├── UavLayer.js
-│   │   └── PlaybackControls.js
-│   └── run.json            # Sinh tự động; không commit
+│   ├── README.md                    # Hợp đồng và cách ghép module frontend
+│   ├── index.html                   # HTML và điểm tải CSS/Cesium/app
+│   ├── app/bootstrap.js             # Ghép ứng dụng, hiển thị summary/lỗi
+│   ├── data/loadRun.js              # Đọc JSON kết quả qua HTTP
+│   ├── coordinates/localFrame.js    # Chuyển ENU sang ECEF theo origin
+│   ├── scene/SceneViewer.js         # Khởi tạo viewer và nền ellipsoid
+│   ├── layers/
+│   │   ├── campus/CampusLayer.js    # Vật cản hộp và mạng hành lang
+│   │   └── uav/UavLayer.js          # UAV, nhãn, vệt bay theo telemetry
+│   ├── playback/clock.js            # Khoảng thời gian và mốc replay
+│   ├── controls/PlaybackControls.js # Phát/dừng/về đầu, cập nhật đồng hồ
+│   ├── styles/app.css              # Bố cục, màu và kích thước UI
+│   └── run.json                    # Sinh tự động; không commit
 ├── scenarios/
-│   └── small-campus.json   # Kịch bản mẫu có thể chia sẻ trong Git
+│   ├── README.md                    # Cách thêm và chạy kịch bản
+│   └── examples/small-campus.json  # Ví dụ giả lập nhỏ dùng chung
 ├── schemas/
-│   ├── scenario.schema.json
-│   └── telemetry.schema.json
-├── tests/test_core.py
+│   ├── README.md                    # Phiên bản và cách sửa hợp đồng
+│   ├── scenario/scenario.schema.json   # Hợp đồng đầu vào mô phỏng
+│   └── telemetry/telemetry.schema.json # Hợp đồng một dòng telemetry
+├── tests/
+│   ├── README.md                    # Cách chạy và phạm vi kiểm thử
+│   ├── __init__.py                  # Package để discover test
+│   ├── geometry/test_geometry.py    # Giao/chạm vật cản
+│   ├── planning/test_planning.py    # Đường bay bị chặn
+│   ├── coordination/test_coordination.py # Separation và lịch
+│   ├── validation/test_validation.py     # Dữ liệu đầu vào lỗi
+│   └── telemetry/test_telemetry.py  # Trạng thái, khóa dòng
 ├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── DATA_SCHEMA.md
-│   ├── RULES.md
-│   └── TECH_STACK.md
-├── data/raw/               # Dữ liệu gốc cục bộ, không commit
-├── runs/<run_id>/          # Kết quả mỗi lần chạy, không commit
-├── .github/workflows/ci.yml
-├── CONTRIBUTING.md
-├── .editorconfig
-├── .gitignore
-├── package.json
-├── package-lock.json      # Khóa dependency frontend
-└── pyproject.toml          # Metadata và yêu cầu Python
+│   ├── README.md                    # Mục lục tài liệu theo nhóm
+│   ├── architecture/OVERVIEW.md     # Luồng dữ liệu và ranh giới module
+│   ├── data/CONTRACTS.md            # Trường dữ liệu, đơn vị, tọa độ
+│   ├── domain/COORDINATION_RULES.md # Quy tắc và giả định điều phối
+│   └── development/TECH_STACK.md    # Công cụ, phiên bản và trạng thái
+├── data/
+│   ├── README.md                    # Quy ước nguồn khảo sát/metadata
+│   └── raw/.gitkeep                 # Giữ folder; bỏ qua dữ liệu lớn
+├── runs/
+│   ├── README.md                    # Quy tắc lưu kết quả thí nghiệm
+│   ├── .gitkeep                     # Giữ folder trống trong Git
+│   └── <run_id>/                    # Sinh tự động; không commit
+│       ├── telemetry.csv           # Bảng vị trí và trạng thái
+│       └── run.json                # Scenario, plans, telemetry, metrics
+├── scripts/
+│   ├── README.md                    # Mục đích và cách chạy script
+│   └── checks/javascript.mjs        # Kiểm tra cú pháp frontend
+├── .github/workflows/ci.yml         # Test và smoke run trên GitHub
+├── CONTRIBUTING.md                 # Quy tắc code và đóng góp
+├── .editorconfig                   # Encoding, newline, indent
+├── .gitignore                      # Loại dữ liệu/cache/generated
+├── package.json                    # Lệnh npm và dependency frontend
+├── package-lock.json               # Khóa phiên bản dependency
+└── pyproject.toml                  # Metadata và yêu cầu Python
 ```
 
 `pyproject.toml` hiện là metadata; cách chạy được hỗ trợ là `python3 -m core` từ repo root, chưa đóng gói thành CLI cài toàn máy.
@@ -177,7 +202,7 @@ flowchart LR
 
 ### Python
 
-Mỗi thư mục con có `__init__.py`. Hướng phụ thuộc và nơi thêm tính năng được mô tả trong [core/README.md](core/README.md).
+Mỗi package Python con trong core và tests có `__init__.py` (cây thư mục lược bớt các file đánh dấu này). Hướng phụ thuộc và nơi thêm tính năng được mô tả trong [core/README.md](core/README.md).
 
 | Hàm | Đầu vào → đầu ra | Trách nhiệm |
 |---|---|---|
@@ -198,9 +223,9 @@ Core không phụ thuộc Cesium. Khi gọi trực tiếp ngoài CLI, bên gọi
 | `CampusLayer` | viewer, run, hàm chuyển tọa độ | Vẽ hộp và hành lang |
 | `UavLayer` | viewer, run, thời gian và chuyển tọa độ | Vị trí UAV, nhãn, vệt bay |
 | `PlaybackControls` | viewer, run, mốc thời gian | Nút và đồng hồ |
-| `app.js` | `web/run.json` | Khởi tạo và ghép các phần |
+| `app/bootstrap.js` | `web/run.json` | Khởi tạo và ghép các phần |
 
-Các component là ES module JavaScript, không dùng React/Vue. Bản đầu gắn một lần khi tải trang; chưa có lifecycle tháo/gắn lớp hay lựa chọn nhiều run. Viewer hiển thị kết quả, không tự quyết định điều phối hoặc kiểm tra an toàn.
+Chi tiết các thư mục web: [web/README.md](web/README.md). Các component là ES module JavaScript, không dùng React/Vue. Bản đầu gắn một lần khi tải trang; chưa có lifecycle tháo/gắn lớp hay lựa chọn nhiều run. Viewer hiển thị kết quả, không tự quyết định điều phối hoặc kiểm tra an toàn.
 
 ## 5. Dữ liệu và hệ tọa độ
 
@@ -240,7 +265,7 @@ Schema JSON nằm ở `schemas/`. Validator tại `core/validation/scenario.py` 
 
 ## 6. Cấu hình kịch bản
 
-Bắt đầu bằng sao chép `scenarios/small-campus.json` sang file mới rồi sửa:
+Bắt đầu bằng sao chép `scenarios/examples/small-campus.json` sang file mới rồi sửa:
 
 | Nhóm | Nội dung |
 |---|---|
@@ -276,7 +301,7 @@ Không thêm tên trường mới rồi kỳ vọng core tự hỗ trợ; phải
 
 Đây là baseline heuristic, chưa tối ưu tổng thời gian hoặc năng lượng, chưa tự đổi tuyến khi lịch thất bại. “Không tìm được lịch” không chứng minh mọi phương án đều vô nghiệm.
 
-UAV bắt đầu ở độ cao hành lang ngay tại t=0, kết thúc hiện diện sau giao hàng. Chưa có cất/hạ cánh hoặc đỗ sau nhiệm vụ. Quy tắc chi tiết: [RULES.md](docs/RULES.md).
+UAV bắt đầu ở độ cao hành lang ngay tại t=0, kết thúc hiện diện sau giao hàng. Chưa có cất/hạ cánh hoặc đỗ sau nhiệm vụ. Quy tắc chi tiết: [RULES.md](docs/domain/COORDINATION_RULES.md).
 
 ## 8. Kết quả và cách đọc
 
@@ -327,7 +352,7 @@ Các nhóm công việc dưới đây là ranh giới kỹ thuật đề xuất,
 |---|---|---|
 | Core / thuật toán | `core/`, `tests/` | Planner/scheduler có test và hợp đồng rõ |
 | Data / mô hình | `schemas/`, `scenarios/`, importer tương lai | Metadata tọa độ, mesh hiển thị, vật cản kiểm tra |
-| Viewer | `web/components/` | Component đọc cùng run/schema |
+| Viewer | `web/layers/ và web/controls/` | Component đọc cùng run/schema |
 | Tích hợp / tài liệu | CLI, docs, CI | Quy trình chạy tái lập từ máy mới |
 
 Quy trình một thay đổi:
@@ -389,10 +414,10 @@ Thứ tự mở rộng đề xuất sau khi nhóm chốt khung:
 
 ## 14. Tài liệu và giấy phép
 
-- [Kiến trúc](docs/ARCHITECTURE.md)
-- [Schema và tọa độ](docs/DATA_SCHEMA.md)
-- [Quy tắc điều phối](docs/RULES.md)
-- [Stack và nguồn chính thức](docs/TECH_STACK.md)
+- [Kiến trúc](docs/architecture/OVERVIEW.md)
+- [Schema và tọa độ](docs/data/CONTRACTS.md)
+- [Quy tắc điều phối](docs/domain/COORDINATION_RULES.md)
+- [Stack và nguồn chính thức](docs/development/TECH_STACK.md)
 - [Quy ước đóng góp](CONTRIBUTING.md)
 
 CesiumJS đang khóa ở `1.147.0` trong package/lockfile. Tài liệu chính thức: [CesiumJS](https://cesium.com/learn/cesiumjs-learn/cesiumjs-quickstart/) và [IfcOpenShell geometry processing](https://docs.ifcopenshell.org/ifcopenshell-python/geometry_processing.html).

@@ -14,7 +14,7 @@ Mỗi dòng: một UAV, một thời điểm mô phỏng. Khóa duy nhất `(run
 
 CSV UTF-8, dấu phẩy, dòng đầu tên cột. Chu kỳ mặc định 1 giây, thêm thời điểm chuyển trạng thái chính xác nên không luôn cách đều. Tọa độ giữ số thực. Completed chỉ tại điểm cuối; sau đó UAV không còn hiện diện trong mô phỏng.
 
-`schemas/telemetry.schema.json` mô tả từng dòng. Validation khóa duy nhất/thứ tự thời gian là quy tắc liên dòng, không thể chỉ dùng schema từng dòng.
+`schemas/telemetry/telemetry.schema.json` mô tả từng dòng. Validation khóa duy nhất/thứ tự thời gian là quy tắc liên dòng, không thể chỉ dùng schema từng dòng.
 
 ## Scenario và run
 
