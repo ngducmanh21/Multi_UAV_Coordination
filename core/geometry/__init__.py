@@ -1,0 +1,1 @@
+"""Spatial intersection primitives."""

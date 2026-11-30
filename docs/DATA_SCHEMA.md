@@ -18,7 +18,7 @@ CSV UTF-8, dấu phẩy, dòng đầu tên cột. Chu kỳ mặc định 1 giây
 
 ## Scenario và run
 
-Scenario có schema_version, coordinate_frame, origin, nodes, edges, obstacles, rules, missions. `core/validation.py` kiểm tra thêm tham chiếu và khoảng giá trị. Các node là điểm hành lang; start/goal của mỗi nhiệm vụ phải khác nhau. Hộp obstacle có min < max trên cả ba trục.
+Scenario có schema_version, coordinate_frame, origin, nodes, edges, obstacles, rules, missions. `core/validation/scenario.py` kiểm tra thêm tham chiếu và khoảng giá trị. Các node là điểm hành lang; start/goal của mỗi nhiệm vụ phải khác nhau. Hộp obstacle có min < max trên cả ba trục.
 
 Run lưu bản sao scenario, plans (t0,t1,a,b,status), telemetry, metrics để tái lập. `minimum_separation_m` là cực tiểu liên tục giữa các cặp UAV hiện diện; một UAV thì null. `duration_s` là makespan; `total_delay_s` là tổng thời gian trì hoãn trước lấy hàng.
 

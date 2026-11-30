@@ -1,10 +1,12 @@
-import copy
 import json
 import unittest
 from pathlib import Path
-from core.planner import intersects, shortest_path
-from core.simulation import separation, simulate, telemetry
-from core.validation import validate
+from core.geometry.obstacles import intersects
+from core.planning.routes import shortest_path
+from core.coordination.separation import separation
+from core.coordination.scheduler import simulate
+from core.telemetry.sampling import telemetry
+from core.validation.scenario import validate
 
 class CoreTests(unittest.TestCase):
     def setUp(self):

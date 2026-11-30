@@ -108,10 +108,25 @@ Sau đó tải lại trang. Không dùng lại ID đã tồn tại: CLI chủ đ
 Multi_UAV_Coordination/
 ├── core/
 │   ├── __init__.py
-│   ├── __main__.py          # CLI: đọc scenario, gọi core, ghi kết quả
-│   ├── validation.py        # Kiểm tra dữ liệu và tham chiếu cơ bản
-│   ├── planner.py           # Dijkstra và giao đoạn thẳng/hộp vật cản
-│   └── simulation.py        # Quỹ đạo, scheduler, separation, telemetry
+│   ├── __main__.py              # Entry point ổn định: python -m core
+│   ├── application/
+│   │   └── cli.py               # Đọc file, ghép pipeline, lưu run
+│   ├── validation/
+│   │   └── scenario.py          # Kiểm tra đầu vào và tham chiếu
+│   ├── geometry/
+│   │   └── obstacles.py         # Giao đoạn thẳng/hộp có đệm
+│   ├── planning/
+│   │   └── routes.py            # Tìm đường trên graph hành lang
+│   ├── coordination/
+│   │   ├── scheduler.py         # Ưu tiên, thử trì hoãn, chọn lịch
+│   │   └── separation.py        # Khoảng cách liên tục giữa hai UAV
+│   ├── simulation/
+│   │   └── trajectory.py        # Đoạn quỹ đạo và nội suy vị trí
+│   ├── telemetry/
+│   │   ├── sampling.py          # Sinh bảng vị trí/trạng thái
+│   │   └── export.py            # Ghi CSV
+│   └── evaluation/
+│       └── metrics.py           # Tổng hợp chỉ số mỗi run
 ├── web/
 │   ├── index.html          # Layout, tải Cesium cục bộ
 │   ├── app.js              # Ghép component, thời gian và chuyển tọa độ
@@ -161,6 +176,8 @@ flowchart LR
 ```
 
 ### Python
+
+Mỗi thư mục con có `__init__.py`. Hướng phụ thuộc và nơi thêm tính năng được mô tả trong [core/README.md](core/README.md).
 
 | Hàm | Đầu vào → đầu ra | Trách nhiệm |
 |---|---|---|
@@ -219,7 +236,7 @@ CSV UTF-8, dấu phẩy, có header. Thời gian không phải thời gian mạn
 - `z` không mặc nhiên là độ cao trên mặt đất tại vị trí UAV. Chưa có địa hình thật.
 - Dữ liệu VN-2000/Hòn Dấu phải có quy trình chuyển hệ và datum cao độ trước khi nhập. Không coi cao độ Hòn Dấu là cao độ ellipsoid.
 
-Schema JSON nằm ở `schemas/`. Validator Python hiện kiểm tra các điều kiện nghiệp vụ cơ bản, **không thay thế đầy đủ JSON Schema**; lỗi thiếu trường có thể còn là `KeyError`. Chuẩn hóa lỗi đầu vào là việc cần làm trước khi nhận scenario từ bên ngoài.
+Schema JSON nằm ở `schemas/`. Validator tại `core/validation/scenario.py` hiện kiểm tra các điều kiện nghiệp vụ cơ bản, **không thay thế đầy đủ JSON Schema**; lỗi thiếu trường có thể còn là `KeyError`. Chuẩn hóa lỗi đầu vào là việc cần làm trước khi nhận scenario từ bên ngoài.
 
 ## 6. Cấu hình kịch bản
 

@@ -8,10 +8,13 @@ Luồng: scenario JSON → validate → Dijkstra trên hành lang không chạm 
 
 ## Ranh giới module
 
-- planner: mạng vô hướng, độ dài Euclid, hộp vật cản có đệm an toàn.
-- simulation: vận tốc hằng theo từng đoạn; đặt lịch ưu tiên và kiểm tra chuyển động tương đối.
-- validation: dữ liệu hữu hạn, định danh, quan hệ tham chiếu, tham số dương.
-- CLI: lưu kết quả, không ghi đè run cũ; không phải dịch vụ telemetry trực tiếp.
+- planning/routes: mạng vô hướng, độ dài Euclid, hộp vật cản có đệm an toàn.
+- simulation/trajectory: vận tốc hằng theo từng đoạn; dựng các đoạn bay và đoạn đứng yên.
+- coordination: đặt lịch ưu tiên và kiểm tra chuyển động tương đối.
+- telemetry: lấy mẫu trạng thái và xuất CSV.
+- evaluation: tổng hợp chỉ số separation, thời lượng và trì hoãn.
+- validation/scenario: dữ liệu hữu hạn, định danh, quan hệ tham chiếu, tham số dương.
+- application/cli: lưu kết quả, không ghi đè run cũ; không phải dịch vụ telemetry trực tiếp.
 - viewer: chỉ đọc kết quả; không tự sửa đường bay hoặc quyết định an toàn.
 
 ## Mở rộng theo giai đoạn
@@ -32,3 +35,5 @@ Không làm LOD 300 nội thất cho nhiệm vụ bay ngoài trời. Chưa có m
 - `app.js`: tải run, chuyển ENU, ghép các component.
 
 Theo phạm vi hiện tại, dừng ở codebase/component và ví dụ kết nối nhỏ. Không mở rộng thuật toán hoặc dữ liệu thật trước khi chốt thiết kế với nhóm.
+
+Cây thư mục chi tiết và nguyên tắc phụ thuộc: [core/README.md](../core/README.md).
