@@ -187,18 +187,7 @@ Multi_UAV_Coordination/
 
 ## 4. Kiến trúc và hợp đồng module
 
-```mermaid
-flowchart LR
-    S[Scenario JSON] --> V[Validation]
-    V --> P[Planner]
-    P --> C[Scheduler / kiểm tra separation]
-    C --> T[Telemetry + metrics]
-    T --> R[Run JSON / CSV]
-    R --> A[Web app]
-    A --> B[CampusLayer]
-    A --> U[UavLayer]
-    A --> K[PlaybackControls]
-```
+![Luồng dữ liệu mô phỏng đa UAV](docs/architecture/diagrams/pipeline.svg)
 
 ### Python
 

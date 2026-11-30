@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="title desc">
+<title id="title">Kiến trúc mô phỏng và hiển thị đa UAV</title>
+<desc id="desc">Scenario JSON qua Validation, Planner, Scheduler, Telemetry và metrics để tạo Run JSON và CSV. Web app đọc Run JSON và khởi tạo CampusLayer, UavLayer, PlaybackControls.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#648096" stroke-width="1.6"/></marker></defs>
+<rect width="1440" height="820" fill="#f5f8fc"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<text x="64" y="65" font-size="15" font-weight="700" letter-spacing="2" fill="#147d87">MULTI UAV COORDINATION</text>
+<text x="64" y="110" font-size="32" font-weight="700" fill="#163047">Luồng dữ liệu mô phỏng</text>
+<text x="64" y="145" font-size="17" fill="#597084">Từ kịch bản đầu vào đến phát lại UAV trên trình duyệt</text>
+<rect x="40" y="184" width="1360" height="260" rx="22" fill="#ffffff" stroke="#dce5ee"/>
+<text x="66" y="224" font-size="17" font-weight="700" fill="#255980">01  /  XỬ LÝ MÔ PHỎNG</text>
+<text x="1374" y="224" font-size="14" text-anchor="end" fill="#708599">Python core</text>
+<rect x="40" y="480" width="1360" height="278" rx="22" fill="#ffffff" stroke="#dce5ee"/>
+<text x="66" y="520" font-size="17" font-weight="700" fill="#147d87">02  /  HIỂN THỊ &amp; PHÁT LẠI</text>
+<text x="1374" y="520" font-size="14" text-anchor="end" fill="#708599">CesiumJS · trình duyệt</text>
+<rect x="66" y="270" width="198" height="110" rx="13" fill="#f0f4f8" stroke="#c6d8ed"/>
+<text x="165.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Scenario JSON</text>
+<text x="165.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Kịch bản đầu vào</text>
+<path d="M264 325 H281" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="286" y="270" width="198" height="110" rx="13" fill="#eaf2fc" stroke="#c6d8ed"/>
+<text x="385.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Validation</text>
+<text x="385.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Kiểm tra dữ liệu</text>
+<path d="M484 325 H501" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="506" y="270" width="198" height="110" rx="13" fill="#eaf2fc" stroke="#c6d8ed"/>
+<text x="605.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Planner</text>
+<text x="605.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Tìm đường bay</text>
+<path d="M704 325 H721" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="726" y="270" width="198" height="110" rx="13" fill="#eaf2fc" stroke="#c6d8ed"/>
+<text x="825.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Scheduler</text>
+<text x="825.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Điều phối &amp; kiểm tra</text>
+<text x="825.0" y="352" text-anchor="middle" font-size="14" fill="#536e83">khoảng cách UAV</text>
+<path d="M924 325 H941" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="946" y="270" width="198" height="110" rx="13" fill="#eaf2fc" stroke="#c6d8ed"/>
+<text x="1045.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Telemetry</text>
+<text x="1045.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Vị trí, trạng thái</text>
+<text x="1045.0" y="352" text-anchor="middle" font-size="14" fill="#536e83">&amp; metrics</text>
+<path d="M1144 325 H1161" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1166" y="270" width="198" height="110" rx="13" fill="#f0f4f8" stroke="#c6d8ed"/>
+<text x="1265.0" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Run JSON / CSV</text>
+<text x="1265.0" y="330" text-anchor="middle" font-size="14" fill="#536e83">Kết quả mô phỏng</text>
+<rect x="1065" y="566" width="245" height="112" rx="13" fill="#e6f6f3" stroke="#b8ded6"/>
+<text x="1187.5" y="598" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">Web app</text>
+<text x="1187.5" y="626" text-anchor="middle" font-size="14" fill="#536e83">Đọc Run JSON</text>
+<text x="1187.5" y="648" text-anchor="middle" font-size="14" fill="#536e83">Khởi tạo các component</text>
+<rect x="66" y="553" width="260" height="112" rx="13" fill="#e6f6f3" stroke="#b8ded6"/>
+<text x="196.0" y="585" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">CampusLayer</text>
+<text x="196.0" y="613" text-anchor="middle" font-size="14" fill="#536e83">Mô hình &amp; hành lang</text>
+<rect x="376" y="553" width="260" height="112" rx="13" fill="#e6f6f3" stroke="#b8ded6"/>
+<text x="506.0" y="585" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">UavLayer</text>
+<text x="506.0" y="613" text-anchor="middle" font-size="14" fill="#536e83">UAV, nhãn &amp; vệt bay</text>
+<rect x="686" y="553" width="260" height="112" rx="13" fill="#e6f6f3" stroke="#b8ded6"/>
+<text x="816.0" y="585" text-anchor="middle" font-size="18" font-weight="700" fill="#193b56">PlaybackControls</text>
+<text x="816.0" y="613" text-anchor="middle" font-size="14" fill="#536e83">Phát / dừng / thời gian</text>
+<path d="M1265 380 V460 H1187 V560" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1280" y="426" font-size="13" fill="#597084">Run JSON</text>
+<path d="M1187 678 V709 H196 M506 709 V687 M816 709 V687" fill="none" stroke="#648096" stroke-width="2"/>
+<path d="M196 709 V671" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M506 709 V671" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M816 709 V671" fill="none" stroke="#648096" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="720" y="796" text-anchor="middle" font-size="14" fill="#708599">Dữ liệu phát sinh từ mô phỏng · Không kết nối UAV thật trong giai đoạn này</text></g></svg>
