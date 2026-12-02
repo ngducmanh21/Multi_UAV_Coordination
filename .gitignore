@@ -8,3 +8,7 @@ runs/*
 !runs/.gitkeep
 web/run.json
 !runs/README.md
+
+dist/
+.vercel/
+.vercel

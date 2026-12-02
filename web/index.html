@@ -1,5 +1,160 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Multi UAV · Simulation Lab</title>
-<link rel="stylesheet" href="../node_modules/cesium/Build/Cesium/Widgets/widgets.css">
-<link rel="stylesheet" href="styles/app.css">
-<header><div><h1>Multi UAV / Simulation Lab</h1><p>Bản đồ giả lập · ENU / mét · Dữ liệu phát sinh từ mô phỏng</p></div><span id="metrics">Đang tải…</span></header><div id="viewer"></div><footer><button id="play">Phát / Dừng</button><button id="reset">Về đầu</button><span id="time"></span><span id="error"></span></footer>
-<script src="../node_modules/cesium/Build/Cesium/Cesium.js"></script><script type="module" src="app/bootstrap.js"></script></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>UAV Delivery Control Center</title>
+    <link
+      rel="stylesheet"
+      href="../node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+    />
+    <link rel="stylesheet" href="styles/app.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        ><em>✣</em
+        ><span
+          >UAV Delivery Control Center<small
+            >CAMPUS LOGISTICS NETWORK</small
+          ></span
+        ></a
+      >
+      <nav>
+        <button class="active" data-view="map">⌂ Live Map</button
+        ><button data-view="missions">◇ Missions</button
+        ><button data-view="fleet">✣ Fleet</button
+        ><button data-view="orders">▤ Orders</button
+        ><button data-view="analytics">▥ Analytics</button>
+      </nav>
+      <span class="online"
+        ><i class="status-dot"></i> All systems operational</span
+      ><button
+        id="activity-toggle"
+        aria-label="Activity feed"
+        aria-expanded="false"
+      >
+        <span class="notification-dot"></span></button
+      ><span class="avatar">OP</span>
+    </header>
+    <main>
+      <div id="viewer"></div>
+      <div id="scene-loading" role="status">
+        <span class="loading-orbit"></span
+        ><strong>Preparing your airspace</strong
+        ><small>Connecting campus, aircraft and deliveries</small>
+      </div>
+      <div class="map-heading">
+        <small>UTC CAMPUS / DELIVERY NETWORK</small>
+        <h1>Campus, connected.</h1>
+        <div>
+          <select id="layers" aria-label="Map layers">
+            <option value="all">▱ Campus · All layers</option>
+            <option value="routes">Flight corridors</option>
+            <option value="buildings">Campus buildings</option></select
+          ><span class="demo"><i class="status-dot"></i> DEMO MODE</span>
+        </div>
+      </div>
+      <div id="weather-strip">
+        <span data-weather="sun"></span><strong>26°</strong
+        ><span class="weather-divider"></span><span data-weather="wind"></span
+        ><span>2.4 m/s <small>NE</small></span
+        ><span class="weather-quality">Good to fly</span>
+      </div>
+      <section id="activity-popover" hidden aria-label="Activity feed">
+        <div class="activity-title">
+          <strong>Activity feed</strong><span class="demo-chip">DEMO</span>
+        </div>
+        <article>
+          <i class="status-dot"></i>
+          <div>
+            <b>All flight corridors clear</b>
+            <p>Campus airspace check completed.</p>
+            <small>Just now</small>
+          </div>
+        </article>
+        <article>
+          <i class="status-dot blue"></i>
+          <div>
+            <b>Four deliveries scheduled</b>
+            <p>Lab supplies, books and campus essentials.</p>
+            <small>2 minutes ago</small>
+          </div>
+        </article>
+        <article>
+          <i class="status-dot"></i>
+          <div>
+            <b>Fleet preflight complete</b>
+            <p>Battery, GPS and payload checks passed.</p>
+            <small>5 minutes ago</small>
+          </div>
+        </article>
+      </section>
+      <aside id="panel" aria-label="Fleet and operation">
+        <button
+          id="panel-toggle"
+          aria-expanded="false"
+          aria-controls="panel-body"
+        >
+          <span class="sheet-grip"></span
+          ><span class="sheet-label">View fleet details</span
+          ><span class="sheet-arrow">⌃</span>
+        </button>
+        <div class="panel-heading">
+          <div>
+            <small>CONTROL CENTER</small>
+            <h2>Fleet & Operation</h2>
+          </div>
+          <span class="live"><i class="status-dot"></i> Live demo</span
+          ><button id="close-panel" aria-label="Hide panel">×</button>
+        </div>
+        <div id="summary" class="summary"></div>
+        <div id="panel-body">
+          <div class="tabs">
+            <button data-view="fleet" class="active">✣ Fleet</button
+            ><button data-view="missions">◇ Missions</button
+            ><button data-view="orders">▤ Orders</button>
+          </div>
+          <div id="list"></div>
+          <section id="details"></section>
+          <div id="source" class="panel-foot">Loading simulation…</div>
+        </div>
+      </aside>
+      <button id="open-panel" hidden>✣ Fleet & Operation</button>
+      <div id="error" role="alert" hidden></div>
+      <div class="map-bottom">
+        <div class="view-controls">
+          <button id="home" aria-label="Reset camera">⌖</button>
+          <div>
+            <button id="mode-3d" class="active">3D</button
+            ><button id="mode-2d">2D</button>
+          </div>
+          <button id="fullscreen" aria-label="Fullscreen">⛶</button>
+        </div>
+        <div class="legend">
+          <span>● Active corridors</span><span>ENU · meters</span>
+        </div>
+      </div>
+      <footer>
+        <button id="play" aria-label="Play simulation">▶</button
+        ><button id="reset" aria-label="Restart simulation">↺</button>
+        <div class="clock-label">MISSION REPLAY<span id="time"></span></div>
+        <input
+          id="scrubber"
+          type="range"
+          min="0"
+          max="100"
+          value="0"
+          step="any"
+          aria-label="Simulation time"
+        /><select id="speed" aria-label="Playback speed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option></select
+        ><small>Campus delivery network · Demo</small>
+      </footer>
+    </main>
+    <script src="../node_modules/cesium/Build/Cesium/Cesium.js"></script>
+    <script type="module" src="app/bootstrap.js"></script>
+  </body>
+</html>

@@ -30,3 +30,30 @@ Lớp mô hình thật có thể thêm tại `layers/campus/`; importer và xử
 ## Kiểm tra
 
 `npm run check` từ root kiểm tra cú pháp. Sau thay đổi UI, kiểm tra HTTP tải JS/CSS, không lỗi console, cảnh xuất hiện và nút phát/dừng/về đầu hoạt động. CI hiện không có browser/WebGL test tự động.
+
+## Delivery Control Center preview
+
+The frontend now includes a procedural Cesium campus, selectable UAVs, Fleet / Missions / Orders / Analytics views, route layers, 3D / overhead camera presets, and a playback scrubber with speed controls. All views describe simulation data; Orders are delivery requests derived from scenario missions, not an external order service.
+
+```sh
+npm ci
+npm start
+```
+
+Open http://127.0.0.1:4180/web/. The server uses Node.js and works on Windows without Python. If `web/run.json` is absent, the viewer loads a deterministic four-UAV visual preview from `data/demoRun.js`. This preview is illustrative and is not validated by the Python coordination solver. If a generated `run.json` exists, it takes precedence; invalid data displays an error rather than silently switching to the demo.
+
+Battery and cargo are unavailable in the existing telemetry contract and are shown as N/A / Not provided. Height is local ENU z, not height above terrain. Alerts are not evaluated in this UI. The 2D button is an overhead camera preset on the same 3D scene. Campus buildings and vegetation are procedural illustrations, not surveyed UTC assets.
+
+New files: `controls/Dashboard.js` binds the operational panels to the simulation clock; `data/demoRun.js` supplies the standalone preview; `scripts/serve.mjs` serves local assets without extra dependencies.
+
+Verification: `npm run check`; then check selection, play/pause, seek, reset, tabs, layer filters, camera reset, overhead view, panel visibility and narrow-screen scrolling in a WebGL-enabled browser.
+
+Responsive inspector: desktop width is capped at 320px. Below 900px it becomes a bottom sheet, initially collapsed to fleet totals; tap or swipe the handle to open/close details. Header and summary remain fixed while the panel body scrolls, with playback controls always outside the sheet. Camera reset centers the campus on narrow screens.
+
+Public demo: https://uav-delivery-utc.vercel.app/ (Vercel project: sonic-tin-gvy6baw, team: ndmcoder211005s-projects). This deployment was uploaded from the local build; Git auto-deploy is not connected yet. Rebuild with npm run build before deploying changes.
+
+## Polished demo presentation
+
+The preview includes deterministic mock order IDs, cargo, battery estimates, GPS/link quality, weather, an activity feed and daily analytics. These values are presentation data in `data/demoPresentation.js`, guarded by `run.preview`; they do not modify solver outputs or claim real UAV measurements. Imported runs retain unavailable battery/payload values. Fleet cards update in place during playback to preserve selection, focus and scroll. Demo playback starts automatically unless reduced motion is requested.
+
+Laptop layouts show the complete primary fleet card at 1366×768. Phone layouts use a 2×2 aircraft selector in the expandable bottom sheet. The campus includes a pond, plazas, rooftop solar arrays and destination markers; all geometry remains illustrative.

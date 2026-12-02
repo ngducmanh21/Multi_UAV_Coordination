@@ -79,7 +79,7 @@ py -3 -m core --scenario scenarios/examples/small-campus.json --run-id demo-001
 py -3 -m http.server 4180 --bind 127.0.0.1
 ```
 
-`npm start` sử dụng tên lệnh `python3`; Windows có thể dùng lệnh `py -3` phía trên thay thế.
+`npm start` dùng Node.js trên cả Windows, Linux và macOS. Lệnh `py -3 -m http.server` phía trên vẫn có thể dùng thay thế.
 
 ### Mở giao diện
 
@@ -412,3 +412,7 @@ Thứ tự mở rộng đề xuất sau khi nhóm chốt khung:
 CesiumJS đang khóa ở `1.147.0` trong package/lockfile. Tài liệu chính thức: [CesiumJS](https://cesium.com/learn/cesiumjs-learn/cesiumjs-quickstart/) và [IfcOpenShell geometry processing](https://docs.ifcopenshell.org/ifcopenshell-python/geometry_processing.html).
 
 Repo chưa chọn giấy phép phát hành cho mã nguồn của nhóm. Cần thống nhất trước khi công bố để bên ngoài tái sử dụng. Các dependency vẫn có giấy phép riêng; không xóa attribution của Cesium trong viewer.
+
+### Frontend control-center preview
+
+Run `npm ci` followed by `npm start`, then open http://127.0.0.1:4180/web/. `npm start` now uses the cross-platform Node server, so Python is only required to generate solver runs. When `web/run.json` is absent, a four-UAV illustrative demo loads automatically. See [web/README.md](web/README.md#delivery-control-center-preview) for UI features and data limitations.

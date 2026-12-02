@@ -1,0 +1,102 @@
+/** Presentation-only values for the explicitly marked demo; never solver telemetry. */
+export const demoFleet = [
+  {
+    order: "ORD-1045",
+    cargo: "Lab supplies",
+    weight: "2.5 kg",
+    battery: 91,
+    pilot: "Autonomous · A1",
+    recipient: "Research team",
+    zone: "B3",
+    signal: 98,
+  },
+  {
+    order: "ORD-1046",
+    cargo: "Student parcel",
+    weight: "1.2 kg",
+    battery: 82,
+    pilot: "Autonomous · A2",
+    recipient: "Residence desk",
+    zone: "D2",
+    signal: 96,
+  },
+  {
+    order: "ORD-1047",
+    cargo: "Library books",
+    weight: "1.8 kg",
+    battery: 88,
+    pilot: "Autonomous · A3",
+    recipient: "Library reception",
+    zone: "A1",
+    signal: 99,
+  },
+  {
+    order: "ORD-1048",
+    cargo: "Medical kit",
+    weight: "0.8 kg",
+    battery: 100,
+    pilot: "Autonomous · A4",
+    recipient: "Campus clinic",
+    zone: "E1",
+    signal: 100,
+  },
+];
+export function flightState(run, plan, t) {
+  const i = run.plans.indexOf(plan),
+    meta = run.preview ? demoFleet[i % 4] : null;
+  const end = plan.segments.at(-1)[1],
+    segment = plan.segments.find((s) => t >= s[0] && t < s[1]);
+  const moving = !!segment && segment[2].some((v, k) => v !== segment[3][k]);
+  const waiting = t < plan.delay_s,
+    complete = t >= end - 1e-6;
+  const status = complete
+    ? "Delivered"
+    : waiting
+      ? "Queued"
+      : moving
+        ? "Delivering"
+        : segment?.[4] === "delivery"
+          ? "Arriving"
+          : "Picking up";
+  const progress = waiting
+    ? 0
+    : complete
+      ? 100
+      : Math.max(
+          0,
+          Math.min(
+            99,
+            Math.floor(((t - plan.delay_s) / (end - plan.delay_s)) * 100),
+          ),
+        );
+  const ratio = segment
+    ? Math.max(0, Math.min(1, (t - segment[0]) / (segment[1] - segment[0])))
+    : 1;
+  const position = segment
+    ? segment[2].map((v, k) => v + (segment[3][k] - v) * ratio)
+    : plan.segments.at(-1)[3];
+  return {
+    meta,
+    end,
+    moving,
+    waiting,
+    complete,
+    status,
+    progress,
+    position,
+    speed: moving
+      ? Math.hypot(...segment[3].map((v, k) => v - segment[2][k])) /
+        (segment[1] - segment[0])
+      : 0,
+    battery: meta
+      ? Math.max(
+          20,
+          Math.round(
+            meta.battery - Math.max(0, Math.min(t, end) - plan.delay_s) * 0.075,
+          ),
+        )
+      : null,
+    remaining: complete ? 0 : Math.max(0, Math.ceil(end - t)),
+    stage: complete ? 3 : segment?.[4] === "delivery" ? 2 : moving ? 1 : 0,
+  };
+}

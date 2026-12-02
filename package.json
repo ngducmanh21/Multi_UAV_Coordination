@@ -2,8 +2,9 @@
   "name": "multi-uav-coordination-viewer",
   "private": true,
   "scripts": {
-    "start": "python3 -m http.server 4180 --bind 127.0.0.1",
-    "check": "node scripts/checks/javascript.mjs"
+    "start": "node scripts/serve.mjs",
+    "check": "node scripts/checks/javascript.mjs",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "cesium": "1.147.0"
