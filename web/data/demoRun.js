@@ -60,8 +60,10 @@ export function createDemoRun() {
   });
   const duration = Math.max(...plans.map((p) => p.segments.at(-1)[1]));
   const telemetry = [];
+  const sampleTimes = Array.from({ length: Math.ceil(duration) }, (_, i) => i);
+  sampleTimes.push(duration);
   for (const p of plans)
-    for (let t = 0; t <= Math.ceil(duration); t++) {
+    for (const t of sampleTimes) {
       const s =
         p.segments.find((s) => t >= s[0] && t < s[1]) ?? p.segments.at(-1);
       const f = Math.max(0, Math.min(1, (t - s[0]) / (s[1] - s[0])));
@@ -96,7 +98,7 @@ export function createDemoRun() {
     metrics: {
       duration_s: duration,
       minimum_separation_m: null,
-      total_delay_s: 24,
+      total_delay_s: plans.reduce((sum, plan) => sum + plan.delay_s, 0),
     },
   };
 }

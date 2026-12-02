@@ -75,7 +75,7 @@ nav {
   gap: 5px;
   margin: auto;
 }
-nav button {
+nav :is(button, .system-link) {
   background: none;
   color: #b7c5d9;
   border-radius: 8px;
@@ -83,7 +83,7 @@ nav button {
   font-size: 12px;
   font-weight: 600;
 }
-nav button.active {
+nav :is(button, .system-link).active {
   background: var(--blue);
   color: white;
   box-shadow: 0 5px 20px #0064ff35;
@@ -609,7 +609,7 @@ header {
 .brand em {
   font-size: 34px;
 }
-nav button {
+nav :is(button, .system-link) {
   padding: 11px 13px;
   white-space: nowrap;
 }
@@ -806,7 +806,7 @@ footer button {
   nav {
     margin-right: 0;
   }
-  nav button {
+  nav :is(button, .system-link) {
     padding: 11px 10px;
   }
   .map-heading h1 {
@@ -837,7 +837,7 @@ footer button {
     gap: 2px;
     margin-left: auto;
   }
-  nav button {
+  nav :is(button, .system-link) {
     min-height: 40px;
     padding: 10px 12px;
   }
@@ -986,7 +986,7 @@ footer button {
     padding: 0 8px;
     gap: 6px;
   }
-  nav button {
+  nav :is(button, .system-link) {
     font-size: 11px;
     padding: 9px 8px;
   }
@@ -1077,7 +1077,7 @@ header {
   font-size: 8px;
   letter-spacing: 2.1px;
 }
-nav button {
+nav :is(button, .system-link) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1087,11 +1087,11 @@ nav button {
     background 0.2s,
     box-shadow 0.2s;
 }
-nav button .icon {
+nav :is(button, .system-link) .icon {
   width: 17px;
   height: 17px;
 }
-nav button.active {
+nav :is(button, .system-link).active {
   background: #0969f1;
   border-color: #3689ff;
   box-shadow: 0 3px 12px #0064ff20;
@@ -1949,7 +1949,7 @@ footer button .icon {
   header {
     gap: 9px;
   }
-  nav button {
+  nav :is(button, .system-link) {
     padding: 10px 8px;
     gap: 5px;
   }
@@ -1972,7 +1972,7 @@ footer button .icon {
     margin-left: auto;
     margin-right: auto;
   }
-  nav button {
+  nav :is(button, .system-link) {
     padding: 10px;
     gap: 6px;
   }
@@ -2021,7 +2021,7 @@ footer button .icon {
     flex: 1;
     justify-content: space-around;
   }
-  nav button {
+  nav :is(button, .system-link) {
     padding: 7px 8px;
     flex-direction: column;
     gap: 3px;
@@ -2029,7 +2029,7 @@ footer button .icon {
     font-size: 8px;
     line-height: 11px;
   }
-  nav button .icon {
+  nav :is(button, .system-link) .icon {
     width: 16px;
     height: 16px;
   }
@@ -2191,4 +2191,8 @@ footer button .icon {
   .aircraft-name strong {
     white-space: nowrap;
   }
+}
+
+nav .system-link {
+  text-decoration: none;
 }

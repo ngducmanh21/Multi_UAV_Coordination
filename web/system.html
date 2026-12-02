@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>System Monitor · UAV Control Center</title>
+    <link rel="stylesheet" href="styles/system.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./">✣ <span>UAV Control Center</span></a>
+      <nav aria-label="Main navigation">
+        <a href="./">Live Map</a
+        ><a href="system.html" aria-current="page">System</a>
+      </nav>
+      <span class="operator">OP</span>
+    </header>
+    <main>
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">OPERATIONS / OBSERVABILITY</p>
+          <h1>System monitor<span class="pulse"></span></h1>
+          <p class="muted">Every aircraft. Every signal. One clear picture.</p>
+        </div>
+        <div class="heading-actions">
+          <span id="source" class="badge">Loading dataset</span
+          ><button id="export" disabled>↓ Export telemetry</button>
+        </div>
+      </div>
+      <p id="notice" class="notice" role="status">Loading simulation data…</p>
+      <section
+        class="metrics"
+        aria-label="System overview"
+        id="metrics"
+      ></section>
+      <div class="workspace">
+        <section class="card fleet">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">CONNECTED AIRCRAFT</p>
+              <h2>Fleet signals</h2>
+            </div>
+            <span id="fleet-count" class="badge"></span>
+          </div>
+          <div id="fleet"></div>
+          <div class="fleet-note">
+            <span class="pulse"></span> Dataset replay<br /><small
+              >No live hardware connection</small
+            >
+          </div>
+        </section>
+        <section class="card inspection">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">TELEMETRY INSPECTOR</p>
+              <h2 id="aircraft-title">Select aircraft</h2>
+            </div>
+            <span id="aircraft-status" class="badge"></span>
+          </div>
+          <div id="readings" class="readings"></div>
+          <div class="chart-head">
+            <h3>Flight profile</h3>
+            <label
+              >Signal
+              <select id="signal">
+                <option value="z">Altitude · m</option>
+                <option value="speed">Derived speed · m/s</option>
+                <option value="x">East · m</option>
+                <option value="y">North · m</option>
+              </select></label
+            >
+          </div>
+          <div id="chart" class="chart"></div>
+          <div class="chart-caption">
+            <span>ENU coordinates · relative to scenario origin</span
+            ><span id="sample-age"></span>
+          </div>
+          <details>
+            <summary>Inspect raw telemetry packet <span>JSON</span></summary>
+            <pre id="raw"></pre>
+          </details>
+        </section>
+        <section class="card pipeline">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">DATA PIPELINE</p>
+              <h2>Source health</h2>
+            </div>
+            <span class="badge">Local</span>
+          </div>
+          <div id="services"></div>
+          <div class="pipeline-note">
+            <strong>Know what is measured.</strong>
+            <p>
+              Dataset checks run in this browser. Server CPU, network latency,
+              battery and radio health require a live backend.
+            </p>
+          </div>
+        </section>
+      </div>
+      <section class="card logs">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">EVENT TIMELINE</p>
+            <h2>System logs <span id="log-count"></span></h2>
+          </div>
+          <button id="export-logs" disabled>↓ Export logs</button>
+        </div>
+        <div class="filters">
+          <label class="search-label"
+            >Search events<input
+              id="search"
+              type="search"
+              placeholder="Search aircraft, status or message…" /></label
+          ><label
+            >Severity<select id="level">
+              <option value="all">All levels</option>
+              <option value="INFO">Info</option>
+              <option value="WARN">Warning</option>
+            </select></label
+          ><label
+            >Aircraft<select id="log-uav">
+              <option value="all">All aircraft</option>
+            </select></label
+          ><span class="muted">Events up to replay time</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>TIME</th>
+                <th>LEVEL</th>
+                <th>SOURCE</th>
+                <th>MESSAGE</th>
+              </tr>
+            </thead>
+            <tbody id="logs"></tbody>
+          </table>
+        </div>
+        <p class="log-foot">
+          Events are derived from recorded telemetry transitions; they are not
+          server logs.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <div class="replay-label">
+        <span class="pulse"></span><strong>Dataset replay</strong>
+      </div>
+      <button id="play" disabled aria-label="Play replay">Play</button
+      ><button id="reset" disabled aria-label="Reset replay">↺</button
+      ><label class="timeline"
+        ><span id="time">0.0 / 0.0 s</span
+        ><input
+          id="scrubber"
+          aria-label="Replay time"
+          type="range"
+          min="0"
+          max="1"
+          step="any"
+          value="0"
+          disabled /></label
+      ><select id="rate" aria-label="Replay speed">
+        <option value="1">1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </footer>
+    <script type="module" src="app/system.js"></script>
+  </body>
+</html>

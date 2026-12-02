@@ -57,3 +57,9 @@ Public demo: https://uav-delivery-utc.vercel.app/ (Vercel project: sonic-tin-gvy
 The preview includes deterministic mock order IDs, cargo, battery estimates, GPS/link quality, weather, an activity feed and daily analytics. These values are presentation data in `data/demoPresentation.js`, guarded by `run.preview`; they do not modify solver outputs or claim real UAV measurements. Imported runs retain unavailable battery/payload values. Fleet cards update in place during playback to preserve selection, focus and scroll. Demo playback starts automatically unless reduced motion is requested.
 
 Laptop layouts show the complete primary fleet card at 1366×768. Phone layouts use a 2×2 aircraft selector in the expandable bottom sheet. The campus includes a pond, plazas, rooftop solar arrays and destination markers; all geometry remains illustrative.
+
+## System Monitor
+
+Open /system.html (or /web/system.html locally) for per-aircraft position and derived speed, signal history, raw telemetry JSON, playback and filterable transition events. Exports contain the selected aircraft or filtered events up to replay time. The page uses the same run.json loader and demo fallback as the map. Source health describes local dataset checks; live server logs, CPU, network, battery and radio metrics need a backend integration. No live monitoring connection is claimed.
+
+Run monitor model checks with: node --test scripts/checks/system.test.mjs
