@@ -8,7 +8,9 @@
   </head>
   <body>
     <header>
-      <a class="brand" href="./">✣ <span>UAV Control Center</span></a>
+      <a class="brand" href="./" aria-label="UAV Control Center home"
+        >✣ <span>UAV Control Center</span></a
+      >
       <nav aria-label="Main navigation">
         <a href="./">Live Map</a
         ><a href="system.html" aria-current="page">System</a>
@@ -18,9 +20,9 @@
     <main>
       <div class="page-heading">
         <div>
-          <p class="eyebrow">OPERATIONS / OBSERVABILITY</p>
-          <h1>System monitor<span class="pulse"></span></h1>
-          <p class="muted">Every aircraft. Every signal. One clear picture.</p>
+          <p class="eyebrow">CONTROL CENTER <span>/</span> SYSTEM</p>
+          <h1>System overview</h1>
+          <p class="muted">Inspect your fleet. Understand every signal.</p>
         </div>
         <div class="heading-actions">
           <span id="source" class="badge">Loading dataset</span
@@ -37,8 +39,8 @@
         <section class="card fleet">
           <div class="section-head">
             <div>
-              <p class="eyebrow">CONNECTED AIRCRAFT</p>
-              <h2>Fleet signals</h2>
+              <p class="eyebrow">AIRCRAFT</p>
+              <h2>Fleet directory</h2>
             </div>
             <span id="fleet-count" class="badge"></span>
           </div>
@@ -59,12 +61,12 @@
           </div>
           <div id="readings" class="readings"></div>
           <div class="chart-head">
-            <h3>Flight profile</h3>
+            <h3><span class="pulse"></span> Signal history</h3>
             <label
               >Signal
               <select id="signal">
                 <option value="z">Altitude · m</option>
-                <option value="speed">Derived speed · m/s</option>
+                <option value="speed" selected>Derived speed · m/s</option>
                 <option value="x">East · m</option>
                 <option value="y">North · m</option>
               </select></label

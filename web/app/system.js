@@ -1,4 +1,5 @@
 import { loadRun } from "../data/loadRun.js";
+import { icon } from "../controls/icons.js";
 import {
   buildMonitor,
   sampleAt,
@@ -24,6 +25,9 @@ function download(name, content, type = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 try {
+  document.querySelector(".brand").innerHTML =
+    icon("drone") +
+    "<span>UAV Control Center<small>UTC CAMPUS NETWORK</small></span>";
   const run = await loadRun(),
     model = buildMonitor(run),
     duration = Math.max(0, run.metrics.duration_s);
@@ -34,8 +38,8 @@ try {
     lastPaint = 0;
   $("source").textContent = run.preview ? "SIMULATED DATA" : "RECORDED RUN";
   $("notice").textContent = run.preview
-    ? "Demo workspace · Telemetry is simulated. Events are derived from dataset transitions. No live backend or aircraft is connected."
-    : "Recorded dataset · Replay of run.json. Events are derived from telemetry transitions; live service and hardware health are unavailable.";
+    ? "Preview environment · Simulated telemetry and derived events. No live aircraft connected."
+    : "Recorded environment · Dataset replay and derived events. No live hardware connection.";
   $("metrics").innerHTML = [
     ["Aircraft", model.ids.length, "Unique UAVs in this dataset"],
     [
@@ -51,8 +55,8 @@ try {
     ],
   ]
     .map(
-      ([label, value, note]) =>
-        `<article class="metric"><small>${escape(label)}</small><strong>${escape(value)}</strong><p>${escape(note)}</p></article>`,
+      ([label, value, note], i) =>
+        `<article class="metric"><span class="metric-icon">${icon(["drone", "chart", "clock", "bell"][i])}</span><div><small>${escape(label)}</small><strong>${escape(value)}</strong></div><p>${escape(note)}</p></article>`,
     )
     .join("");
   $("fleet-count").textContent = `${model.ids.length} UAVs`;
@@ -60,7 +64,7 @@ try {
     const button = document.createElement("button");
     button.className = "aircraft";
     button.dataset.uav = id;
-    button.innerHTML = `<span class="aircraft-icon">✣</span><span><strong>${escape(id)}</strong><small>Awaiting sample</small></span><span class="dot"></span>`;
+    button.innerHTML = `<span class="aircraft-icon">${icon("drone")}</span><span><strong>${escape(id)}</strong><small>Awaiting sample</small></span><span class="dot"></span>`;
     button.addEventListener("click", () => {
       selected = id;
       render();
@@ -129,16 +133,17 @@ try {
     let min = Math.min(...points.map((p) => p.v)),
       max = Math.max(...points.map((p) => p.v));
     if (max === min) {
-      min = Math.max(0, min - 5);
+      min -= 5;
       max += 5;
     }
-    const x = (t) => 45 + (t / Math.max(duration, 1)) * 515,
+    const width = Math.max(280, $("chart").clientWidth - 24);
+    const x = (t) => 45 + (t / Math.max(duration, 1)) * (width - 65),
       y = (v) => 125 - ((v - min) / (max - min)) * 105;
     const path = points
       .map((p) => `${x(p.t).toFixed(2)},${y(p.v).toFixed(2)}`)
       .join(" ");
     $("chart").innerHTML =
-      `<svg viewBox="0 0 580 155" role="img" aria-label="${escape(signal)} history up to ${time.toFixed(1)} seconds"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#448df7" stop-opacity=".18"/><stop offset="1" stop-color="#448df7" stop-opacity=".01"/></linearGradient></defs>${[0, 0.5, 1].map((f) => `<line x1="45" x2="560" y1="${20 + 105 * f}" y2="${20 + 105 * f}" stroke="#edf1f7" stroke-dasharray="3 4"/><text x="2" y="${24 + 105 * f}">${(max - (max - min) * f).toFixed(1)}</text>`).join("")}<polygon points="${x(points[0].t)},125 ${path} ${x(points.at(-1).t)},125" fill="url(#fill)"/><polyline points="${path}" fill="none" stroke="#3987f5" stroke-width="2.5" stroke-linejoin="round"/><line x1="${x(time)}" x2="${x(time)}" y1="15" y2="125" stroke="#8bb7f9" stroke-dasharray="4 4"/><circle cx="${x(points.at(-1).t)}" cy="${y(points.at(-1).v)}" r="4" fill="#3987f5" stroke="white" stroke-width="2"/><text x="45" y="148">0 s</text><text x="280" y="148">${num(duration / 2)} s</text><text x="520" y="148">${num(duration)} s</text></svg>`;
+      `<svg viewBox="0 0 ${width} 155" preserveAspectRatio="none" role="img" aria-label="${escape(signal)} history up to ${time.toFixed(1)} seconds"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#448df7" stop-opacity=".18"/><stop offset="1" stop-color="#448df7" stop-opacity=".01"/></linearGradient></defs>${[0, 0.5, 1].map((f) => `<line x1="45" x2="${width - 20}" y1="${20 + 105 * f}" y2="${20 + 105 * f}" stroke="#edf1f7" stroke-dasharray="3 4"/><text x="2" y="${24 + 105 * f}">${(max - (max - min) * f).toFixed(1)}</text>`).join("")}<polygon points="${x(points[0].t)},125 ${path} ${x(points.at(-1).t)},125" fill="url(#fill)"/><polyline points="${path}" fill="none" stroke="#3987f5" stroke-width="2.5" stroke-linejoin="round"/><line x1="${x(time)}" x2="${x(time)}" y1="15" y2="125" stroke="#8bb7f9" stroke-dasharray="4 4"/><circle cx="${x(points.at(-1).t)}" cy="${y(points.at(-1).v)}" r="4" fill="#3987f5" stroke="white" stroke-width="2"/><text x="45" y="148">0 s</text><text x="${width / 2}" y="148">${num(duration / 2)} s</text><text x="${width - 20}" text-anchor="end" y="148">${num(duration)} s</text></svg>`;
   }
   function render() {
     $("time").textContent = `${num(time)} / ${num(duration)} s`;
@@ -204,6 +209,9 @@ try {
     render();
   };
   $("signal").onchange = render;
+  new ResizeObserver(() =>
+    renderChart(model.streams.get(selected) ?? []),
+  ).observe($("chart"));
   for (const id of ["search", "level", "log-uav"])
     $(id).addEventListener("input", renderLogs);
   $("export").onclick = () =>
