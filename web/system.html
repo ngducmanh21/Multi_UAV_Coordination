@@ -38,6 +38,44 @@
         aria-label="System overview"
         id="metrics"
       ></section>
+      <details class="quick-guide" open>
+        <summary>
+          New here? Follow these 3 steps <span>Hide / show guide</span>
+        </summary>
+        <ol>
+          <li>
+            <button id="guide-aircraft">
+              <b>1</b
+              ><span
+                ><strong>Choose an aircraft</strong
+                ><small>Select a UAV in the fleet directory.</small></span
+              >
+            </button>
+          </li>
+          <li>
+            <button id="guide-replay">
+              <b>2</b
+              ><span
+                ><strong>Explore its flight</strong
+                ><small
+                  >Select a mission stage or use the replay bar below.</small
+                ></span
+              >
+            </button>
+          </li>
+          <li>
+            <button id="guide-events">
+              <b>3</b
+              ><span
+                ><strong>Check what happened</strong
+                ><small
+                  >Open Events. Select a timestamp to inspect telemetry.</small
+                ></span
+              >
+            </button>
+          </li>
+        </ol>
+      </details>
       <div class="workspace">
         <section class="card fleet">
           <div class="section-head">
@@ -57,54 +95,158 @@
         <section class="card inspection">
           <div class="section-head">
             <div>
-              <p class="eyebrow">TELEMETRY INSPECTOR</p>
+              <p class="eyebrow">AIRCRAFT DETAILS</p>
               <h2 id="aircraft-title">Select aircraft</h2>
             </div>
             <span id="aircraft-status" class="badge"></span>
           </div>
-          <div id="readings" class="readings"></div>
           <p id="mission-context" class="mission-context"></p>
-          <details class="schedule-panel" open>
-            <summary>
-              Mission &amp; schedule <span>Click a stage to replay</span>
-            </summary>
-            <div id="mission-facts" class="fact-grid"></div>
-            <div id="schedule-stages" class="schedule-stages"></div>
-            <p id="schedule-note" class="schedule-note"></p>
-          </details>
-          <div class="chart-head">
-            <h3><span class="pulse"></span> Signal history</h3>
-            <label
-              >Signal
-              <select id="signal">
-                <option value="z">Altitude · m</option>
-                <option value="speed" selected>Derived speed · m/s</option>
-                <option value="x">East · m</option>
-                <option value="y">North · m</option>
-              </select></label
-            >
-          </div>
-          <div id="chart" class="chart"></div>
-          <label class="sample-inspector"
-            >Inspect sample
-            <input
-              id="sample-picker"
-              type="range"
-              min="0"
-              max="0"
-              step="1"
-              value="0"
-              aria-label="Inspect chart sample"
-            /><output id="sample-value">No sample</output></label
+          <div
+            class="inspector-tabs"
+            role="tablist"
+            aria-label="Aircraft details"
           >
-          <div class="chart-caption">
-            <span>ENU coordinates · relative to scenario origin</span
-            ><span id="sample-age"></span>
+            <button
+              id="tab-mission"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-mission"
+            >
+              Mission
+            </button>
+            <button
+              id="tab-telemetry"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-telemetry"
+              tabindex="-1"
+            >
+              Telemetry
+            </button>
+            <button
+              id="tab-events"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-events"
+              tabindex="-1"
+            >
+              Events
+            </button>
           </div>
-          <details>
-            <summary>Inspect raw telemetry packet <span>JSON</span></summary>
-            <pre id="raw"></pre>
-          </details>
+          <div id="panel-mission" role="tabpanel" aria-labelledby="tab-mission">
+            <section class="schedule-panel">
+              <h3 class="schedule-title">
+                Mission schedule <small>Select a stage to pause there</small>
+              </h3>
+              <div id="mission-facts" class="fact-grid"></div>
+              <div id="schedule-stages" class="schedule-stages"></div>
+              <p id="schedule-note" class="schedule-note"></p>
+            </section>
+          </div>
+          <div
+            id="panel-telemetry"
+            role="tabpanel"
+            aria-labelledby="tab-telemetry"
+            hidden
+          >
+            <div id="readings" class="readings"></div>
+            <div class="chart-head">
+              <h3><span class="pulse"></span> Signal history</h3>
+              <label
+                >Signal
+                <select id="signal">
+                  <option value="z">Altitude · m</option>
+                  <option value="speed" selected>Derived speed · m/s</option>
+                  <option value="x">East · m</option>
+                  <option value="y">North · m</option>
+                </select></label
+              >
+            </div>
+            <div id="chart" class="chart"></div>
+            <label class="sample-inspector"
+              >Inspect sample
+              <input
+                id="sample-picker"
+                type="range"
+                min="0"
+                max="0"
+                step="1"
+                value="0"
+                aria-label="Inspect chart sample"
+              /><output id="sample-value">No sample</output></label
+            >
+            <div class="chart-caption">
+              <span>ENU coordinates · relative to scenario origin</span
+              ><span id="sample-age"></span>
+            </div>
+            <details>
+              <summary>Inspect raw telemetry packet <span>JSON</span></summary>
+              <pre id="raw"></pre>
+            </details>
+          </div>
+          <div
+            id="panel-events"
+            role="tabpanel"
+            aria-labelledby="tab-events"
+            hidden
+          >
+            <section class="card logs">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">EVENT TIMELINE</p>
+                  <h2>Event log <span id="log-count"></span></h2>
+                </div>
+                <button id="export-logs" disabled>↓ Export logs</button>
+              </div>
+              <div class="filters">
+                <label class="search-label"
+                  >Search events<input
+                    id="search"
+                    type="search"
+                    placeholder="Search aircraft, status or message…" /></label
+                ><label
+                  >Severity<select id="level">
+                    <option value="all">All levels</option>
+                    <option value="INFO">Info</option>
+                    <option value="WARN">Warning</option>
+                    <option value="ERROR">Error</option>
+                  </select></label
+                ><label
+                  >Aircraft<select id="log-uav">
+                    <option value="all">All aircraft</option>
+                  </select></label
+                ><label
+                  >Time window<select id="event-window">
+                    <option value="current">Up to replay time</option>
+                    <option value="all">Entire run</option>
+                  </select></label
+                >
+              </div>
+              <div class="log-context">
+                <span id="log-context"></span
+                ><button id="clear-filters">Reset filters</button>
+              </div>
+              <p id="jump-status" role="status" class="jump-status"></p>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>TIME</th>
+                      <th>LEVEL</th>
+                      <th>SOURCE</th>
+                      <th>MESSAGE</th>
+                    </tr>
+                  </thead>
+                  <tbody id="logs"></tbody>
+                </table>
+              </div>
+              <p class="log-foot">
+                Events are derived from recorded telemetry transitions; they are
+                not server logs. Select an event time to pause and inspect that
+                moment.
+              </p>
+            </section>
+          </div>
         </section>
         <section class="card pipeline">
           <div class="section-head">
@@ -115,7 +257,7 @@
             <span class="badge">Local</span>
           </div>
           <div id="services"></div>
-          <details open class="run-panel">
+          <details class="run-panel">
             <summary>Run configuration</summary>
             <dl id="run-facts"></dl>
           </details>
@@ -128,61 +270,6 @@
           </div>
         </section>
       </div>
-      <section class="card logs">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">EVENT TIMELINE</p>
-            <h2>Event log <span id="log-count"></span></h2>
-          </div>
-          <button id="export-logs" disabled>↓ Export logs</button>
-        </div>
-        <div class="filters">
-          <label class="search-label"
-            >Search events<input
-              id="search"
-              type="search"
-              placeholder="Search aircraft, status or message…" /></label
-          ><label
-            >Severity<select id="level">
-              <option value="all">All levels</option>
-              <option value="INFO">Info</option>
-              <option value="WARN">Warning</option>
-              <option value="ERROR">Error</option>
-            </select></label
-          ><label
-            >Aircraft<select id="log-uav">
-              <option value="all">All aircraft</option>
-            </select></label
-          ><label
-            >Time window<select id="event-window">
-              <option value="current">Up to replay time</option>
-              <option value="all">Entire run</option>
-            </select></label
-          >
-        </div>
-        <div class="log-context">
-          <span id="log-context"></span
-          ><button id="clear-filters">Reset filters</button>
-        </div>
-        <p id="jump-status" role="status" class="jump-status"></p>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>TIME</th>
-                <th>LEVEL</th>
-                <th>SOURCE</th>
-                <th>MESSAGE</th>
-              </tr>
-            </thead>
-            <tbody id="logs"></tbody>
-          </table>
-        </div>
-        <p class="log-foot">
-          Events are derived from recorded telemetry transitions; they are not
-          server logs. Select an event time to pause and inspect that moment.
-        </p>
-      </section>
     </main>
     <footer>
       <div class="replay-label">

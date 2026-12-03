@@ -27,6 +27,38 @@ function download(name, content, type = "application/json") {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function selectInspectorTab(name, focus = false) {
+  for (const tab of document.querySelectorAll('[role="tab"]')) {
+    const active = tab.id === "tab-" + name;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !active;
+    if (active && focus) tab.focus();
+  }
+}
+const inspectorTabs = [...document.querySelectorAll('[role="tab"]')];
+for (const [index, tab] of inspectorTabs.entries()) {
+  tab.onclick = () => selectInspectorTab(tab.id.slice(4));
+  tab.onkeydown = (event) => {
+    let next;
+    if (event.key === "ArrowRight") next = (index + 1) % inspectorTabs.length;
+    if (event.key === "ArrowLeft")
+      next = (index + inspectorTabs.length - 1) % inspectorTabs.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = inspectorTabs.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    selectInspectorTab(inspectorTabs[next].id.slice(4), true);
+  };
+}
+$("guide-aircraft").onclick = () =>
+  document.querySelector("#fleet button")?.focus();
+$("guide-replay").onclick = () => {
+  selectInspectorTab("mission", true);
+};
+$("guide-events").onclick = () => {
+  selectInspectorTab("events", true);
+};
 let failedRun;
 try {
   document.querySelector(".brand").innerHTML =
@@ -415,6 +447,7 @@ try {
     render();
     $("jump-status").textContent =
       "Paused at T+" + num(time) + " s · " + selected;
+    selectInspectorTab("telemetry", true);
     $("aircraft-title").scrollIntoView({
       block: "center",
       behavior: "instant",
@@ -500,6 +533,7 @@ try {
     $("metrics").innerHTML =
       '<div class="coordination warning"><strong>No schedule produced by this baseline</strong><p>This does not prove that every scheduling method is infeasible.</p></div>';
     $("aircraft-title").textContent = "No trajectory available";
+    selectInspectorTab("events");
     $("logs").innerHTML = failedRun.events
       .map(
         (e) =>
