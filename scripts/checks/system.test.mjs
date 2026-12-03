@@ -47,3 +47,25 @@ test("unsorted and missing telemetry remains explicit rather than fabricated", (
   assert.equal(speedAt(model.streams.get("a"), 1), null);
   assert.equal(model.events.filter((e) => e.level === "WARN").length, 2);
 });
+import {
+  operationState,
+  separationAssessment,
+  signalDomain,
+} from "../../web/data/systemModel.js";
+test("demo never claims verified separation and queued states use scheduled departure", () => {
+  const run = createDemoRun();
+  run.metrics.minimum_separation_m = 100;
+  run.scenario.rules = { separation_m: 12 };
+  assert.equal(separationAssessment(run).kind, "unknown");
+  const sample = { status: "pickup" };
+  assert.equal(operationState(run, "UAV-04", sample, 36), "Queued");
+  assert.equal(operationState(run, "UAV-04", sample, 74), "Picking up");
+  run.preview = false;
+  assert.equal(separationAssessment(run).kind, "pass");
+  run.metrics.minimum_separation_m = 4;
+  assert.equal(separationAssessment(run).kind, "warning");
+});
+test("speed chart remains nonnegative while coordinate charts preserve negative positions", () => {
+  assert.deepEqual(signalDomain([0, 0], "speed"), { min: 0, max: 5 });
+  assert.deepEqual(signalDomain([-100, -100], "x"), { min: -105, max: -95 });
+});

@@ -47,7 +47,13 @@ export function createDemoRun() {
   }));
   const plans = paths.map((path, i) => {
     let t = i === 3 ? 70 : i * 4;
-    const segments = [[0, t + 4, path[0], path[0], "pickup"]];
+    const segments =
+      t > 0
+        ? [
+            [0, t, path[0], path[0], "waiting"],
+            [t, t + 4, path[0], path[0], "pickup"],
+          ]
+        : [[0, 4, path[0], path[0], "pickup"]];
     t += 4;
     for (let j = 1; j < path.length; j++) {
       let end =

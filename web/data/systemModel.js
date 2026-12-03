@@ -70,6 +70,51 @@ export function speedAt(samples, index) {
     ? Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / dt
     : null;
 }
+export function operationState(run, id, sample, time) {
+  const plan = run.plans.find((p) => p.uav_id === id);
+  if (!sample) return "No data";
+  if (Number.isFinite(plan?.delay_s) && time < plan.delay_s) return "Queued";
+  return (
+    {
+      waiting: "Queued",
+      pickup: "Picking up",
+      flying: "In flight",
+      transit: "In flight",
+      delivery: "Delivering",
+      completed: "Completed",
+    }[sample.status] ??
+    sample.status ??
+    "Unknown"
+  );
+}
+export function separationAssessment(run) {
+  const minimum = run.metrics?.minimum_separation_m;
+  const required = run.scenario?.rules?.separation_m;
+  if (run.preview || !Number.isFinite(minimum) || !Number.isFinite(required))
+    return {
+      label: "Separation not evaluated",
+      detail: "No verified separation result is available for this run.",
+      kind: "unknown",
+    };
+  return {
+    label:
+      minimum >= required
+        ? "Separation requirement met"
+        : "Separation violation",
+    detail: `Reported minimum ${minimum.toFixed(1)} m · required ${required.toFixed(1)} m · full run`,
+    kind: minimum >= required ? "pass" : "warning",
+  };
+}
+export function signalDomain(values, signal) {
+  let min = Math.min(...values),
+    max = Math.max(...values);
+  if (min === max) {
+    min -= 5;
+    max += 5;
+  }
+  if (signal === "speed") min = 0;
+  return { min, max };
+}
 export function filterEvents(
   events,
   { time, level = "all", uav = "all", query = "" },

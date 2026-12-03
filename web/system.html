@@ -25,8 +25,11 @@
           <p class="muted">Inspect your fleet. Understand every signal.</p>
         </div>
         <div class="heading-actions">
-          <span id="source" class="badge">Loading dataset</span
-          ><button id="export" disabled>↓ Export telemetry</button>
+          <span id="source" class="badge">Loading dataset</span>
+          <div class="export-group">
+            <button id="export" disabled>↓ Export telemetry</button
+            ><small id="export-scope"></small>
+          </div>
         </div>
       </div>
       <p id="notice" class="notice" role="status">Loading simulation data…</p>
@@ -60,6 +63,7 @@
             <span id="aircraft-status" class="badge"></span>
           </div>
           <div id="readings" class="readings"></div>
+          <p id="mission-context" class="mission-context"></p>
           <div class="chart-head">
             <h3><span class="pulse"></span> Signal history</h3>
             <label
@@ -73,6 +77,18 @@
             >
           </div>
           <div id="chart" class="chart"></div>
+          <label class="sample-inspector"
+            >Inspect sample
+            <input
+              id="sample-picker"
+              type="range"
+              min="0"
+              max="0"
+              step="1"
+              value="0"
+              aria-label="Inspect chart sample"
+            /><output id="sample-value">No sample</output></label
+          >
           <div class="chart-caption">
             <span>ENU coordinates · relative to scenario origin</span
             ><span id="sample-age"></span>
@@ -104,7 +120,7 @@
         <div class="section-head">
           <div>
             <p class="eyebrow">EVENT TIMELINE</p>
-            <h2>System logs <span id="log-count"></span></h2>
+            <h2>Event log <span id="log-count"></span></h2>
           </div>
           <button id="export-logs" disabled>↓ Export logs</button>
         </div>
@@ -124,8 +140,18 @@
             >Aircraft<select id="log-uav">
               <option value="all">All aircraft</option>
             </select></label
-          ><span class="muted">Events up to replay time</span>
+          ><label
+            >Time window<select id="event-window">
+              <option value="current">Up to replay time</option>
+              <option value="all">Entire run</option>
+            </select></label
+          >
         </div>
+        <div class="log-context">
+          <span id="log-context"></span
+          ><button id="clear-filters">Reset filters</button>
+        </div>
+        <p id="jump-status" role="status" class="jump-status"></p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -141,7 +167,7 @@
         </div>
         <p class="log-foot">
           Events are derived from recorded telemetry transitions; they are not
-          server logs.
+          server logs. Select an event time to pause and inspect that moment.
         </p>
       </section>
     </main>

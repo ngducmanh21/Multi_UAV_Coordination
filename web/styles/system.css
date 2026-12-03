@@ -1088,3 +1088,216 @@ footer select {
     padding: 7px;
   }
 }
+/* Operational context and readable controls. */
+.coordination {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 20px;
+  margin: -12px 0 14px;
+  background: #fff8e8;
+  border-bottom: 1px solid #eadcba;
+  border-radius: 10px 10px 0 0;
+  color: #785e29;
+}
+.coordination strong {
+  font-size: 13px;
+}
+.coordination p {
+  font-size: 11px;
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+.coordination.pass {
+  background: #ecf8f1;
+  color: #236b4d;
+  border-color: #c9e7d5;
+}
+.coordination.warning {
+  background: #fff0ed;
+  color: #a33328;
+  border-color: #f0cbc4;
+}
+.export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: end;
+}
+.export-group small {
+  font-size: 11px;
+  color: #596e8b;
+}
+.mission-context {
+  margin: 0 22px 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f2f6fb;
+  color: #4f6582;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.sample-inspector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 14px;
+  background: #14273f;
+  color: #c1d2e8;
+  padding: 8px 16px;
+  font-size: 11px;
+}
+.sample-inspector input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #70afff;
+}
+.sample-inspector output {
+  font-family: "IBM Plex Mono", monospace;
+  white-space: nowrap;
+}
+.log-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px 10px;
+  font-size: 12px;
+  color: #536d8f;
+}
+.log-context button {
+  font-size: 11px;
+}
+.jump-status:empty {
+  display: none;
+}
+.jump-status {
+  font-size: 12px;
+  color: #256d55;
+  padding: 0 20px;
+}
+.event-jump {
+  font:
+    11px "IBM Plex Mono",
+    monospace;
+  color: #2869c8;
+  background: #edf4ff;
+  padding: 7px 8px;
+  white-space: nowrap;
+}
+.notice,
+.service p,
+.log-foot,
+.fleet-note small {
+  font-size: 11px;
+  color: #667b95;
+}
+.reading small,
+.metric small,
+.aircraft small,
+.filters label {
+  font-size: 12px;
+  color: #61738d;
+}
+.aircraft strong {
+  font-size: 13px;
+}
+.service strong {
+  font-size: 12px;
+}
+table {
+  font-size: 12px;
+}
+th {
+  font-size: 10px;
+  color: #61758f;
+}
+td:last-child {
+  color: #536a88;
+}
+.level {
+  font-size: 10px;
+}
+.chart text {
+  fill: #b1c4dd;
+}
+.chart-caption {
+  font-size: 10px;
+  color: #b1c4dd;
+}
+summary {
+  font-size: 12px;
+  color: #536d8c;
+}
+.badge {
+  font-size: 10px;
+}
+.filters {
+  flex-wrap: wrap;
+}
+.search-label {
+  min-width: 170px;
+}
+input[type="search"],
+select {
+  font-size: 12px;
+  min-height: 36px;
+}
+.pipeline-note {
+  font-size: 11px;
+  color: #647a95;
+}
+.table-scroll {
+  max-height: 260px;
+}
+.chart {
+  height: 160px;
+}
+@media (max-width: 700px) {
+  .coordination {
+    margin: 0;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+  .mission-context {
+    margin: 0 16px 14px;
+  }
+  .sample-inspector {
+    margin: 0 10px;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  .sample-inspector output {
+    flex-basis: 100%;
+  }
+  .readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .reading:nth-child(2) {
+    border: 0;
+  }
+  .reading strong {
+    font-size: 21px;
+  }
+  .metric small {
+    font-size: 10px;
+  }
+  .aircraft strong {
+    font-size: 12px;
+  }
+  .aircraft small {
+    font-size: 11px;
+  }
+  .log-context {
+    padding: 0 16px 10px;
+  }
+  .export-group small {
+    font-size: 10px;
+  }
+  .chart-caption {
+    font-size: 10px;
+  }
+}
