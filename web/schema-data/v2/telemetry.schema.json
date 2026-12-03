@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/telemetry.schema.json",
+  "title": "UAV telemetry v2",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "uav_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "x": {
+      "type": "number"
+    },
+    "y": {
+      "type": "number"
+    },
+    "z": {
+      "type": "number"
+    },
+    "status": {
+      "enum": [
+        "waiting",
+        "pickup",
+        "flying",
+        "delivery",
+        "completed"
+      ]
+    }
+  },
+  "required": [
+    "run_id",
+    "uav_id",
+    "time_s",
+    "x",
+    "y",
+    "z",
+    "status"
+  ],
+  "additionalProperties": false
+}

@@ -1,3 +1,4 @@
+import "./publish-schema.mjs";
 import {
   cpSync,
   mkdirSync,

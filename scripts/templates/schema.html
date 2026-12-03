@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Data schema · UAV Control Center</title>
+    <link rel="stylesheet" href="styles/system.css" />
+    <link rel="stylesheet" href="styles/schema.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        >✣ <span>UAV Control Center<small>UTC CAMPUS NETWORK</small></span></a
+      >
+      <nav aria-label="Điều hướng chính">
+        <a href="./">Live Map</a><a href="system.html">System</a
+        ><a href="schema.html" aria-current="page">Data schema</a>
+      </nav>
+    </header>
+    <main class="schema-page">
+      <section class="schema-intro">
+        <p class="eyebrow">DỮ LIỆU / ĐỀ XUẤT V2.0</p>
+        <h1>Schema dữ liệu mô phỏng UAV</h1>
+        <p>Chốt dữ liệu trước, lựa chọn phương pháp lập lịch sau.</p>
+        <p class="intro-note">
+          Hợp đồng JSON/CSV đã được hiện thực trong code. Đây là đề xuất để nhóm
+          và giảng viên rà soát, chưa phải thiết kế cơ sở dữ liệu SQL hay dữ
+          liệu từ UAV thật.
+        </p>
+        <a href="#dictionary" class="primary-link">Xem các bảng và trường ↓</a
+        ><a href="schema-data/SCHEMA_V2.md" download class="secondary-link"
+          >Tải tài liệu đầy đủ ↓</a
+        >
+      </section>
+      <section class="schema-baseline">
+        <div>
+          <span class="schema-tag">DỮ LIỆU THẦY CHO</span>
+          <h2>Bảng vị trí theo thời gian</h2>
+          <p>Mỗi dòng cho biết một UAV ở đâu, lúc nào và đang làm gì.</p>
+        </div>
+        <div class="field-chips">
+          <code>run_id</code><code>uav_id</code><code>time_s</code><code>x</code
+          ><code>y</code><code>z</code><code>status</code>
+        </div>
+        <p class="small-note">
+          “Thời gian” được chuẩn hóa thành <code>time_s</code> (giây từ đầu lượt
+          chạy). Đây là <strong>đầu ra mô phỏng</strong>, không phải toàn bộ đầu
+          vào để lập lịch.
+        </p>
+      </section>
+      <section aria-labelledby="flow-title">
+        <h2 id="flow-title">Dữ liệu đi qua hệ thống như thế nào?</h2>
+        <ol class="schema-flow">
+          <li>
+            <span>01 · ĐẦU VÀO</span><strong>Scenario + Mission</strong>
+            <p>Môi trường, nhiệm vụ, thời gian phục vụ và ràng buộc.</p>
+          </li>
+          <li>
+            <span>02 · KẾT QUẢ LẬP LỊCH</span><strong>Plan + Segment</strong>
+            <p>Tuyến bay, thời điểm bắt đầu và từng chặng hoạt động.</p>
+          </li>
+          <li>
+            <span>03 · MÔ PHỎNG & ĐÁNH GIÁ</span
+            ><strong>Telemetry + Event + Metrics</strong>
+            <p>Vị trí theo thời gian, sự kiện và chỉ số đánh giá.</p>
+          </li>
+        </ol>
+        <p class="small-note">
+          Run liên kết một bản sao scenario với cấu hình phương pháp và toàn bộ
+          kết quả. Các thực thể ngoài 7 cột telemetry là phần đề xuất bổ sung.
+        </p>
+      </section>
+      <section class="scope-note">
+        <h2>Phạm vi cần thống nhất trước khi chọn thuật toán</h2>
+        <p>
+          V2 hiện gán sẵn <strong>một nhiệm vụ cho mỗi UAV</strong>. Chưa có tự
+          phân công đơn, nhiều nhiệm vụ liên tiếp, quay về trạm hoặc sạc pin.
+          Baseline ưu tiên và trì hoãn chỉ dùng để kiểm tra luồng dữ liệu; chưa
+          phải phương pháp tối ưu hay phương pháp cuối cùng.
+        </p>
+        <p>
+          Cần chốt mục tiêu: giảm tổng chờ, giảm thời gian hoàn thành toàn bộ
+          hay đáp ứng hạn giao; sau đó quyết định quyền đổi tuyến và bộ kịch bản
+          dùng để so sánh.
+        </p>
+      </section>
+      <section id="dictionary">
+        <div class="dictionary-heading">
+          <div>
+            <p class="eyebrow">TỪ ĐIỂN DỮ LIỆU</p>
+            <h2>Bảng, trường và quan hệ</h2>
+          </div>
+          <button id="expand-all" type="button">Mở tất cả</button>
+        </div>
+        <label class="schema-search"
+          >Tìm trường hoặc nội dung<input
+            id="schema-search"
+            type="search"
+            placeholder="Ví dụ: deadline, run_id, separation…"
+        /></label>
+        <p id="search-status" role="status" class="small-note">
+          8 mục tài liệu · bấm tiêu đề để xem chi tiết
+        </p>
+        <div id="schema-sections"><!-- SCHEMA_SECTIONS --></div>
+      </section>
+      <section class="schema-downloads">
+        <h2>JSON Schema và dữ liệu mẫu</h2>
+        <p>
+          File hợp đồng dùng trong bộ kiểm tra của project. Những file này được
+          đồng bộ từ repo khi build website.
+        </p>
+        <div class="download-links"><!-- SCHEMA_DOWNLOADS --></div>
+        <div class="example-links">
+          <a href="schema-data/scenario-example.json" download
+            >Tải kịch bản đầu vào ↓</a
+          ><a href="schema-data/run-example.json" download
+            >Tải kết quả mô phỏng mẫu ↓</a
+          >
+        </div>
+      </section>
+      <p class="schema-footer">
+        Nguồn:
+        <a
+          href="https://github.com/ngducmanh21/Multi_UAV_Coordination/blob/main/docs/data/SCHEMA_V2.md"
+          >docs/data/SCHEMA_V2.md</a
+        >
+        · <a href="system.html">Mở System để xem dữ liệu theo schema →</a>
+      </p>
+    </main>
+    <script type="module" src="app/schema.js"></script>
+  </body>
+</html>

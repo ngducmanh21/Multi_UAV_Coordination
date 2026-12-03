@@ -1,0 +1,169 @@
+{
+  "schema_version": "2.0",
+  "name": "Synthetic small campus \u2014 not surveyed UTC",
+  "coordinate_frame": "ENU",
+  "origin": {
+    "lon_lat_height": [
+      105.803,
+      21.028,
+      0
+    ],
+    "height_reference": "WGS84 ellipsoid; illustrative anchor only"
+  },
+  "nodes": {
+    "west": [
+      -100,
+      0,
+      35
+    ],
+    "center": [
+      0,
+      0,
+      35
+    ],
+    "east": [
+      100,
+      0,
+      35
+    ],
+    "south": [
+      0,
+      -100,
+      35
+    ],
+    "north": [
+      0,
+      100,
+      35
+    ]
+  },
+  "edges": [
+    [
+      "west",
+      "center"
+    ],
+    [
+      "center",
+      "east"
+    ],
+    [
+      "south",
+      "center"
+    ],
+    [
+      "center",
+      "north"
+    ]
+  ],
+  "obstacles": [
+    {
+      "id": "B1",
+      "min": [
+        -85,
+        20,
+        0
+      ],
+      "max": [
+        -25,
+        80,
+        50
+      ]
+    },
+    {
+      "id": "B2",
+      "min": [
+        25,
+        20,
+        0
+      ],
+      "max": [
+        80,
+        75,
+        25
+      ]
+    },
+    {
+      "id": "B3",
+      "min": [
+        25,
+        -80,
+        0
+      ],
+      "max": [
+        75,
+        -25,
+        45
+      ]
+    },
+    {
+      "id": "B4",
+      "min": [
+        -75,
+        -75,
+        0
+      ],
+      "max": [
+        -25,
+        -25,
+        20
+      ]
+    }
+  ],
+  "rules": {
+    "separation_m": 12,
+    "obstacle_clearance_m": 5,
+    "max_delay_s": 120,
+    "pickup_s": 3,
+    "delivery_s": 3,
+    "sample_step_s": 1
+  },
+  "missions": [
+    {
+      "uav_id": "UAV-01",
+      "speed_mps": 5,
+      "priority": 2,
+      "mission_id": "mission-001",
+      "release_time_s": 0,
+      "deadline_s": null,
+      "pickup_duration_s": 3,
+      "delivery_duration_s": 3,
+      "start_node_id": "west",
+      "goal_node_id": "east"
+    },
+    {
+      "uav_id": "UAV-02",
+      "speed_mps": 5,
+      "priority": 1,
+      "mission_id": "mission-002",
+      "release_time_s": 0,
+      "deadline_s": null,
+      "pickup_duration_s": 3,
+      "delivery_duration_s": 3,
+      "start_node_id": "south",
+      "goal_node_id": "north"
+    }
+  ],
+  "scenario_id": "small-campus-v2",
+  "node_metadata": {
+    "west": {
+      "name": "West",
+      "kind": "hub"
+    },
+    "center": {
+      "name": "Center",
+      "kind": "junction"
+    },
+    "east": {
+      "name": "East",
+      "kind": "hub"
+    },
+    "south": {
+      "name": "South",
+      "kind": "hub"
+    },
+    "north": {
+      "name": "North",
+      "kind": "hub"
+    }
+  }
+}

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Data schema · UAV Control Center</title>
+    <link rel="stylesheet" href="styles/system.css" />
+    <link rel="stylesheet" href="styles/schema.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        >✣ <span>UAV Control Center<small>UTC CAMPUS NETWORK</small></span></a
+      >
+      <nav aria-label="Điều hướng chính">
+        <a href="./">Live Map</a><a href="system.html">System</a
+        ><a href="schema.html" aria-current="page">Data schema</a>
+      </nav>
+    </header>
+    <main class="schema-page">
+      <section class="schema-intro">
+        <p class="eyebrow">DỮ LIỆU / ĐỀ XUẤT V2.0</p>
+        <h1>Schema dữ liệu mô phỏng UAV</h1>
+        <p>Chốt dữ liệu trước, lựa chọn phương pháp lập lịch sau.</p>
+        <p class="intro-note">
+          Hợp đồng JSON/CSV đã được hiện thực trong code. Đây là đề xuất để nhóm
+          và giảng viên rà soát, chưa phải thiết kế cơ sở dữ liệu SQL hay dữ
+          liệu từ UAV thật.
+        </p>
+        <a href="#dictionary" class="primary-link">Xem các bảng và trường ↓</a
+        ><a href="schema-data/SCHEMA_V2.md" download class="secondary-link"
+          >Tải tài liệu đầy đủ ↓</a
+        >
+      </section>
+      <section class="schema-baseline">
+        <div>
+          <span class="schema-tag">DỮ LIỆU THẦY CHO</span>
+          <h2>Bảng vị trí theo thời gian</h2>
+          <p>Mỗi dòng cho biết một UAV ở đâu, lúc nào và đang làm gì.</p>
+        </div>
+        <div class="field-chips">
+          <code>run_id</code><code>uav_id</code><code>time_s</code><code>x</code
+          ><code>y</code><code>z</code><code>status</code>
+        </div>
+        <p class="small-note">
+          “Thời gian” được chuẩn hóa thành <code>time_s</code> (giây từ đầu lượt
+          chạy). Đây là <strong>đầu ra mô phỏng</strong>, không phải toàn bộ đầu
+          vào để lập lịch.
+        </p>
+      </section>
+      <section aria-labelledby="flow-title">
+        <h2 id="flow-title">Dữ liệu đi qua hệ thống như thế nào?</h2>
+        <ol class="schema-flow">
+          <li>
+            <span>01 · ĐẦU VÀO</span><strong>Scenario + Mission</strong>
+            <p>Môi trường, nhiệm vụ, thời gian phục vụ và ràng buộc.</p>
+          </li>
+          <li>
+            <span>02 · KẾT QUẢ LẬP LỊCH</span><strong>Plan + Segment</strong>
+            <p>Tuyến bay, thời điểm bắt đầu và từng chặng hoạt động.</p>
+          </li>
+          <li>
+            <span>03 · MÔ PHỎNG & ĐÁNH GIÁ</span
+            ><strong>Telemetry + Event + Metrics</strong>
+            <p>Vị trí theo thời gian, sự kiện và chỉ số đánh giá.</p>
+          </li>
+        </ol>
+        <p class="small-note">
+          Run liên kết một bản sao scenario với cấu hình phương pháp và toàn bộ
+          kết quả. Các thực thể ngoài 7 cột telemetry là phần đề xuất bổ sung.
+        </p>
+      </section>
+      <section class="scope-note">
+        <h2>Phạm vi cần thống nhất trước khi chọn thuật toán</h2>
+        <p>
+          V2 hiện gán sẵn <strong>một nhiệm vụ cho mỗi UAV</strong>. Chưa có tự
+          phân công đơn, nhiều nhiệm vụ liên tiếp, quay về trạm hoặc sạc pin.
+          Baseline ưu tiên và trì hoãn chỉ dùng để kiểm tra luồng dữ liệu; chưa
+          phải phương pháp tối ưu hay phương pháp cuối cùng.
+        </p>
+        <p>
+          Cần chốt mục tiêu: giảm tổng chờ, giảm thời gian hoàn thành toàn bộ
+          hay đáp ứng hạn giao; sau đó quyết định quyền đổi tuyến và bộ kịch bản
+          dùng để so sánh.
+        </p>
+      </section>
+      <section id="dictionary">
+        <div class="dictionary-heading">
+          <div>
+            <p class="eyebrow">TỪ ĐIỂN DỮ LIỆU</p>
+            <h2>Bảng, trường và quan hệ</h2>
+          </div>
+          <button id="expand-all" type="button">Mở tất cả</button>
+        </div>
+        <label class="schema-search"
+          >Tìm trường hoặc nội dung<input
+            id="schema-search"
+            type="search"
+            placeholder="Ví dụ: deadline, run_id, separation…"
+        /></label>
+        <p id="search-status" role="status" class="small-note">
+          8 mục tài liệu · bấm tiêu đề để xem chi tiết
+        </p>
+        <div id="schema-sections"><details class="schema-section" id="section-1" open><summary>1. Phạm vi và mục đích</summary><div class="section-body"><p>Giữ nguyên bảng thầy cung cấp: <code>run_id, uav_id, time_s, x, y, z, status</code>. Mỗi dòng mô tả một UAV ở đâu, tại thời điểm mô phỏng nào, đang làm gì. Bảng này là <strong>đầu ra</strong>. Đầu vào cho việc nghiên cứu lập lịch gồm môi trường, nhiệm vụ được gán sẵn, thời gian phục vụ, thời điểm phát hành nhiệm vụ, hạn hoàn thành và ràng buộc khoảng cách.</p><p>Luồng xử lý: scenario → lập đường/lập lịch → plans → mô phỏng → telemetry/events/metrics → bản đồ và System Monitor. Baseline ưu tiên và trì hoãn hiện có được giữ lại để kiểm tra hợp đồng; việc có schema chưa chứng minh baseline là phương pháp tối ưu hoặc phương pháp cuối cùng của đề tài.</p></div></details>
+<details class="schema-section" id="section-2" ><summary>2. Các thực thể và liên kết</summary><div class="section-body"><div class="schema-table" tabindex="0" role="region" aria-label="Bảng mô tả dữ liệu, có thể cuộn ngang"><table><thead><tr><th scope="col">Thực thể</th><th scope="col">Khóa</th><th scope="col">Liên kết</th></tr></thead><tbody><tr><td>Scenario</td><td>scenario_id</td><td>Nhiều nhiệm vụ, node, hành lang, vật cản</td></tr><tr><td>Mission</td><td>mission_id trong scenario</td><td>Một UAV được gán sẵn; hai node lấy/giao</td></tr><tr><td>Run</td><td>run_id</td><td>Một bản sao scenario; thông tin phương pháp và kết quả</td></tr><tr><td>Plan</td><td>(run_id, plan_id)</td><td>Một mission và một UAV</td></tr><tr><td>Segment</td><td>(run_id, plan_id, segment_id)</td><td>Một khoảng hoạt động trong plan</td></tr><tr><td>Telemetry</td><td>(run_id, uav_id, time_s)</td><td>Vị trí/trạng thái theo plan</td></tr><tr><td>Event</td><td>(run_id, event_id)</td><td>Có thể gắn với UAV/mission hoặc toàn run</td></tr></tbody></table></div><p>Một UAV chỉ nhận một nhiệm vụ trong mỗi scenario của phiên bản này. Bài toán tự phân công đơn cho UAV, nhiều nhiệm vụ nối tiếp, quay về trạm và sạc pin chưa được triển khai.</p></div></details>
+<details class="schema-section" id="section-3" ><summary>3. Dictionary: đầu vào scenario</summary><div class="section-body"><div class="schema-table" tabindex="0" role="region" aria-label="Bảng mô tả dữ liệu, có thể cuộn ngang"><table><thead><tr><th scope="col">Trường</th><th scope="col">Kiểu / đơn vị</th><th scope="col">Ý nghĩa</th></tr></thead><tbody><tr><td>schema_version</td><td>string = 2.0</td><td>Phiên bản hợp đồng</td></tr><tr><td>scenario_id, name</td><td>string</td><td>Mã và tên kịch bản</td></tr><tr><td>coordinate_frame</td><td>ENU</td><td>Hệ tọa độ cục bộ</td></tr><tr><td>origin.lon_lat_height</td><td>[độ, độ, mét]</td><td>Kinh độ, vĩ độ, cao ellipsoid WGS84</td></tr><tr><td>origin.height_reference</td><td>string</td><td>Mô tả mốc cao độ</td></tr><tr><td>nodes</td><td>map ID → [x,y,z]</td><td>Tọa độ node, mét</td></tr><tr><td>node_metadata</td><td>map ID → {name,kind}</td><td>Tên hiển thị; loại pickup/delivery/junction/hub; có thể rỗng</td></tr><tr><td>edges</td><td>mảng [node_a,node_b]</td><td>Hành lang hai chiều</td></tr><tr><td>obstacles</td><td>mảng {id,min,max}</td><td>Hộp vật cản ENU</td></tr><tr><td>rules.separation_m</td><td>number &gt; 0, m</td><td>Khoảng cách tâm UAV yêu cầu</td></tr><tr><td>rules.obstacle_clearance_m</td><td>number &gt; 0, m</td><td>Đệm vật cản theo từng trục</td></tr><tr><td>rules.max_delay_s</td><td>integer 0..3600, s</td><td>Ngân sách chờ thêm sau release</td></tr><tr><td>rules.pickup_s, delivery_s</td><td>number &gt; 0, s</td><td>Giá trị phục vụ mặc định khi chuyển dữ liệu v1</td></tr><tr><td>rules.sample_step_s</td><td>number &gt; 0, s</td><td>Bước lấy mẫu định kỳ</td></tr><tr><td>missions</td><td>mảng Mission</td><td>Danh sách nhiệm vụ</td></tr></tbody></table></div><p>Trong v2, thời gian phục vụ ở mission là giá trị có hiệu lực. Các giá trị mặc định trong rules được giữ để chuyển đổi v1, không ghi đè mission v2.</p><h3>Mission</h3><div class="schema-table" tabindex="0" role="region" aria-label="Bảng mô tả dữ liệu, có thể cuộn ngang"><table><thead><tr><th scope="col">Trường</th><th scope="col">Kiểu</th><th scope="col">Ý nghĩa</th></tr></thead><tbody><tr><td>mission_id, uav_id</td><td>string</td><td>ID nhiệm vụ và UAV, duy nhất trong scenario</td></tr><tr><td>start_node_id, goal_node_id</td><td>string</td><td>Tham chiếu hai node khác nhau</td></tr><tr><td>speed_mps</td><td>number &gt; 0</td><td>Tốc độ bay giả định, m/s</td></tr><tr><td>priority</td><td>number</td><td>Số lớn được xét trước trong baseline</td></tr><tr><td>release_time_s</td><td>number ≥ 0</td><td>Sớm nhất được bắt đầu lấy hàng</td></tr><tr><td>deadline_s</td><td>number ≥ release hoặc null</td><td>Hạn hoàn thành giao hàng; null nghĩa là không ràng buộc</td></tr><tr><td>pickup_duration_s, delivery_duration_s</td><td>number &gt; 0</td><td>Thời gian phục vụ riêng của nhiệm vụ</td></tr></tbody></table></div><p>UAV vẫn hiện diện tại node bắt đầu từ t=0, kể cả khi chưa đến release. Release là thời điểm được phép bắt đầu phục vụ, không phải thời điểm UAV xuất hiện. Khi completed, UAV rời miền kiểm tra xung đột. Không suy ra an toàn cất/hạ cánh hay bãi đỗ từ mô hình này.</p></div></details>
+<details class="schema-section" id="section-4" ><summary>4. Dictionary: kết quả run và plan</summary><div class="section-body"><p>Run chứa <code>schema_version</code>, <code>run_id</code>, <code>scenario_id</code>, <code>data_source</code>, <code>run_status</code>, <code>failure_reason</code>, bản sao <code>scenario</code>, cấu hình <code>scheduler</code>, các <code>plans</code>, <code>telemetry</code>, <code>events</code> và <code>metrics</code>.</p><ul><li><code>data_source</code>: <code>simulation</code> hoặc <code>illustrative_demo</code>. Demo không được công bố đánh giá an toàn đã đạt.</li><li><code>run_status</code>: <code>success</code>, <code>infeasible</code>, <code>failed</code>. <code>infeasible</code> trong baseline có nghĩa <strong>phương pháp này không tìm được lịch trong giới hạn đã đặt</strong>, không phải chứng minh mọi lịch đều bất khả thi.</li><li><code>failure_reason</code>: null khi thành công; chuỗi mô tả khi thất bại. Run thất bại không chứa plans/telemetry thành công giả.</li><li><code>scheduler</code>: name, version và parameters gồm delay_step_s, max_delay_s. Tên baseline là <code>priority-delay-baseline</code>; demo là <code>illustrative-fixture</code>.</li></ul><div class="schema-table" tabindex="0" role="region" aria-label="Bảng mô tả dữ liệu, có thể cuộn ngang"><table><thead><tr><th scope="col">Plan field</th><th scope="col">Ý nghĩa</th></tr></thead><tbody><tr><td>plan_id, run_id, mission_id, uav_id</td><td>Định danh và tham chiếu</td></tr><tr><td>route_node_ids</td><td>Node đi qua theo thứ tự, các cặp liên tiếp phải có cạnh</td></tr><tr><td>pickup_start_s</td><td>release_time_s + delay_s</td></tr><tr><td>departure_time_s</td><td>Thời điểm bắt đầu đoạn flying đầu tiên</td></tr><tr><td>completion_time_s</td><td>Kết thúc đoạn cuối</td></tr><tr><td>delay_s</td><td>Chờ thêm do lịch; không bao gồm khoảng trước release hoặc thời gian lấy hàng</td></tr><tr><td>delay_reason</td><td>separation_constraint khi baseline phải trì hoãn; null nếu không trì hoãn; demo ghi rõ illustrative_departure_delay</td></tr><tr><td>segments</td><td>Các object đoạn hoạt động, liên tục theo thời gian và vị trí</td></tr></tbody></table></div><p>Segment gồm <code>segment_id</code>, <code>start_time_s</code>, <code>end_time_s</code>, <code>start_position</code>, <code>end_position</code>, <code>status</code>. Khoảng hoạt động là [start,end), độ dài dương. Trạng thái đoạn là waiting/pickup/flying/delivery; completed là mẫu kết thúc, không phải đoạn có thời lượng bằng 0.</p></div></details>
+<details class="schema-section" id="section-5" ><summary>5. Bảng telemetry: bảy cột gốc được giữ nguyên</summary><div class="section-body"><div class="schema-table" tabindex="0" role="region" aria-label="Bảng mô tả dữ liệu, có thể cuộn ngang"><table><thead><tr><th scope="col">Cột</th><th scope="col">Kiểu</th><th scope="col">Ý nghĩa</th></tr></thead><tbody><tr><td>run_id</td><td>string</td><td>Mã lượt chạy</td></tr><tr><td>uav_id</td><td>string</td><td>UAV trong lượt chạy</td></tr><tr><td>time_s</td><td>number ≥ 0</td><td>Giây kể từ đầu mô phỏng, không phải thời gian truyền mạng</td></tr><tr><td>x, y, z</td><td>number hữu hạn</td><td>ENU mét; x Đông, y Bắc, z lên</td></tr><tr><td>status</td><td>enum</td><td>waiting, pickup, flying, delivery, completed</td></tr></tbody></table></div><p>Không thêm cột pin/GPS/sóng giả vào bảng này. Tốc độ trên frontend là độ dịch chuyển giữa hai mẫu chia cho thời gian; ở góc cua hoặc lúc đổi trạng thái có thể khác tốc độ danh định. z là cao độ tương đối so với origin, không phải khoảng cách tới mặt đất.</p><p>Lấy mẫu định kỳ và thêm chính xác các mốc chuyển trạng thái, kể cả completion lẻ giây. Mỗi UAV chỉ có một dòng completed tại cuối plan, không tiếp tục xuất mẫu sau completed. Frontend có thể giữ vị trí cuối để xem lại, nhưng không được tính đó là UAV còn chiếm không gian trong mô phỏng. Khóa ghép phải duy nhất; thời gian mỗi UAV tăng nghiêm ngặt. CSV UTF-8 có header ngay cả khi run thất bại và không có dòng dữ liệu.</p></div></details>
+<details class="schema-section" id="section-6" ><summary>6. Sự kiện và đánh giá</summary><div class="section-body"><p>Event gồm event_id, run_id, time_s, uav_id, mission_id, severity, event_type, message, source. UAV/mission có thể null. Severity là info/warning/error. Nguồn là scheduler/simulator/validator/derived. Các loại sự kiện được dành sẵn: state_changed, departure_delayed, scheduling_failed, validation_failed, conflict_detected. Hiện bộ xuất phát sinh chuyển trạng thái, quyết định trì hoãn và lỗi lập lịch; không bịa các sự kiện xung đột mà solver chưa ghi lại.</p><p>Metrics gồm duration_s (makespan), total_delay_s, completed_missions, minimum_separation_m và hai nhóm đánh giá:</p><ul><li>separation: status, required_m, minimum_m. Cực tiểu được tính trên các đoạn chuyển động liên tục, không kết luận an toàn chỉ từ mẫu telemetry.</li><li>obstacles: status, violation_count. Baseline thành công sử dụng đường đã kiểm tra vật cản; demo và run không có lịch ghi chưa đánh giá.</li></ul><p>Status đánh giá: passed/failed/not_evaluated/not_applicable. Một UAV: separation không áp dụng. Chưa đo: null, không điền 0. Chỉ kiểm tra khoảng cách/vật cản của mô hình hình học; không phải chứng nhận an toàn UAV thật.</p></div></details>
+<details class="schema-section" id="section-7" ><summary>7. Các kiểm tra và trách nhiệm</summary><div class="section-body"><p>JSON Schema Draft 2020-12 trong <code>schemas/v2/</code> kiểm tra kiểu, enum, trường bắt buộc và trường lạ bằng Ajv ở bộ test/CI. <code>web/data/validateContract.js</code> kiểm tra liên dòng: tham chiếu, duy nhất, liên tục, trạng thái/vị trí khớp plan, deadline, tổng hợp metrics và nguồn demo. Frontend chạy kiểm tra liên dòng khi đọc v2. Python kiểm tra các ràng buộc đầu vào và sinh output từ cấu trúc chuẩn; Python không nhúng trình JSON Schema đầy đủ. CI kiểm tra output Python bằng cùng bộ JSON Schema và kiểm tra liên dòng.</p></div></details>
+<details class="schema-section" id="section-8" ><summary>8. Chuyển đổi và ví dụ</summary><div class="section-body"><ul><li>Các schema v1 ở <code>schemas/scenario/</code> và <code>schemas/telemetry/</code> được giữ nguyên.</li><li>Python nhận scenario v1 hoặc v2, xuất run v2. Với v1: sinh mission_id theo thứ tự, release=0, deadline=null và lấy thời gian phục vụ từ rules.</li><li>Frontend đọc run v1 chưa có version, v1.0 hoặc v2.0. Dữ liệu cũ thiếu run_id ở từng mẫu nhận ID của run; transit được đổi thành flying trong bản view, không sửa file đầu vào.</li><li>V2 dùng segment object; adapter tạo segment tuple riêng cho các lớp Cesium cũ. File xuất vẫn là v2.</li><li>Không đổi đường hoặc tối ưu phương pháp mới trong lần nâng hợp đồng này.</li></ul><p>Ví dụ đầu vào: <code>scenarios/examples/small-campus-v2.json</code>. Ví dụ kết quả: <code>tests/fixtures/run-v2.json</code> và <code>tests/fixtures/run-v2-infeasible.json</code>.</p><pre><code>python -m core --scenario scenarios/examples/small-campus-v2.json --run-id experiment-001
+python -m unittest discover -s tests
+npm run test:contracts
+npm run build</code></pre><p>Để lựa chọn phương pháp lập lịch tiếp theo, nhóm cần chốt mục tiêu tối ưu (tổng chờ, makespan hay hạn giao), quyền đổi tuyến và cách so sánh trên cùng một tập scenario. Hợp đồng này hỗ trợ ghi nhận dữ liệu đó; chưa bổ sung hệ thống phân công đơn, pin hoặc phần cứng thật.</p></div></details></div>
+      </section>
+      <section class="schema-downloads">
+        <h2>JSON Schema và dữ liệu mẫu</h2>
+        <p>
+          File hợp đồng dùng trong bộ kiểm tra của project. Những file này được
+          đồng bộ từ repo khi build website.
+        </p>
+        <div class="download-links"><a download href="schema-data/v2/event.schema.json">event ↓</a><a download href="schema-data/v2/metrics.schema.json">metrics ↓</a><a download href="schema-data/v2/mission.schema.json">mission ↓</a><a download href="schema-data/v2/plan.schema.json">plan ↓</a><a download href="schema-data/v2/run.schema.json">run ↓</a><a download href="schema-data/v2/scenario.schema.json">scenario ↓</a><a download href="schema-data/v2/segment.schema.json">segment ↓</a><a download href="schema-data/v2/telemetry.schema.json">telemetry ↓</a></div>
+        <div class="example-links">
+          <a href="schema-data/scenario-example.json" download
+            >Tải kịch bản đầu vào ↓</a
+          ><a href="schema-data/run-example.json" download
+            >Tải kết quả mô phỏng mẫu ↓</a
+          >
+        </div>
+      </section>
+      <p class="schema-footer">
+        Nguồn:
+        <a
+          href="https://github.com/ngducmanh21/Multi_UAV_Coordination/blob/main/docs/data/SCHEMA_V2.md"
+          >docs/data/SCHEMA_V2.md</a
+        >
+        · <a href="system.html">Mở System để xem dữ liệu theo schema →</a>
+      </p>
+    </main>
+    <script type="module" src="app/schema.js"></script>
+  </body>
+</html>

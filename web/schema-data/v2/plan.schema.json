@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/plan.schema.json",
+  "title": "UAV plan v2",
+  "type": "object",
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mission_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uav_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_node_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 2
+    },
+    "pickup_start_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "departure_time_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "completion_time_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "delay_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "delay_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "$ref": "segment.schema.json"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "plan_id",
+    "run_id",
+    "mission_id",
+    "uav_id",
+    "route_node_ids",
+    "pickup_start_s",
+    "departure_time_s",
+    "completion_time_s",
+    "delay_s",
+    "delay_reason",
+    "segments"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/metrics.schema.json",
+  "title": "UAV metrics v2",
+  "type": "object",
+  "properties": {
+    "duration_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "total_delay_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "completed_missions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "minimum_separation_m": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "separation": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_evaluated",
+            "not_applicable"
+          ]
+        },
+        "required_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minimum_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "required_m",
+        "minimum_m"
+      ],
+      "additionalProperties": false
+    },
+    "obstacles": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_evaluated",
+            "not_applicable"
+          ]
+        },
+        "violation_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "violation_count"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "duration_s",
+    "total_delay_s",
+    "completed_missions",
+    "minimum_separation_m",
+    "separation",
+    "obstacles"
+  ],
+  "additionalProperties": false
+}
