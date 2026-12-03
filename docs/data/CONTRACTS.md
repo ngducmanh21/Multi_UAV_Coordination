@@ -1,5 +1,7 @@
 # Hợp đồng dữ liệu v1.0
 
+**Bản hiện hành: [v2.0](SCHEMA_V2.md).** Phần dưới lưu quy ước v1 để tương thích. Python hiện xuất run v2, frontend đọc cả v1/v2; bảy cột telemetry vẫn giữ nguyên.
+
 ## Telemetry CSV / JSON
 
 Mỗi dòng: một UAV, một thời điểm mô phỏng. Khóa duy nhất `(run_id, uav_id, time_s)`.

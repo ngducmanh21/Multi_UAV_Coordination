@@ -21,6 +21,10 @@ jobs:
       - run: npm run check
       - run: python -m unittest discover -s tests
       - run: python -m core --run-id ci-smoke
+      - run: npm run test:contracts
+        env:
+          UAV_CONTRACT_FIXTURES: runs/ci-smoke/run.json
+      - run: npm run build
       - name: Check generated output
         run: |
           python - <<'PY'

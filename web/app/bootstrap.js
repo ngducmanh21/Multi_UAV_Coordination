@@ -42,8 +42,12 @@ try {
   document
     .querySelectorAll("[data-weather]")
     .forEach((el) => (el.innerHTML = icon(el.dataset.weather)));
-  const run = await loadRun(),
-    viewer = createSceneViewer(C),
+  const run = await loadRun();
+  if (run.run_status && run.run_status !== "success")
+    throw new Error(
+      `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
+    );
+  const viewer = createSceneViewer(C),
     { origin, world } = createLocalFrame(C, run.scenario.origin.lon_lat_height),
     { start, at } = configureClock(C, viewer, run.metrics.duration_s);
   const campus = addCampusLayer(C, viewer, run, world),

@@ -1,5 +1,7 @@
 # Multi UAV Coordination
 
+**Hợp đồng dữ liệu v2.0:** [dictionary và hướng dẫn chuyển đổi](docs/data/SCHEMA_V2.md), [JSON Schemas](schemas/v2/), [kịch bản mẫu](scenarios/examples/small-campus-v2.json), [kết quả mẫu](tests/fixtures/run-v2.json). Python nhận scenario v1/v2 và xuất run v2; telemetry giữ nguyên bảy cột. Mục kiến trúc/schema bên dưới mô tả baseline ban đầu; tài liệu v2 có quy ước hiện hành.
+
 **Flight Corridors and Multi-UAV Coordination** — khung mã nguồn cho nghiên cứu thiết kế hành lang bay và điều phối đa UAV trong môi trường mô phỏng.
 
 Repo này là nền tảng để nhóm chia việc, thống nhất dữ liệu và ghép các module. Phạm vi hiện tại là **codebase + component + ví dụ nhỏ chạy xuyên suốt**. Chưa phải hệ thống điều hành UAV thật hoặc sản phẩm nghiên cứu hoàn chỉnh.

@@ -1,0 +1,215 @@
+{
+  "schema_version": "2.0",
+  "run_id": "infeasible-example",
+  "scenario_id": "small-campus-v2",
+  "data_source": "simulation",
+  "run_status": "infeasible",
+  "failure_reason": "Baseline found no schedule within the configured budget",
+  "scenario": {
+    "schema_version": "2.0",
+    "name": "Synthetic small campus — not surveyed UTC",
+    "coordinate_frame": "ENU",
+    "origin": {
+      "lon_lat_height": [
+        105.803,
+        21.028,
+        0
+      ],
+      "height_reference": "WGS84 ellipsoid; illustrative anchor only"
+    },
+    "nodes": {
+      "west": [
+        -100,
+        0,
+        35
+      ],
+      "center": [
+        0,
+        0,
+        35
+      ],
+      "east": [
+        100,
+        0,
+        35
+      ],
+      "south": [
+        0,
+        -100,
+        35
+      ],
+      "north": [
+        0,
+        100,
+        35
+      ]
+    },
+    "edges": [
+      [
+        "west",
+        "center"
+      ],
+      [
+        "center",
+        "east"
+      ],
+      [
+        "south",
+        "center"
+      ],
+      [
+        "center",
+        "north"
+      ]
+    ],
+    "obstacles": [
+      {
+        "id": "B1",
+        "min": [
+          -85,
+          20,
+          0
+        ],
+        "max": [
+          -25,
+          80,
+          50
+        ]
+      },
+      {
+        "id": "B2",
+        "min": [
+          25,
+          20,
+          0
+        ],
+        "max": [
+          80,
+          75,
+          25
+        ]
+      },
+      {
+        "id": "B3",
+        "min": [
+          25,
+          -80,
+          0
+        ],
+        "max": [
+          75,
+          -25,
+          45
+        ]
+      },
+      {
+        "id": "B4",
+        "min": [
+          -75,
+          -75,
+          0
+        ],
+        "max": [
+          -25,
+          -25,
+          20
+        ]
+      }
+    ],
+    "rules": {
+      "separation_m": 12,
+      "obstacle_clearance_m": 5,
+      "max_delay_s": 0,
+      "pickup_s": 3,
+      "delivery_s": 3,
+      "sample_step_s": 1
+    },
+    "missions": [
+      {
+        "uav_id": "UAV-01",
+        "speed_mps": 5,
+        "priority": 2,
+        "mission_id": "mission-001",
+        "release_time_s": 0,
+        "deadline_s": null,
+        "pickup_duration_s": 3,
+        "delivery_duration_s": 3,
+        "start_node_id": "west",
+        "goal_node_id": "east"
+      },
+      {
+        "uav_id": "UAV-02",
+        "speed_mps": 5,
+        "priority": 1,
+        "mission_id": "mission-002",
+        "release_time_s": 0,
+        "deadline_s": null,
+        "pickup_duration_s": 3,
+        "delivery_duration_s": 3,
+        "start_node_id": "south",
+        "goal_node_id": "north"
+      }
+    ],
+    "scenario_id": "small-campus-v2",
+    "node_metadata": {
+      "west": {
+        "name": "West",
+        "kind": "hub"
+      },
+      "center": {
+        "name": "Center",
+        "kind": "junction"
+      },
+      "east": {
+        "name": "East",
+        "kind": "hub"
+      },
+      "south": {
+        "name": "South",
+        "kind": "hub"
+      },
+      "north": {
+        "name": "North",
+        "kind": "hub"
+      }
+    }
+  },
+  "scheduler": {
+    "name": "priority-delay-baseline",
+    "version": "1.0",
+    "parameters": {
+      "delay_step_s": 1,
+      "max_delay_s": 0
+    }
+  },
+  "plans": [],
+  "telemetry": [],
+  "events": [
+    {
+      "event_id": "event-0001",
+      "run_id": "infeasible-example",
+      "time_s": 0,
+      "uav_id": null,
+      "mission_id": null,
+      "severity": "error",
+      "event_type": "scheduling_failed",
+      "source": "scheduler",
+      "message": "Baseline found no schedule within the configured budget"
+    }
+  ],
+  "metrics": {
+    "duration_s": 0,
+    "total_delay_s": 0,
+    "completed_missions": 0,
+    "minimum_separation_m": null,
+    "separation": {
+      "status": "not_evaluated",
+      "required_m": 12,
+      "minimum_m": null
+    },
+    "obstacles": {
+      "status": "not_evaluated",
+      "violation_count": null
+    }
+  }
+}

@@ -1,0 +1,1378 @@
+{
+  "schema_version": "2.0",
+  "run_id": "example-v2",
+  "scenario_id": "small-campus-v2",
+  "data_source": "simulation",
+  "run_status": "success",
+  "failure_reason": null,
+  "scenario": {
+    "schema_version": "2.0",
+    "name": "Synthetic small campus \u2014 not surveyed UTC",
+    "coordinate_frame": "ENU",
+    "origin": {
+      "lon_lat_height": [
+        105.803,
+        21.028,
+        0
+      ],
+      "height_reference": "WGS84 ellipsoid; illustrative anchor only"
+    },
+    "nodes": {
+      "west": [
+        -100,
+        0,
+        35
+      ],
+      "center": [
+        0,
+        0,
+        35
+      ],
+      "east": [
+        100,
+        0,
+        35
+      ],
+      "south": [
+        0,
+        -100,
+        35
+      ],
+      "north": [
+        0,
+        100,
+        35
+      ]
+    },
+    "edges": [
+      [
+        "west",
+        "center"
+      ],
+      [
+        "center",
+        "east"
+      ],
+      [
+        "south",
+        "center"
+      ],
+      [
+        "center",
+        "north"
+      ]
+    ],
+    "obstacles": [
+      {
+        "id": "B1",
+        "min": [
+          -85,
+          20,
+          0
+        ],
+        "max": [
+          -25,
+          80,
+          50
+        ]
+      },
+      {
+        "id": "B2",
+        "min": [
+          25,
+          20,
+          0
+        ],
+        "max": [
+          80,
+          75,
+          25
+        ]
+      },
+      {
+        "id": "B3",
+        "min": [
+          25,
+          -80,
+          0
+        ],
+        "max": [
+          75,
+          -25,
+          45
+        ]
+      },
+      {
+        "id": "B4",
+        "min": [
+          -75,
+          -75,
+          0
+        ],
+        "max": [
+          -25,
+          -25,
+          20
+        ]
+      }
+    ],
+    "rules": {
+      "separation_m": 12,
+      "obstacle_clearance_m": 5,
+      "max_delay_s": 120,
+      "pickup_s": 3,
+      "delivery_s": 3,
+      "sample_step_s": 1
+    },
+    "missions": [
+      {
+        "uav_id": "UAV-01",
+        "speed_mps": 5,
+        "priority": 2,
+        "mission_id": "mission-001",
+        "release_time_s": 0,
+        "deadline_s": null,
+        "pickup_duration_s": 3,
+        "delivery_duration_s": 3,
+        "start_node_id": "west",
+        "goal_node_id": "east"
+      },
+      {
+        "uav_id": "UAV-02",
+        "speed_mps": 5,
+        "priority": 1,
+        "mission_id": "mission-002",
+        "release_time_s": 0,
+        "deadline_s": null,
+        "pickup_duration_s": 3,
+        "delivery_duration_s": 3,
+        "start_node_id": "south",
+        "goal_node_id": "north"
+      }
+    ],
+    "scenario_id": "small-campus-v2",
+    "node_metadata": {
+      "west": {
+        "name": "West",
+        "kind": "hub"
+      },
+      "center": {
+        "name": "Center",
+        "kind": "junction"
+      },
+      "east": {
+        "name": "East",
+        "kind": "hub"
+      },
+      "south": {
+        "name": "South",
+        "kind": "hub"
+      },
+      "north": {
+        "name": "North",
+        "kind": "hub"
+      }
+    }
+  },
+  "scheduler": {
+    "name": "priority-delay-baseline",
+    "version": "1.0",
+    "parameters": {
+      "delay_step_s": 1,
+      "max_delay_s": 120
+    }
+  },
+  "plans": [
+    {
+      "plan_id": "plan-001",
+      "run_id": "example-v2",
+      "mission_id": "mission-001",
+      "uav_id": "UAV-01",
+      "route_node_ids": [
+        "west",
+        "center",
+        "east"
+      ],
+      "pickup_start_s": 0,
+      "departure_time_s": 3.0,
+      "completion_time_s": 46.0,
+      "delay_s": 0,
+      "delay_reason": null,
+      "segments": [
+        {
+          "segment_id": "segment-001",
+          "start_time_s": 0.0,
+          "end_time_s": 3.0,
+          "start_position": [
+            -100,
+            0,
+            35
+          ],
+          "end_position": [
+            -100,
+            0,
+            35
+          ],
+          "status": "pickup"
+        },
+        {
+          "segment_id": "segment-002",
+          "start_time_s": 3.0,
+          "end_time_s": 23.0,
+          "start_position": [
+            -100,
+            0,
+            35
+          ],
+          "end_position": [
+            0,
+            0,
+            35
+          ],
+          "status": "flying"
+        },
+        {
+          "segment_id": "segment-003",
+          "start_time_s": 23.0,
+          "end_time_s": 43.0,
+          "start_position": [
+            0,
+            0,
+            35
+          ],
+          "end_position": [
+            100,
+            0,
+            35
+          ],
+          "status": "flying"
+        },
+        {
+          "segment_id": "segment-004",
+          "start_time_s": 43.0,
+          "end_time_s": 46.0,
+          "start_position": [
+            100,
+            0,
+            35
+          ],
+          "end_position": [
+            100,
+            0,
+            35
+          ],
+          "status": "delivery"
+        }
+      ]
+    },
+    {
+      "plan_id": "plan-002",
+      "run_id": "example-v2",
+      "mission_id": "mission-002",
+      "uav_id": "UAV-02",
+      "route_node_ids": [
+        "south",
+        "center",
+        "north"
+      ],
+      "pickup_start_s": 4,
+      "departure_time_s": 7.0,
+      "completion_time_s": 50.0,
+      "delay_s": 4,
+      "delay_reason": "separation_constraint",
+      "segments": [
+        {
+          "segment_id": "segment-001",
+          "start_time_s": 0.0,
+          "end_time_s": 4.0,
+          "start_position": [
+            0,
+            -100,
+            35
+          ],
+          "end_position": [
+            0,
+            -100,
+            35
+          ],
+          "status": "waiting"
+        },
+        {
+          "segment_id": "segment-002",
+          "start_time_s": 4.0,
+          "end_time_s": 7.0,
+          "start_position": [
+            0,
+            -100,
+            35
+          ],
+          "end_position": [
+            0,
+            -100,
+            35
+          ],
+          "status": "pickup"
+        },
+        {
+          "segment_id": "segment-003",
+          "start_time_s": 7.0,
+          "end_time_s": 27.0,
+          "start_position": [
+            0,
+            -100,
+            35
+          ],
+          "end_position": [
+            0,
+            0,
+            35
+          ],
+          "status": "flying"
+        },
+        {
+          "segment_id": "segment-004",
+          "start_time_s": 27.0,
+          "end_time_s": 47.0,
+          "start_position": [
+            0,
+            0,
+            35
+          ],
+          "end_position": [
+            0,
+            100,
+            35
+          ],
+          "status": "flying"
+        },
+        {
+          "segment_id": "segment-005",
+          "start_time_s": 47.0,
+          "end_time_s": 50.0,
+          "start_position": [
+            0,
+            100,
+            35
+          ],
+          "end_position": [
+            0,
+            100,
+            35
+          ],
+          "status": "delivery"
+        }
+      ]
+    }
+  ],
+  "telemetry": [
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 0,
+      "x": -100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 0,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "waiting"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 1,
+      "x": -100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 1,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "waiting"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 2,
+      "x": -100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 2,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "waiting"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 3,
+      "x": -100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 3,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "waiting"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 4,
+      "x": -95.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 4,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 5,
+      "x": -90.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 5,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 6,
+      "x": -85.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 6,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "pickup"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 7,
+      "x": -80.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 7,
+      "x": 0.0,
+      "y": -100.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 8,
+      "x": -75.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 8,
+      "x": 0.0,
+      "y": -95.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 9,
+      "x": -70.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 9,
+      "x": 0.0,
+      "y": -90.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 10,
+      "x": -65.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 10,
+      "x": 0.0,
+      "y": -85.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 11,
+      "x": -60.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 11,
+      "x": 0.0,
+      "y": -80.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 12,
+      "x": -55.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 12,
+      "x": 0.0,
+      "y": -75.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 13,
+      "x": -50.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 13,
+      "x": 0.0,
+      "y": -70.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 14,
+      "x": -44.99999999999999,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 14,
+      "x": 0.0,
+      "y": -65.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 15,
+      "x": -40.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 15,
+      "x": 0.0,
+      "y": -60.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 16,
+      "x": -35.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 16,
+      "x": 0.0,
+      "y": -55.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 17,
+      "x": -30.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 17,
+      "x": 0.0,
+      "y": -50.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 18,
+      "x": -25.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 18,
+      "x": 0.0,
+      "y": -44.99999999999999,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 19,
+      "x": -20.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 19,
+      "x": 0.0,
+      "y": -40.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 20,
+      "x": -15.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 20,
+      "x": 0.0,
+      "y": -35.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 21,
+      "x": -10.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 21,
+      "x": 0.0,
+      "y": -30.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 22,
+      "x": -5.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 22,
+      "x": 0.0,
+      "y": -25.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 23,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 23,
+      "x": 0.0,
+      "y": -20.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 24,
+      "x": 5.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 24,
+      "x": 0.0,
+      "y": -15.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 25,
+      "x": 10.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 25,
+      "x": 0.0,
+      "y": -10.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 26,
+      "x": 15.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 26,
+      "x": 0.0,
+      "y": -5.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 27,
+      "x": 20.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 27,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 28,
+      "x": 25.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 28,
+      "x": 0.0,
+      "y": 5.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 29,
+      "x": 30.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 29,
+      "x": 0.0,
+      "y": 10.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 30,
+      "x": 35.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 30,
+      "x": 0.0,
+      "y": 15.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 31,
+      "x": 40.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 31,
+      "x": 0.0,
+      "y": 20.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 32,
+      "x": 45.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 32,
+      "x": 0.0,
+      "y": 25.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 33,
+      "x": 50.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 33,
+      "x": 0.0,
+      "y": 30.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 34,
+      "x": 55.00000000000001,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 34,
+      "x": 0.0,
+      "y": 35.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 35,
+      "x": 60.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 35,
+      "x": 0.0,
+      "y": 40.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 36,
+      "x": 65.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 36,
+      "x": 0.0,
+      "y": 45.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 37,
+      "x": 70.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 37,
+      "x": 0.0,
+      "y": 50.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 38,
+      "x": 75.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 38,
+      "x": 0.0,
+      "y": 55.00000000000001,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 39,
+      "x": 80.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 39,
+      "x": 0.0,
+      "y": 60.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 40,
+      "x": 85.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 40,
+      "x": 0.0,
+      "y": 65.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 41,
+      "x": 90.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 41,
+      "x": 0.0,
+      "y": 70.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 42,
+      "x": 95.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 42,
+      "x": 0.0,
+      "y": 75.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 43,
+      "x": 100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 43,
+      "x": 0.0,
+      "y": 80.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 44,
+      "x": 100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 44,
+      "x": 0.0,
+      "y": 85.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 45,
+      "x": 100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 45,
+      "x": 0.0,
+      "y": 90.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-01",
+      "time_s": 46,
+      "x": 100.0,
+      "y": 0.0,
+      "z": 35.0,
+      "status": "completed"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 46,
+      "x": 0.0,
+      "y": 95.0,
+      "z": 35.0,
+      "status": "flying"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 47,
+      "x": 0.0,
+      "y": 100.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 48,
+      "x": 0.0,
+      "y": 100.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 49,
+      "x": 0.0,
+      "y": 100.0,
+      "z": 35.0,
+      "status": "delivery"
+    },
+    {
+      "run_id": "example-v2",
+      "uav_id": "UAV-02",
+      "time_s": 50,
+      "x": 0.0,
+      "y": 100.0,
+      "z": 35.0,
+      "status": "completed"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "event-0001",
+      "run_id": "example-v2",
+      "time_s": 0,
+      "uav_id": "UAV-01",
+      "mission_id": "mission-001",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: pickup"
+    },
+    {
+      "event_id": "event-0002",
+      "run_id": "example-v2",
+      "time_s": 0,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "departure_delayed",
+      "source": "scheduler",
+      "message": "Scheduled additional delay: 4 s (separation constraint)."
+    },
+    {
+      "event_id": "event-0003",
+      "run_id": "example-v2",
+      "time_s": 0,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: waiting"
+    },
+    {
+      "event_id": "event-0004",
+      "run_id": "example-v2",
+      "time_s": 3,
+      "uav_id": "UAV-01",
+      "mission_id": "mission-001",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: flying"
+    },
+    {
+      "event_id": "event-0005",
+      "run_id": "example-v2",
+      "time_s": 4,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: pickup"
+    },
+    {
+      "event_id": "event-0006",
+      "run_id": "example-v2",
+      "time_s": 7,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: flying"
+    },
+    {
+      "event_id": "event-0007",
+      "run_id": "example-v2",
+      "time_s": 43,
+      "uav_id": "UAV-01",
+      "mission_id": "mission-001",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: delivery"
+    },
+    {
+      "event_id": "event-0008",
+      "run_id": "example-v2",
+      "time_s": 46,
+      "uav_id": "UAV-01",
+      "mission_id": "mission-001",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: completed"
+    },
+    {
+      "event_id": "event-0009",
+      "run_id": "example-v2",
+      "time_s": 47,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: delivery"
+    },
+    {
+      "event_id": "event-0010",
+      "run_id": "example-v2",
+      "time_s": 50,
+      "uav_id": "UAV-02",
+      "mission_id": "mission-002",
+      "severity": "info",
+      "event_type": "state_changed",
+      "source": "simulator",
+      "message": "State: completed"
+    }
+  ],
+  "metrics": {
+    "duration_s": 50,
+    "total_delay_s": 4,
+    "completed_missions": 2,
+    "minimum_separation_m": 14.142135623730951,
+    "separation": {
+      "status": "passed",
+      "required_m": 12,
+      "minimum_m": 14.142135623730951
+    },
+    "obstacles": {
+      "status": "passed",
+      "violation_count": 0
+    }
+  }
+}

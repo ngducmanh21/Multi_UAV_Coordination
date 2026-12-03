@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/event.schema.json",
+  "title": "UAV event v2",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "uav_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "mission_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "event_type": {
+      "enum": [
+        "state_changed",
+        "departure_delayed",
+        "scheduling_failed",
+        "validation_failed",
+        "conflict_detected"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "enum": [
+        "scheduler",
+        "simulator",
+        "validator",
+        "derived"
+      ]
+    }
+  },
+  "required": [
+    "event_id",
+    "run_id",
+    "time_s",
+    "uav_id",
+    "mission_id",
+    "severity",
+    "event_type",
+    "message",
+    "source"
+  ],
+  "additionalProperties": false
+}

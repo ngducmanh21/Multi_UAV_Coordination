@@ -3,7 +3,7 @@ import math
 from ..geometry.obstacles import intersects
 
 
-def shortest_path(scene, start, goal):
+def shortest_path(scene, start, goal, return_node_ids=False):
     nodes = scene['nodes']
     graph = {n: [] for n in nodes}
     for a, b in scene['edges']:
@@ -20,7 +20,7 @@ def shortest_path(scene, start, goal):
         if node in visited:
             continue
         if node == goal:
-            return [nodes[n] for n in path]
+            return path if return_node_ids else [nodes[n] for n in path]
         visited.add(node)
         for neighbor, distance in graph[node]:
             heapq.heappush(queue, (cost+distance, neighbor, path+[neighbor]))

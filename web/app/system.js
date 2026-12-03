@@ -27,6 +27,7 @@ function download(name, content, type = "application/json") {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+let failedRun;
 try {
   document.querySelector(".brand").innerHTML =
     icon("drone") +
@@ -34,6 +35,10 @@ try {
   const run = await loadRun(),
     model = buildMonitor(run),
     duration = Math.max(0, run.metrics.duration_s);
+  if (run.run_status && run.run_status !== "success") {
+    failedRun = run;
+    throw new Error(run.failure_reason);
+  }
   let selected = model.ids[0],
     time = Math.min(36, duration),
     playing = false,
@@ -92,6 +97,9 @@ try {
     $("log-uav").append(option);
   }
   $("log-uav").value = selected;
+  document.querySelector(".log-foot").textContent = run.events
+    ? "Events from the run contract. Export includes each event’s origin. Select a time to inspect that moment."
+    : "Events derived from telemetry; not server logs. Select a time to inspect that moment.";
   $("services").innerHTML = [
     [
       "Dataset loaded",
@@ -230,18 +238,22 @@ try {
       ? mission.start + " → " + mission.goal
       : "Route not provided";
     const delay = Number.isFinite(plan?.delay_s) ? plan.delay_s : null;
+    const pickupStart = plan?.pickup_start_s ?? delay;
     $("mission-context").textContent =
       route +
       " · " +
       (delay === null
         ? "Schedule not provided"
-        : time < delay
+        : time < pickupStart
           ? "Queued for " +
-            num(delay - time) +
+            num(pickupStart - time) +
             " s more. " +
             (run.preview
               ? "Demonstration departure delay"
-              : "Scheduled departure delay; reason not recorded")
+              : "Waiting until pickup at T+" +
+                num(pickupStart) +
+                " s; reason: " +
+                (plan?.delay_reason ?? "not recorded"))
           : "Scheduled delay " + num(delay) + " s") +
       ".";
     $("readings").innerHTML = [
@@ -347,7 +359,9 @@ try {
       "events.json",
       JSON.stringify(
         {
-          provenance: "Derived from telemetry transitions; not server logs",
+          provenance: run.events
+            ? "Versioned run events; origin stored per event"
+            : "Derived from telemetry transitions; not server logs",
           replay_time_s: time,
           filters: {
             aircraft: $("log-uav").value,
@@ -381,5 +395,37 @@ try {
 } catch (error) {
   $("notice").textContent = `Unable to initialize monitor: ${error.message}`;
   $("notice").setAttribute("role", "alert");
-  $("source").textContent = "DATA UNAVAILABLE";
+  $("source").textContent = failedRun
+    ? "RUN " + failedRun.run_status.toUpperCase()
+    : "DATA UNAVAILABLE";
+  if (failedRun) {
+    $("notice").textContent = "No feasible replay: " + failedRun.failure_reason;
+    $("metrics").innerHTML =
+      '<div class="coordination warning"><strong>No schedule produced by this baseline</strong><p>This does not prove that every scheduling method is infeasible.</p></div>';
+    $("aircraft-title").textContent = "No trajectory available";
+    $("logs").innerHTML = failedRun.events
+      .map(
+        (e) =>
+          "<tr><td>" +
+          num(e.time_s) +
+          " s</td><td>" +
+          escape(e.severity) +
+          "</td><td>" +
+          escape(e.source) +
+          "</td><td>" +
+          escape(e.message) +
+          "</td></tr>",
+      )
+      .join("");
+    $("log-count").textContent = failedRun.events.length + " events";
+    $("log-context").textContent = "Failure report · full run";
+    for (const id of [
+      "search",
+      "level",
+      "log-uav",
+      "event-window",
+      "clear-filters",
+    ])
+      $(id).disabled = true;
+  }
 }

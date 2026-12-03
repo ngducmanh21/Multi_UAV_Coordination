@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/segment.schema.json",
+  "title": "UAV segment v2",
+  "type": "object",
+  "properties": {
+    "segment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "start_time_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "end_time_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "start_position": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "end_position": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "status": {
+      "enum": [
+        "waiting",
+        "pickup",
+        "flying",
+        "delivery"
+      ]
+    }
+  },
+  "required": [
+    "segment_id",
+    "start_time_s",
+    "end_time_s",
+    "start_position",
+    "end_position",
+    "status"
+  ],
+  "additionalProperties": false
+}

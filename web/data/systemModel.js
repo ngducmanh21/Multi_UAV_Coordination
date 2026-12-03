@@ -13,18 +13,27 @@ export function buildMonitor(run) {
         .sort((a, b) => a.time_s - b.time_s),
     ]),
   );
-  const events = [
-    {
-      time: 0,
-      level: "INFO",
-      source: "Dataset",
-      message: `Loaded ${run.telemetry.length} telemetry samples for ${ids.length} aircraft.`,
-    },
-  ];
+  const events = run.events
+    ? run.events.map((e) => ({
+        time: e.time_s,
+        level: { info: "INFO", warning: "WARN", error: "ERROR" }[e.severity],
+        source: e.uav_id ?? e.source,
+        message: e.message,
+        event_id: e.event_id,
+        origin: e.source,
+      }))
+    : [
+        {
+          time: 0,
+          level: "INFO",
+          source: "Dataset",
+          message: `Loaded ${run.telemetry.length} telemetry samples for ${ids.length} aircraft.`,
+        },
+      ];
   for (const [id, samples] of streams) {
     let previous;
     for (const sample of samples) {
-      if (sample.status !== previous)
+      if (!run.events && sample.status !== previous)
         events.push({
           time: sample.time_s,
           level: "INFO",
@@ -73,7 +82,11 @@ export function speedAt(samples, index) {
 export function operationState(run, id, sample, time) {
   const plan = run.plans.find((p) => p.uav_id === id);
   if (!sample) return "No data";
-  if (Number.isFinite(plan?.delay_s) && time < plan.delay_s) return "Queued";
+  if (
+    Number.isFinite(plan?.pickup_start_s ?? plan?.delay_s) &&
+    time < (plan.pickup_start_s ?? plan.delay_s)
+  )
+    return "Queued";
   return (
     {
       waiting: "Queued",
@@ -88,9 +101,39 @@ export function operationState(run, id, sample, time) {
   );
 }
 export function separationAssessment(run) {
+  if (
+    run.metrics?.separation &&
+    !run.preview &&
+    run.data_source !== "illustrative_demo"
+  ) {
+    const a = run.metrics.separation;
+    return {
+      label: {
+        passed: "Separation requirement met",
+        failed: "Separation violation",
+        not_evaluated: "Separation not evaluated",
+        not_applicable: "Separation not applicable",
+      }[a.status],
+      detail:
+        a.status === "not_applicable"
+          ? "Fewer than two aircraft in this run."
+          : `Reported minimum ${Number.isFinite(a.minimum_m) ? a.minimum_m.toFixed(1) + " m" : "not available"} · required ${a.required_m} m · full run`,
+      kind:
+        a.status === "passed"
+          ? "pass"
+          : a.status === "failed"
+            ? "warning"
+            : "unknown",
+    };
+  }
   const minimum = run.metrics?.minimum_separation_m;
   const required = run.scenario?.rules?.separation_m;
-  if (run.preview || !Number.isFinite(minimum) || !Number.isFinite(required))
+  if (
+    run.preview ||
+    run.data_source === "illustrative_demo" ||
+    !Number.isFinite(minimum) ||
+    !Number.isFinite(required)
+  )
     return {
       label: "Separation not evaluated",
       detail: "No verified separation result is available for this run.",

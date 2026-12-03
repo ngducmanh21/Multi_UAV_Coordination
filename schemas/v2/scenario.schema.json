@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uav.local/schemas/v2/scenario.schema.json",
+  "title": "UAV scenario v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "2.0"
+    },
+    "name": {
+      "type": "string"
+    },
+    "coordinate_frame": {
+      "const": "ENU"
+    },
+    "origin": {
+      "type": "object",
+      "properties": {
+        "lon_lat_height": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "height_reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lon_lat_height",
+        "height_reference"
+      ],
+      "additionalProperties": false
+    },
+    "nodes": {
+      "type": "object",
+      "minProperties": 2,
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "obstacles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "min": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "max": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "id",
+          "min",
+          "max"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "separation_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "obstacle_clearance_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pickup_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "delivery_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sample_step_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_delay_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": [
+        "separation_m",
+        "obstacle_clearance_m",
+        "pickup_s",
+        "delivery_s",
+        "sample_step_s",
+        "max_delay_s"
+      ],
+      "additionalProperties": false
+    },
+    "missions": {
+      "type": "array",
+      "items": {
+        "$ref": "mission.schema.json"
+      },
+      "minItems": 1
+    },
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "node_metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "pickup",
+              "delivery",
+              "junction",
+              "hub"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "coordinate_frame",
+    "origin",
+    "nodes",
+    "edges",
+    "obstacles",
+    "rules",
+    "missions",
+    "scenario_id",
+    "node_metadata"
+  ],
+  "additionalProperties": false
+}

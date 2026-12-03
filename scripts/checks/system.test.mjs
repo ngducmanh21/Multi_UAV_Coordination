@@ -26,12 +26,12 @@ test("events honor replay time, source, level and case-insensitive search", () =
   const filtered = filterEvents(events, {
     time: 36,
     uav: "UAV-02",
-    query: "TRANSIT",
+    query: "FLYING",
     level: "INFO",
   });
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0].time, 8);
-  assert.equal(filterEvents(events, { time: 0, query: "transit" }).length, 0);
+  assert.equal(filterEvents(events, { time: 0, query: "flying" }).length, 0);
   assert.equal(filterEvents(events, { time: 100, level: "WARN" }).length, 0);
 });
 test("unsorted and missing telemetry remains explicit rather than fabricated", () => {
@@ -61,6 +61,8 @@ test("demo never claims verified separation and queued states use scheduled depa
   assert.equal(operationState(run, "UAV-04", sample, 36), "Queued");
   assert.equal(operationState(run, "UAV-04", sample, 74), "Picking up");
   run.preview = false;
+  run.data_source = "simulation";
+  delete run.metrics.separation;
   assert.equal(separationAssessment(run).kind, "pass");
   run.metrics.minimum_separation_m = 4;
   assert.equal(separationAssessment(run).kind, "warning");

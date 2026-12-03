@@ -47,7 +47,8 @@ export function flightState(run, plan, t) {
   const end = plan.segments.at(-1)[1],
     segment = plan.segments.find((s) => t >= s[0] && t < s[1]);
   const moving = !!segment && segment[2].some((v, k) => v !== segment[3][k]);
-  const waiting = t < plan.delay_s,
+  const pickupStart = plan.pickup_start_s ?? plan.delay_s;
+  const waiting = t < pickupStart,
     complete = t >= end - 1e-6;
   const status = complete
     ? "Delivered"
@@ -66,7 +67,7 @@ export function flightState(run, plan, t) {
           0,
           Math.min(
             99,
-            Math.floor(((t - plan.delay_s) / (end - plan.delay_s)) * 100),
+            Math.floor(((t - pickupStart) / (end - pickupStart)) * 100),
           ),
         );
   const ratio = segment
