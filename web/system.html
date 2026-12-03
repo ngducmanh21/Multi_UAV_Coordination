@@ -64,6 +64,14 @@
           </div>
           <div id="readings" class="readings"></div>
           <p id="mission-context" class="mission-context"></p>
+          <details class="schedule-panel" open>
+            <summary>
+              Mission &amp; schedule <span>Click a stage to replay</span>
+            </summary>
+            <div id="mission-facts" class="fact-grid"></div>
+            <div id="schedule-stages" class="schedule-stages"></div>
+            <p id="schedule-note" class="schedule-note"></p>
+          </details>
           <div class="chart-head">
             <h3><span class="pulse"></span> Signal history</h3>
             <label
@@ -107,6 +115,10 @@
             <span class="badge">Local</span>
           </div>
           <div id="services"></div>
+          <details open class="run-panel">
+            <summary>Run configuration</summary>
+            <dl id="run-facts"></dl>
+          </details>
           <div class="pipeline-note">
             <strong>Know what is measured.</strong>
             <p>

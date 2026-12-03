@@ -35,6 +35,28 @@ try {
   const run = await loadRun(),
     model = buildMonitor(run),
     duration = Math.max(0, run.metrics.duration_s);
+  $("run-facts").innerHTML = [
+    ["Run ID", run.run_id],
+    ["Schema", run.schema_version],
+    [
+      "Scheduler",
+      run.scheduler
+        ? run.scheduler.name + " / " + run.scheduler.version
+        : "Not recorded",
+    ],
+    ["Delay step", num(run.scheduler?.parameters?.delay_step_s) + " s"],
+    ["Delay limit", num(run.scheduler?.parameters?.max_delay_s) + " s"],
+    ["Separation rule", num(run.metrics.separation?.required_m) + " m"],
+    [
+      "Obstacle check",
+      run.metrics.obstacles?.status?.replaceAll("_", " ") ?? "Not recorded",
+    ],
+  ]
+    .map(
+      ([label, value]) =>
+        `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`,
+    )
+    .join("");
   if (run.run_status && run.run_status !== "success") {
     failedRun = run;
     throw new Error(run.failure_reason);
@@ -49,7 +71,9 @@ try {
     ? "Preview environment · Simulated telemetry and derived events. No live aircraft connected."
     : "Recorded environment · Dataset replay and derived events. No live hardware connection.";
   const assessment = separationAssessment(run);
-  const warningCount = model.events.filter((e) => e.level === "WARN").length;
+  const warningCount = model.events.filter((e) =>
+    ["WARN", "ERROR"].includes(e.level),
+  ).length;
   $("metrics").innerHTML =
     '<div class="coordination ' +
     assessment.kind +
@@ -64,7 +88,7 @@ try {
     " s total · " +
     (run.preview ? "illustrative schedule" : "recorded plan") +
     "</p></div></div>" +
-    ["In flight", "Queued", "Completed", "Data warnings"]
+    ["Active missions", "Queued", "Completed", "Run warnings / errors"]
       .map(
         (label, i) =>
           '<article class="metric"><span class="metric-icon">' +
@@ -135,7 +159,7 @@ try {
         .slice(0, 200)
         .map(
           (e) =>
-            `<tr><td><button class="event-jump" data-time="${e.time}" data-uav="${escape(e.source)}" aria-label="Inspect ${escape(e.source)} at ${e.time.toFixed(1)} seconds">T+${e.time.toFixed(1)}s ↗</button></td><td><span class="level ${e.level === "WARN" ? "warn" : ""}">${e.level}</span></td><td>${escape(e.source)}</td><td>${escape(e.message)}</td></tr>`,
+            `<tr><td><button class="event-jump" data-time="${e.time}" data-uav="${escape(e.source)}" aria-label="Inspect ${escape(e.source)} at ${e.time.toFixed(1)} seconds">T+${e.time.toFixed(1)}s ↗</button></td><td><span class="level ${["WARN", "ERROR"].includes(e.level) ? "warn" : ""}">${e.level}</span></td><td>${escape(e.source)}<small class="event-origin">${escape(e.origin ?? "derived")}</small></td><td>${escape(e.message)}</td></tr>`,
         )
         .join("") ||
       '<tr><td colspan="4" class="empty">No events match these filters at the current replay time.</td></tr>';
@@ -149,6 +173,10 @@ try {
       $("log-count").textContent += " · showing latest 200";
   }
   let chartPoints = [];
+  let sampleSelection = null,
+    sampleContext = "",
+    chartPosition;
+  let scheduleSelection = "";
   function renderChart(samples) {
     const signal = $("signal").value,
       points = samples
@@ -160,7 +188,11 @@ try {
     chartPoints = points;
     $("sample-picker").max = Math.max(0, points.length - 1);
     $("sample-picker").disabled = !points.length;
-    $("sample-picker").value = Math.max(0, points.length - 1);
+    const context = selected + signal + time;
+    if (context !== sampleContext) sampleSelection = null;
+    sampleContext = context;
+    $("sample-picker").value =
+      sampleSelection ?? Math.max(0, points.length - 1);
     showSample();
     if (!points.length) {
       $("chart").innerHTML =
@@ -174,14 +206,21 @@ try {
     const width = Math.max(280, $("chart").clientWidth - 24);
     const x = (t) => 45 + (t / Math.max(duration, 1)) * (width - 65),
       y = (v) => 125 - ((v - min) / (max - min)) * 105;
+    chartPosition = { x, y };
     const path = points
       .map((p) => `${x(p.t).toFixed(2)},${y(p.v).toFixed(2)}`)
       .join(" ");
     $("chart").innerHTML =
-      `<svg viewBox="0 0 ${width} 155" preserveAspectRatio="none" role="img" aria-label="${escape(signal)} history up to ${time.toFixed(1)} seconds"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#448df7" stop-opacity=".18"/><stop offset="1" stop-color="#448df7" stop-opacity=".01"/></linearGradient></defs>${[0, 0.5, 1].map((f) => `<line x1="45" x2="${width - 20}" y1="${20 + 105 * f}" y2="${20 + 105 * f}" stroke="#edf1f7" stroke-dasharray="3 4"/><text x="2" y="${24 + 105 * f}">${(max - (max - min) * f).toFixed(1)}</text>`).join("")}<polygon points="${x(points[0].t)},125 ${path} ${x(points.at(-1).t)},125" fill="url(#fill)"/><polyline points="${path}" fill="none" stroke="#3987f5" stroke-width="2.5" stroke-linejoin="round"/><line x1="${x(time)}" x2="${x(time)}" y1="15" y2="125" stroke="#8bb7f9" stroke-dasharray="4 4"/><circle cx="${x(points.at(-1).t)}" cy="${y(points.at(-1).v)}" r="4" fill="#3987f5" stroke="white" stroke-width="2"/><text x="45" y="148">0 s</text><text x="${width / 2}" y="148">${num(duration / 2)} s</text><text x="${width - 20}" text-anchor="end" y="148">${num(duration)} s</text></svg>`;
+      `<svg viewBox="0 0 ${width} 155" preserveAspectRatio="none" role="img" aria-label="${escape(signal)} history up to ${time.toFixed(1)} seconds"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#448df7" stop-opacity=".18"/><stop offset="1" stop-color="#448df7" stop-opacity=".01"/></linearGradient></defs>${[0, 0.5, 1].map((f) => `<line x1="45" x2="${width - 20}" y1="${20 + 105 * f}" y2="${20 + 105 * f}" stroke="#edf1f7" stroke-dasharray="3 4"/><text x="2" y="${24 + 105 * f}">${(max - (max - min) * f).toFixed(1)}</text>`).join("")}<polygon points="${x(points[0].t)},125 ${path} ${x(points.at(-1).t)},125" fill="url(#fill)"/><polyline points="${path}" fill="none" stroke="#3987f5" stroke-width="2.5" stroke-linejoin="round"/><line x1="${x(time)}" x2="${x(time)}" y1="15" y2="125" stroke="#8bb7f9" stroke-dasharray="4 4"/><circle id="selected-sample" cx="${x(points.at(-1).t)}" cy="${y(points.at(-1).v)}" r="4" fill="#3987f5" stroke="white" stroke-width="2"/><text x="45" y="148">0 s</text><text x="${width / 2}" y="148">${num(duration / 2)} s</text><text x="${width - 20}" text-anchor="end" y="148">${num(duration)} s</text></svg>`;
+    showSample();
   }
   function showSample() {
     const point = chartPoints[Number($("sample-picker").value)];
+    const marker = $("selected-sample");
+    if (point && marker && chartPosition) {
+      marker.setAttribute("cx", chartPosition.x(point.t));
+      marker.setAttribute("cy", chartPosition.y(point.v));
+    }
     $("sample-value").textContent = point
       ? "T+" +
         num(point.t) +
@@ -192,6 +231,7 @@ try {
   }
   $("sample-picker").oninput = () => {
     setPlaying(false);
+    sampleSelection = Number($("sample-picker").value);
     showSample();
   };
   function render() {
@@ -200,8 +240,10 @@ try {
     );
     ["In flight", "Queued", "Completed"].forEach(
       (state, i) =>
-        ($("overview-" + i).textContent = states.filter(
-          (s) => s === state,
+        ($("overview-" + i).textContent = states.filter((s) =>
+          i === 0
+            ? ["In flight", "Picking up", "Delivering"].includes(s)
+            : s === state,
         ).length),
     );
     $("overview-3").textContent = warningCount;
@@ -234,6 +276,54 @@ try {
     );
     const plan = run.plans.find((p) => p.uav_id === selected),
       mission = run.scenario.missions?.find((m) => m.uav_id === selected);
+    if (scheduleSelection !== selected) {
+      scheduleSelection = selected;
+      const at = (value) =>
+        Number.isFinite(value) ? "T+" + num(value) + " s" : "Not recorded";
+      $("mission-facts").innerHTML = [
+        ["Mission", mission?.mission_id ?? "Not recorded"],
+        ["Priority", mission?.priority ?? "Not recorded"],
+        ["Release", at(mission?.release_time_s)],
+        [
+          "Deadline",
+          mission?.deadline_s == null ? "No deadline" : at(mission.deadline_s),
+        ],
+        ["Departure", at(plan?.departure_time_s)],
+        ["Completion", at(plan?.completion_time_s)],
+      ]
+        .map(
+          ([label, value]) =>
+            `<div><small>${label}</small><strong>${escape(value)}</strong></div>`,
+        )
+        .join("");
+      const names = {
+        waiting: "Waiting",
+        pickup: "Pickup",
+        flying: "Flight",
+        transit: "Flight",
+        delivery: "Delivery",
+      };
+      $("schedule-stages").innerHTML =
+        (plan?.segments ?? [])
+          .map(
+            ([start, end, , , status]) =>
+              `<button class="schedule-stage" data-start="${start}" data-end="${end}" title="Pause replay at ${num(start)} seconds"><span>${escape(names[status] ?? status)}</span><strong>${num(start)}-${num(end)} s</strong><small>${num(end - start)} s duration</small></button>`,
+          )
+          .join("") || "<p>No segment schedule recorded.</p>";
+      $("schedule-note").textContent =
+        "Times relative to run start. " +
+        (run.preview
+          ? "Illustrative schedule; not an evaluated scheduling result."
+          : "Recorded plan; changing replay time does not reschedule missions.");
+    }
+    for (const stage of $("schedule-stages").querySelectorAll("button")) {
+      stage.setAttribute(
+        "aria-current",
+        time >= Number(stage.dataset.start) && time < Number(stage.dataset.end)
+          ? "step"
+          : "false",
+      );
+    }
     const route = mission
       ? mission.start + " → " + mission.goal
       : "Route not provided";
@@ -299,6 +389,13 @@ try {
   };
   $("scrubber").oninput = () => {
     time = Number($("scrubber").value);
+    setPlaying(false);
+    render();
+  };
+  $("schedule-stages").onclick = (event) => {
+    const stage = event.target.closest("button[data-start]");
+    if (!stage) return;
+    time = Math.min(duration, Number(stage.dataset.start));
     setPlaying(false);
     render();
   };

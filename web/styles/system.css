@@ -1301,3 +1301,118 @@ select {
     font-size: 10px;
   }
 }
+
+.schedule-panel {
+  margin: 0 22px 16px;
+  border: 1px solid #e1e8f1;
+  border-radius: 10px;
+  background: #f9fbfe;
+}
+.schedule-panel summary {
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 2px 14px 14px;
+}
+.fact-grid small,
+.fact-grid strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fact-grid small {
+  color: #63748a;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.fact-grid strong {
+  font-size: 13px;
+}
+.schedule-stages {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 14px 8px;
+}
+.schedule-stage {
+  flex: 1 0 110px;
+  text-align: left;
+  padding: 10px;
+  background: white;
+  border: 1px solid #dce5f0;
+  border-radius: 8px;
+  color: #253d58;
+}
+.schedule-stage span,
+.schedule-stage strong,
+.schedule-stage small {
+  display: block;
+}
+.schedule-stage span {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.schedule-stage strong {
+  font-size: 12px;
+}
+.schedule-stage small {
+  font-size: 10px;
+  margin-top: 5px;
+  color: #63748a;
+}
+.schedule-stage[aria-current="step"] {
+  border-color: #2871ec;
+  background: #eaf2ff;
+  box-shadow: inset 0 3px #2871ec;
+}
+.schedule-note {
+  padding: 0 14px 12px;
+  margin: 4px 0 0;
+  color: #63748a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.run-panel {
+  padding: 0 16px;
+}
+.run-panel summary {
+  font-size: 12px;
+  padding: 10px 0;
+}
+.run-panel dl {
+  margin: 0;
+}
+.run-panel dl div {
+  padding: 9px 0;
+  border-bottom: 1px solid #edf1f7;
+}
+.run-panel dt {
+  font-size: 10px;
+  color: #63748a;
+  margin-bottom: 4px;
+}
+.run-panel dd {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.event-origin {
+  display: block;
+  font-size: 10px;
+  color: #63748a;
+  margin-top: 4px;
+}
+@media (max-width: 700px) {
+  .schedule-panel {
+    margin: 0 16px 14px;
+  }
+  .fact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .schedule-panel summary span {
+    display: none;
+  }
+}
