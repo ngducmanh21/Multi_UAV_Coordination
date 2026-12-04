@@ -1,0 +1,180 @@
+header {
+  height: auto;
+  min-height: 64px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  gap: 16px;
+}
+header nav {
+  flex-wrap: wrap;
+}
+.lab {
+  display: block;
+  max-width: 1500px;
+}
+.lab-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+}
+.lab p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #586e89;
+}
+.lab section,
+.connection-settings {
+  background: white;
+  border: 1px solid #dbe4ef;
+  border-radius: 10px;
+  padding: 18px;
+  margin: 16px 0;
+}
+.connection-settings summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lab-fields,
+.lab-controls {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.lab label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.lab input,
+.lab select {
+  padding: 10px;
+  border: 1px solid #cbd8e8;
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.lab input[type="number"] {
+  width: 90px;
+}
+.lab #backend {
+  width: 280px;
+}
+.lab button {
+  min-height: 40px;
+}
+.lab #connection {
+  font-size: 12px;
+  color: #215ec4;
+}
+.lab #feedback {
+  padding: 12px;
+  background: #fff7e7;
+  border-radius: 8px;
+  color: #775c24;
+}
+.run-banner {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.run-banner code {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+}
+.lab-map {
+  position: relative;
+  min-width: 0;
+}
+.lab #viewer {
+  height: 460px;
+  width: 100%;
+  position: relative;
+}
+.lab-map p {
+  margin-bottom: 0;
+}
+.lab-sidebar h2 {
+  margin: 0 0 10px;
+}
+.vehicle-line {
+  padding: 12px 0;
+  border-bottom: 1px solid #e5ebf3;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.vehicle-line strong {
+  display: block;
+}
+.lab #live-metrics {
+  font-size: 12px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+.lab #live-events {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 12px;
+  background: #15273e;
+  color: #dce8f8;
+  padding: 14px;
+}
+.event-controls button {
+  margin: 4px;
+}
+.lab .table-scroll {
+  max-height: 220px;
+}
+.file-control {
+  max-width: 230px;
+}
+.lab #replay-slider {
+  width: 100%;
+}
+.lab [hidden] {
+  display: none !important;
+}
+@media (max-width: 800px) {
+  .lab-grid {
+    grid-template-columns: 1fr;
+  }
+  .lab-heading {
+    display: block;
+  }
+  .lab {
+    padding: 16px;
+  }
+  .lab #viewer {
+    height: 320px;
+  }
+  .lab-fields > * {
+    max-width: 100%;
+  }
+  .lab nav a {
+    padding: 8px;
+  }
+  .lab-controls {
+    gap: 8px;
+  }
+  .lab section {
+    padding: 12px;
+  }
+  .connection-settings {
+    margin: 16px 0;
+  }
+  .run-banner {
+    font-size: 11px;
+  }
+}

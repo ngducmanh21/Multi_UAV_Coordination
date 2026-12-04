@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Simulation Lab · UAV</title>
+    <link rel="stylesheet" href="styles/system.css" />
+    <link rel="stylesheet" href="styles/simulation.css" />
+    <link rel="stylesheet" href="vendor/cesium/Widgets/widgets.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./">UAV Control Center</a>
+      <nav>
+        <a href="./">Demo</a><a href="system.html">System</a
+        ><a href="schema.html">Data schema</a
+        ><a href="simulation.html" aria-current="page">Simulation Lab</a>
+      </nav>
+    </header>
+    <main class="lab">
+      <div class="lab-heading">
+        <div>
+          <p class="eyebrow">ONLINE ENGINE / V3</p>
+          <h1>Simulation Lab</h1>
+          <p>
+            Chạy heuristic hoặc checkpoint đã huấn luyện. Mô phỏng phần mềm,
+            không có UAV thật.
+          </p>
+        </div>
+        <strong id="connection">Chưa kết nối backend</strong>
+      </div>
+      <details class="connection-settings" open>
+        <summary>Kết nối backend local / HTTPS</summary>
+        <p>
+          Chạy backend rồi mở
+          <code>http://127.0.0.1:8000/app/simulation.html</code>. Trên Vercel,
+          cần backend HTTPS/WSS của bạn. Token nằm trong
+          <code>runs/service/local-token.txt</code>, chỉ giữ trong bộ nhớ trang.
+        </p>
+        <div class="lab-fields">
+          <label
+            >Backend URL<input
+              id="backend"
+              type="url"
+              placeholder="http://127.0.0.1:8000" /></label
+          ><label
+            >API token<input
+              id="token"
+              type="password"
+              autocomplete="off" /></label
+          ><button id="connect">Kết nối / lấy snapshot</button>
+        </div>
+      </details>
+      <p id="feedback" role="status">
+        Chưa tạo phiên. Kết nối để tiếp tục hoặc mở file kết quả v3.
+      </p>
+      <section class="lab-controls">
+        <label
+          >Policy<select id="policy">
+            <option value="heuristic">Heuristic</option>
+            <option value="mappo" disabled>MAPPO · cần checkpoint</option>
+            <option value="gnn-mappo" disabled>
+              Graph-MAPPO · cần checkpoint
+            </option>
+          </select></label
+        ><label
+          >Seed<input
+            id="seed"
+            type="number"
+            value="1"
+            min="0"
+            max="9999" /></label
+        ><label
+          >Số đơn<input
+            id="orders"
+            type="number"
+            value="12"
+            min="1"
+            max="20" /></label
+        ><button id="create" disabled>Tạo phiên · 4 UAV</button
+        ><button id="start" disabled>Chạy / tiếp tục</button
+        ><button id="pause" disabled>Tạm dừng</button
+        ><button id="stop" disabled>Kết thúc phiên</button
+        ><button id="export-run" disabled>Tải kết quả v3</button
+        ><label class="file-control"
+          >Mở replay v3<input
+            id="replay-file"
+            type="file"
+            accept=".json,application/json"
+        /></label>
+      </section>
+      <div class="run-banner">
+        <span id="run-info">Nguồn: chưa có dữ liệu</span
+        ><code id="checkpoint">Checkpoint: —</code>
+      </div>
+      <div class="lab-grid">
+        <section class="lab-map">
+          <div id="viewer"></div>
+          <p>
+            Đồ thị hành lang mô phỏng · 4 vị trí đỗ riêng trong cùng khu kho ·
+            các UAV tiếp tục hiện diện sau giao hàng.
+          </p>
+        </section>
+        <section class="lab-sidebar">
+          <h2>Đội UAV</h2>
+          <div id="live-fleet">Chưa có phiên.</div>
+          <h2>KPI của phiên</h2>
+          <div id="live-metrics"></div>
+        </section>
+      </div>
+      <section class="event-controls">
+        <h2>Sự kiện thử nghiệm</h2>
+        <p>
+          Đơn mới chờ lấy tại kho. Đóng cạnh chỉ chặn lượt vào mới; UAV đang
+          trên cạnh được đi hết. Giảm tốc có hiệu lực từ cạnh tiếp theo.
+        </p>
+        <button data-event="order" disabled>Thêm đơn đến node 6</button
+        ><button data-event="close" disabled>Đóng cạnh 5–6</button
+        ><button data-event="open" disabled>Mở cạnh 5–6</button
+        ><button data-event="slow" disabled>UAV-01: giảm tốc 50%</button>
+      </section>
+      <section>
+        <h2>Hành động policy và can thiệp</h2>
+        <p id="decision-note">
+          Chưa có quyết định. Hành động 0 = WAIT; 1–4 là slot cạnh kề theo ID
+          node tăng dần.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>UAV</th>
+                <th>Thời điểm</th>
+                <th>Đề xuất</th>
+                <th>Thực thi</th>
+                <th>Lý do sửa</th>
+              </tr>
+            </thead>
+            <tbody id="decision-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Sự kiện gần đây</h2>
+        <pre id="live-events">Chưa có sự kiện.</pre>
+      </section>
+      <section id="replay-controls" hidden>
+        <h2>Replay đã lưu</h2>
+        <label
+          >Thời gian mô phỏng <output id="replay-time"></output
+          ><input
+            id="replay-slider"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            step="1"
+        /></label>
+        <p>
+          KPI hiển thị là tổng kết toàn run; vị trí và trạng thái được tua theo
+          thời gian.
+        </p>
+      </section>
+    </main>
+    <script src="vendor/cesium/Cesium.js"></script>
+    <script type="module" src="app/simulation.js"></script>
+  </body>
+</html>

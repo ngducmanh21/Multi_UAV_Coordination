@@ -418,3 +418,8 @@ Repo chưa chọn giấy phép phát hành cho mã nguồn của nhóm. Cần th
 ### Frontend control-center preview
 
 Run `npm ci` followed by `npm start`, then open http://127.0.0.1:4180/web/. `npm start` now uses the cross-platform Node server, so Python is only required to generate solver runs. When `web/run.json` is absent, a four-UAV illustrative demo loads automatically. See [web/README.md](web/README.md#delivery-control-center-preview) for UI features and data limitations.
+
+
+## Online simulator and Graph-MAPPO prototype
+
+See [local setup, schema v3, training and limitations](docs/online/IMPLEMENTATION.md). Run the backend and open `/app/simulation.html` for authenticated live simulation or local v3 replay. The original v2 demo remains available. Experimental checkpoints do not imply convergence or superiority to the heuristic.

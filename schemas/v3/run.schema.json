@@ -1,0 +1,255 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "3.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "const": "online_simulation"
+    },
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "sequence",
+        "sim_time",
+        "plan_version",
+        "status",
+        "vehicles",
+        "orders",
+        "policy",
+        "metrics",
+        "scenario"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "seed",
+        "nodes",
+        "edges",
+        "fleet",
+        "orders"
+      ]
+    },
+    "telemetry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uav_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "z": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "pickup",
+              "flying",
+              "delivery",
+              "completed"
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "uav_id",
+          "time_s",
+          "x",
+          "y",
+          "z",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "vehicle_state": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uav_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_s": {
+            "type": "number"
+          },
+          "energy_wh": {
+            "type": "number"
+          },
+          "load_kg": {
+            "type": "number"
+          },
+          "cargo": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "pickup",
+              "delivery",
+              "waiting",
+              "flying",
+              "returning"
+            ]
+          }
+        },
+        "required": [
+          "uav_id",
+          "time_s",
+          "energy_wh",
+          "load_kg",
+          "cargo",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "policy_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uav_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_s": {
+            "type": "number"
+          },
+          "proposed_action": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "executed_action": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "intervention_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "uav_id",
+          "time_s",
+          "proposed_action",
+          "executed_action",
+          "intervention_reason",
+          "plan_version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "time_s",
+          "event_type",
+          "message"
+        ]
+      }
+    },
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "order_id",
+          "uav_id",
+          "pickup_node",
+          "time_s",
+          "plan_version"
+        ]
+      }
+    },
+    "trips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "trip_id",
+          "uav_id",
+          "start_time_s",
+          "end_time_s",
+          "order_ids"
+        ]
+      }
+    },
+    "plan_versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "plan_version",
+          "time_s",
+          "reason"
+        ]
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "completion_rate",
+        "on_time_rate",
+        "intervention_rate",
+        "unserved"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "source",
+    "snapshot",
+    "config",
+    "telemetry",
+    "vehicle_state",
+    "policy_decisions",
+    "events",
+    "assignments",
+    "trips",
+    "plan_versions",
+    "metrics"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Online research run v3 (initial envelope)"
+}

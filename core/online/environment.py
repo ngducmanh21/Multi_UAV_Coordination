@@ -1,0 +1,634 @@
+"""Deterministic, discrete-decision corridor simulator with continuous separation.
+
+Actions: 0 WAIT, 1..4 sorted adjacent node slots. In-flight motion is committed.
+Warehouse has four separate pads. Cargo can only be loaded at the assigned pad.
+This is a research testbed, not a flight dynamics model.
+"""
+
+import copy
+import heapq
+import math
+import random
+from itertools import combinations
+
+from core.coordination.separation import separation
+
+OBS_VERSION = "corridor-local-v1"
+OBS_SIZE = 36
+ACTION_SIZE = 5
+
+
+def scenario(seed=1, uavs=4, orders=12, horizon=240):
+    if uavs not in (2, 4):
+        raise ValueError(
+            "Initial testbed supports 2 or 4 UAVs; 8-agent scaling not validated"
+        )
+    rng = random.Random(seed)
+    nodes = {
+        str(y * 4 + x): [40.0 * x, 40.0 * y, 30.0] for y in range(4) for x in range(4)
+    }
+    edges = [
+        [str(i), str(j)]
+        for i in range(16)
+        for j in range(i + 1, 16)
+        if (j == i + 1 and i // 4 == j // 4) or j == i + 4
+    ]
+    homes = ["0", "3", "12", "15"][:uavs]
+    destinations = [n for n in nodes if n not in ["0", "3", "12", "15"]]
+    return {
+        "schema_version": "3.0",
+        "scenario_id": f"grid-{seed}",
+        "seed": seed,
+        "nodes": nodes,
+        "edges": edges,
+        "separation_m": 6.0,
+        "horizon_s": horizon,
+        "origin": {"lon_lat_height": [105.803, 21.028, 0]},
+        "fleet": [
+            {
+                "uav_id": f"UAV-{i + 1:02}",
+                "home": home,
+                "capacity_kg": 3.0,
+                "battery_wh": 2.0,
+                "reserve_wh": 0.1,
+                "speed_mps": 10.0,
+            }
+            for i, home in enumerate(homes)
+        ],
+        "orders": [
+            {
+                "order_id": f"ORD-{i + 1:03}",
+                "goal": rng.choice(destinations),
+                "mass_kg": rng.choice([0.5, 1.0, 1.5]),
+                "release_time_s": 0 if i < orders // 2 else rng.randint(15, 50),
+                "deadline_s": 120 + i * 4,
+            }
+            for i in range(orders)
+        ],
+    }
+
+
+class CorridorEnv:
+    def __init__(self, config=None):
+        self.config = copy.deepcopy(config or scenario())
+        self.reset()
+
+    def reset(self):
+        c = self.config
+        if c["schema_version"] != "3.0" or not 0 < c["separation_m"] < 40:
+            raise ValueError("Invalid online scenario")
+        self.time = 0
+        self.sequence = 0
+        self.plan_version = 0
+        self.closed = set()
+        self.status = "ready"
+        self.failure_reason = None
+        self.nodes = c["nodes"]
+        self.adj = {n: [] for n in self.nodes}
+        for a, b in c["edges"]:
+            self.adj[a].append(b)
+            self.adj[b].append(a)
+        self.adj = {n: sorted(v, key=int) for n, v in self.adj.items()}
+        if any(len(v) > 4 for v in self.adj.values()):
+            raise ValueError("Action layout supports at most four edges per node")
+        self.vehicles = [
+            dict(
+                v,
+                node=v["home"],
+                position=list(self.nodes[v["home"]]),
+                energy_wh=v["battery_wh"],
+                cargo=[],
+                target=None,
+                edge=None,
+                service=0,
+                state="idle",
+                slow=1.0,
+            )
+            for v in c["fleet"]
+        ]
+        self.orders = [
+            dict(o, state="pending", assigned_uav=None, delivered_at=None)
+            for o in c["orders"]
+        ]
+        self.events, self.decisions, self.telemetry, self.states, self.assignments = (
+            [],
+            [],
+            [],
+            [],
+            [],
+        )
+        self.trips, self.plan_versions = [], []
+        self.minimum_separation = None
+        self.violations = self.interventions = self.action_count = 0
+        self.wait_s = self.energy_used = 0.0
+        self._record()
+        return self.observe()
+
+    def distance(self, a, b):
+        return math.dist(self.nodes[a], self.nodes[b])
+
+    def route(self, start, goal, blocked=()):
+        q = [(0.0, start, [])]
+        visited = set()
+        while q:
+            d, n, path = heapq.heappop(q)
+            if n == goal:
+                return d, path + [n]
+            if n in visited:
+                continue
+            visited.add(n)
+            for nxt in self.adj[n]:
+                if tuple(sorted((n, nxt))) not in self.closed and (
+                    nxt not in blocked or nxt == goal
+                ):
+                    heapq.heappush(q, (d + self.distance(n, nxt), nxt, path + [n]))
+        return math.inf, []
+
+    @staticmethod
+    def power(v, moving=False):
+        load = sum(o["mass_kg"] for o in v["cargo"])
+        speed = v["speed_mps"] * v["slow"] if moving else 0
+        return 20 + 8 * load + 0.2 * speed**2  # W; deliberately approximate
+
+    def _event(self, kind, message, **fields):
+        event = dict(
+            event_id=f"event-{len(self.events)}",
+            time_s=self.time,
+            event_type=kind,
+            message=message,
+        )
+        event.update(fields)
+        self.events.append(event)
+
+    def _version(self, reason):
+        self.plan_version += 1
+        self.plan_versions.append(
+            dict(plan_version=self.plan_version, time_s=self.time, reason=reason)
+        )
+
+    def _dispatch(self):
+        for v in self.vehicles:
+            if v["edge"] or v["service"] or v["cargo"] or v["node"] != v["home"]:
+                continue
+            pending = [
+                o
+                for o in self.orders
+                if o["state"] == "pending" and o["release_time_s"] <= self.time
+            ]
+            pending.sort(
+                key=lambda o: (
+                    self.route(v["home"], o["goal"])[0],
+                    o["deadline_s"],
+                    o["order_id"],
+                )
+            )
+            selected, load, distance, current = [], 0, 0, v["home"]
+            for o in pending:
+                leg = self.route(current, o["goal"])[0]
+                back = self.route(o["goal"], v["home"])[0]
+                # Worst-case loaded power for entire bundle, service and reserve.
+                required = (
+                    (20 + 8 * v["capacity_kg"] + 0.2 * v["speed_mps"] ** 2)
+                    * (
+                        (distance + leg + back) / (v["speed_mps"] * v["slow"])
+                        + 2 * (len(selected) + 2)
+                    )
+                    / 3600
+                )
+                eta = (
+                    self.time
+                    + (distance + leg) / (v["speed_mps"] * v["slow"])
+                    + 2 * (len(selected) + 2)
+                )
+                if (
+                    load + o["mass_kg"] <= v["capacity_kg"]
+                    and required + v["reserve_wh"] <= v["energy_wh"]
+                    and eta <= o["deadline_s"]
+                ):
+                    selected.append(o)
+                    load += o["mass_kg"]
+                    distance += leg
+                    current = o["goal"]
+            if selected:
+                self._version("warehouse_dispatch")
+                for o in selected:
+                    o.update(state="onboard", assigned_uav=v["uav_id"])
+                    self.assignments.append(
+                        dict(
+                            order_id=o["order_id"],
+                            uav_id=v["uav_id"],
+                            pickup_node=v["home"],
+                            time_s=self.time,
+                            plan_version=self.plan_version,
+                        )
+                    )
+                v.update(
+                    cargo=selected,
+                    service=2,
+                    state="pickup",
+                    target=selected[0]["goal"],
+                )
+                self.trips.append(
+                    dict(
+                        trip_id=f"trip-{len(self.trips)}",
+                        uav_id=v["uav_id"],
+                        start_time_s=self.time,
+                        end_time_s=None,
+                        order_ids=[o["order_id"] for o in selected],
+                    )
+                )
+                self._event(
+                    "orders_loaded", "Cargo loaded at warehouse pad", uav_id=v["uav_id"]
+                )
+
+    def prepare(self):
+        self._dispatch()
+        return self.observe()
+
+    def masks(self):
+        masks = []
+        for v in self.vehicles:
+            mask = [True, False, False, False, False]
+            if not v["edge"] and not v["service"] and v["target"] is not None:
+                for slot, nxt in enumerate(self.adj[v["node"]], 1):
+                    back = self.route(nxt, v["home"])[0]
+                    distance = self.distance(v["node"], nxt) + back
+                    required = (
+                        self.power(v, True)
+                        * distance
+                        / (v["speed_mps"] * v["slow"])
+                        / 3600
+                        + v["reserve_wh"]
+                    )
+                    mask[slot] = (
+                        tuple(sorted((v["node"], nxt))) not in self.closed
+                        and required <= v["energy_wh"]
+                    )
+            masks.append(mask)
+        return masks
+
+    def observe(self):
+        masks = self.masks()
+        rows = []
+        for v, mask in zip(self.vehicles, masks):
+            pos = v["position"]
+            goal = self.nodes[v["target"]] if v["target"] else pos
+            deadline = min(
+                (o["deadline_s"] for o in v["cargo"]), default=self.time + 120
+            )
+            row = [
+                pos[0] / 120,
+                pos[1] / 120,
+                (goal[0] - pos[0]) / 120,
+                (goal[1] - pos[1]) / 120,
+                v["energy_wh"] / v["battery_wh"],
+                sum(o["mass_kg"] for o in v["cargo"]) / v["capacity_kg"],
+                max(-1, min(1, (deadline - self.time) / 120)),
+                float(v["edge"] is not None),
+                v["service"] / 2,
+                float(v["target"] is not None),
+                v["slow"],
+                self.time / self.config["horizon_s"],
+            ]
+            for slot in range(1, 5):
+                if slot <= len(self.adj[v["node"]]):
+                    nxt = self.adj[v["node"]][slot - 1]
+                    p = self.nodes[nxt]
+                    d = self.route(nxt, v["target"])[0] if v["target"] else 0
+                    row.extend(
+                        [
+                            (p[0] - pos[0]) / 120,
+                            (p[1] - pos[1]) / 120,
+                            min(d / 240, 2),
+                            float(mask[slot]),
+                            self.distance(v["node"], nxt) / 120,
+                            1,
+                        ]
+                    )
+                else:
+                    row.extend([0] * 6)
+            rows.append(row)
+        neighbors = [
+            [math.dist(a["position"], b["position"]) <= 80 for b in self.vehicles]
+            for a in self.vehicles
+        ]
+        return dict(
+            observation=rows,
+            action_mask=masks,
+            neighbors=neighbors,
+            observation_version=OBS_VERSION,
+        )
+
+    def heuristic(self):
+        result = []
+        for v, mask in zip(self.vehicles, self.masks()):
+            others = [other for other in self.vehicles if other is not v]
+            blocked = {
+                other["edge"]["to"] if other["edge"] else other["node"]
+                for other in others
+            }
+            choices = [
+                (
+                    self.distance(v["node"], n)
+                    + self.route(n, v["target"], blocked)[0],
+                    i,
+                )
+                for i, n in enumerate(self.adj[v["node"]], 1)
+                if mask[i]
+                and all(
+                    separation(self._forecast(v, i), self._forecast(other, 0))
+                    >= self.config["separation_m"]
+                    for other in others
+                )
+            ]
+            result.append(min(choices)[1] if choices else 0)
+        return result
+
+    def _forecast(self, v, action, horizon=20):
+        edge = v["edge"]
+        if edge:
+            end, remaining = self.nodes[edge["to"]], edge["remaining"]
+        elif action:
+            end = self.nodes[self.adj[v["node"]][action - 1]]
+            remaining = self.distance(v["node"], self.adj[v["node"]][action - 1]) / (
+                v["speed_mps"] * v["slow"]
+            )
+        else:
+            return [(0, horizon, v["position"], v["position"], "waiting")]
+        return [
+            (0, remaining, v["position"], end, "flying"),
+            (remaining, max(horizon, remaining) + 1, end, end, "waiting"),
+        ]
+
+    def step(self, proposed):
+        if self.status in ("completed", "truncated", "failed", "stopped"):
+            raise ValueError("Episode has ended")
+        if len(proposed) != len(self.vehicles):
+            raise ValueError("One action required per UAV")
+        masks = self.masks()
+        if any(type(a) is not int or not 0 <= a < ACTION_SIZE for a in proposed):
+            raise ValueError("Invalid action")
+        executed = [a if mask[a] else 0 for a, mask in zip(proposed, masks)]
+        reasons = [
+            None if a == b else "action_mask" for a, b in zip(proposed, executed)
+        ]
+        # Conservatively reserve full committed edge and its endpoint. Recheck
+        # after WAIT replacements: rejecting one action can invalidate another.
+        for _ in range(len(executed) + 1):
+            changed = False
+            for i, j in combinations(range(len(executed)), 2):
+                if (
+                    separation(
+                        self._forecast(self.vehicles[i], executed[i]),
+                        self._forecast(self.vehicles[j], executed[j]),
+                    )
+                    < self.config["separation_m"] - 1e-7
+                ):
+                    candidates = [
+                        k
+                        for k in (i, j)
+                        if executed[k] and not self.vehicles[k]["edge"]
+                    ]
+                    if candidates:
+                        k = max(
+                            candidates, key=lambda k: (k - self.time) % len(executed)
+                        )
+                        executed[k] = 0
+                        reasons[k] = "joint_reservation"
+                        changed = True
+            if not changed:
+                break
+        old = [list(v["position"]) for v in self.vehicles]
+        delivered_before = sum(o["state"] == "delivered" for o in self.orders)
+        energy_before, wait_before = self.energy_used, self.wait_s
+        progress = 0.0
+        for i, (v, action) in enumerate(zip(self.vehicles, executed)):
+            self.action_count += 1
+            self.interventions += proposed[i] != action
+            self.decisions.append(
+                dict(
+                    time_s=self.time,
+                    uav_id=v["uav_id"],
+                    proposed_action=proposed[i],
+                    executed_action=action,
+                    intervention_reason=reasons[i],
+                    plan_version=self.plan_version,
+                )
+            )
+            target = self.nodes[v["target"]] if v["target"] else v["position"]
+            before = math.dist(v["position"], target)
+            if action and not v["edge"]:
+                nxt = self.adj[v["node"]][action - 1]
+                v["edge"] = {
+                    "to": nxt,
+                    "remaining": self.distance(v["node"], nxt)
+                    / (v["speed_mps"] * v["slow"]),
+                }
+            moving = v["edge"] is not None
+            cost = (
+                self.power(v, moving) / 3600
+                if moving or v["service"] or v["target"]
+                else 0
+            )
+            v["energy_wh"] -= cost
+            self.energy_used += cost
+            if moving:
+                edge = v["edge"]
+                end = self.nodes[edge["to"]]
+                fraction = min(1, 1 / edge["remaining"])
+                v["position"] = [
+                    a + (b - a) * fraction for a, b in zip(v["position"], end)
+                ]
+                edge["remaining"] -= 1
+                v["state"] = "returning" if not v["cargo"] else "flying"
+                if edge["remaining"] <= 1e-8:
+                    v["node"] = edge["to"]
+                    v["edge"] = None
+                    if v["node"] == v["target"]:
+                        if v["cargo"]:
+                            v.update(service=2, state="delivery")
+                        else:
+                            v.update(target=None, state="idle")
+                            for trip in reversed(self.trips):
+                                if (
+                                    trip["uav_id"] == v["uav_id"]
+                                    and trip["end_time_s"] is None
+                                ):
+                                    trip["end_time_s"] = self.time + 1
+                                    break
+            elif v["service"]:
+                v["service"] -= 1
+                if not v["service"]:
+                    if v["state"] == "delivery":
+                        delivered = [o for o in v["cargo"] if o["goal"] == v["node"]]
+                        for o in delivered:
+                            o.update(state="delivered", delivered_at=self.time + 1)
+                            self._event(
+                                "delivered",
+                                o["order_id"],
+                                uav_id=v["uav_id"],
+                                time_s=self.time + 1,
+                            )
+                        v["cargo"] = [o for o in v["cargo"] if o not in delivered]
+                    v["target"] = v["cargo"][0]["goal"] if v["cargo"] else v["home"]
+                    v["state"] = "waiting"
+            elif v["target"]:
+                v["state"] = "waiting"
+                self.wait_s += 1
+            progress += (before - math.dist(v["position"], target)) / 40
+        self.time += 1
+        self.sequence += 1
+        for i, j in combinations(range(len(old)), 2):
+            d = separation(
+                [(0, 1, old[i], self.vehicles[i]["position"], "flying")],
+                [(0, 1, old[j], self.vehicles[j]["position"], "flying")],
+            )
+            self.minimum_separation = min(
+                d,
+                self.minimum_separation
+                if self.minimum_separation is not None
+                else math.inf,
+            )
+            if d < self.config["separation_m"] - 1e-7:
+                self.violations += 1
+        terminated = self.violations > 0 or any(
+            v["energy_wh"] < 0 for v in self.vehicles
+        )
+        if terminated:
+            self.status = "failed"
+            self.failure_reason = (
+                "separation_violation" if self.violations else "energy_exhausted"
+            )
+        elif all(o["state"] == "delivered" for o in self.orders) and all(
+            v["node"] == v["home"] and not v["edge"] for v in self.vehicles
+        ):
+            self.status = "completed"
+            terminated = True
+        else:
+            self.status = "running"
+        truncated = not terminated and self.time >= self.config["horizon_s"]
+        if truncated:
+            self.status = "truncated"
+        delivered = (
+            sum(o["state"] == "delivered" for o in self.orders) - delivered_before
+        )
+        late = sum(
+            o["state"] != "delivered" and o["deadline_s"] < self.time
+            for o in self.orders
+        )
+        reward = (
+            5 * delivered
+            + 0.1 * progress
+            - 0.02 * (self.wait_s - wait_before)
+            - (self.energy_used - energy_before)
+            - 0.01 * late
+            - (10 if self.status == "failed" else 0)
+        )
+        self._record()
+        return (
+            self.observe(),
+            reward,
+            terminated,
+            truncated,
+            {"executed": executed, "reasons": reasons},
+        )
+
+    def add_event(self, event):
+        kind = event["type"]
+        if kind == "close_edge":
+            a, b = event["edge"]
+            if a not in self.adj or b not in self.adj[a]:
+                raise ValueError("Unknown corridor")
+            self.closed.add(tuple(sorted((a, b))))  # committed aircraft may exit
+        elif kind == "open_edge":
+            self.closed.discard(tuple(sorted(event["edge"])))
+        elif kind == "slow_uav":
+            v = next((v for v in self.vehicles if v["uav_id"] == event["uav_id"]), None)
+            if not v or not 0.25 <= event["factor"] <= 1:
+                raise ValueError("Unknown UAV or invalid speed factor")
+            v["slow"] = float(event["factor"])  # applies to subsequent edges
+        elif kind == "new_order":
+            o = dict(event["order"])
+            if (
+                o["goal"] not in self.nodes
+                or not isinstance(o["order_id"], str)
+                or not o["order_id"]
+                or not 0 < o["mass_kg"] <= 3
+                or not math.isfinite(o["deadline_s"])
+                or o["deadline_s"] <= self.time
+                or any(x["order_id"] == o["order_id"] for x in self.orders)
+            ):
+                raise ValueError("Invalid order")
+            o.update(
+                release_time_s=self.time,
+                state="pending",
+                assigned_uav=None,
+                delivered_at=None,
+            )
+            self.orders.append(o)
+        else:
+            raise ValueError("Unknown event type")
+        self._version(kind)
+        self.sequence += 1
+        self._event(kind, "External simulation event", payload=event)
+
+    def _record(self):
+        mapping = {"idle": "waiting", "returning": "flying"}
+        for v in self.vehicles:
+            x, y, z = v["position"]
+            self.telemetry.append(
+                dict(
+                    uav_id=v["uav_id"],
+                    time_s=self.time,
+                    x=x,
+                    y=y,
+                    z=z,
+                    status=mapping.get(v["state"], v["state"]),
+                )
+            )
+            self.states.append(
+                dict(
+                    uav_id=v["uav_id"],
+                    time_s=self.time,
+                    energy_wh=v["energy_wh"],
+                    load_kg=sum(o["mass_kg"] for o in v["cargo"]),
+                    cargo=[o["order_id"] for o in v["cargo"]],
+                    state=v["state"],
+                )
+            )
+
+    def metrics(self):
+        delivered = [o for o in self.orders if o["state"] == "delivered"]
+        return dict(
+            delivered=len(delivered),
+            total_orders=len(self.orders),
+            completion_rate=len(delivered) / max(1, len(self.orders)),
+            on_time_rate=sum(o["delivered_at"] <= o["deadline_s"] for o in delivered)
+            / max(1, len(self.orders)),
+            energy_wh=self.energy_used,
+            wait_s=self.wait_s,
+            elapsed_s=self.time,
+            makespan_s=self.time if self.status == "completed" else None,
+            minimum_separation_m=self.minimum_separation,
+            separation_violation_steps=self.violations,
+            intervention_rate=self.interventions / max(1, self.action_count),
+            unserved=len(self.orders) - len(delivered),
+        )
+
+    def snapshot(self):
+        return copy.deepcopy(
+            dict(
+                schema_version="3.0",
+                sequence=self.sequence,
+                sim_time=self.time,
+                plan_version=self.plan_version,
+                status=self.status,
+                failure_reason=self.failure_reason,
+                vehicles=self.vehicles,
+                orders=self.orders,
+                closed_edges=list(self.closed),
+                metrics=self.metrics(),
+                events=self.events[-20:],
+                policy_decisions=self.decisions[-len(self.vehicles) :],
+            )
+        )
