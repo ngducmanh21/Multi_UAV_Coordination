@@ -78,6 +78,16 @@ class OnlineTests(unittest.TestCase):
         env.step([0] * 4)
         self.assertLess(env.vehicles[0]["energy_wh"], before)
 
+    def test_slowdown_preserves_committed_edge_power(self):
+        env = CorridorEnv()
+        v = env.vehicles[0]
+        v["edge"] = {"to": "4", "remaining": 3, "speed_mps": 10}
+        before = env.power(v, True)
+        env.add_event({"type": "slow_uav", "uav_id": v["uav_id"], "factor": 0.5})
+        self.assertEqual(env.power(v, True), before)
+        v["edge"] = None
+        self.assertLess(env.power(v, True), before)
+
 
 if __name__ == "__main__":
     unittest.main()

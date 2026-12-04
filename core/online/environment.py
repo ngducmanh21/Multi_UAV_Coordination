@@ -147,7 +147,13 @@ class CorridorEnv:
     @staticmethod
     def power(v, moving=False):
         load = sum(o["mass_kg"] for o in v["cargo"])
-        speed = v["speed_mps"] * v["slow"] if moving else 0
+        speed = (
+            v["edge"].get("speed_mps", v["speed_mps"] * v["slow"])
+            if moving and v["edge"]
+            else v["speed_mps"] * v["slow"]
+            if moving
+            else 0
+        )
         return 20 + 8 * load + 0.2 * speed**2  # W; deliberately approximate
 
     def _event(self, kind, message, **fields):
@@ -421,6 +427,7 @@ class CorridorEnv:
                 nxt = self.adj[v["node"]][action - 1]
                 v["edge"] = {
                     "to": nxt,
+                    "speed_mps": v["speed_mps"] * v["slow"],
                     "remaining": self.distance(v["node"], nxt)
                     / (v["speed_mps"] * v["slow"]),
                 }

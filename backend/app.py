@@ -267,7 +267,7 @@ async def control(command: str):
             raise HTTPException(422, "Unknown control")
         if session["control"] in ("ended", "stopped") and command != "stop":
             raise HTTPException(409, "Session ended; create a new run")
-        if command == "stop":
+        if command == "stop" and session["control"] not in ("ended", "stopped"):
             session["env"].status = "stopped"
         session["control"] = {
             "start": "running",

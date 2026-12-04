@@ -151,7 +151,7 @@ function render(state) {
   $("live-fleet").innerHTML = state.vehicles
     .map(
       (v) =>
-        `<div class="vehicle-line"><strong>${escape(v.uav_id)} · ${escape(v.state)}</strong>Năng lượng: ${v.energy_wh.toFixed(3)} Wh · ${v.cargo.length} kiện<br>Đích: ${escape(replay ? "không lưu trong mẫu replay" : v.target ?? "đỗ tại kho")}</div>`,
+        `<div class="vehicle-line"><strong>${escape(v.uav_id)} · ${escape(v.state)}</strong>Năng lượng: ${v.energy_wh.toFixed(3)} Wh · ${v.cargo.length} kiện<br>Đích: ${escape(replay ? "không lưu trong mẫu replay" : (v.target ?? "đỗ tại kho"))}</div>`,
     )
     .join("");
   const m = state.metrics;
@@ -167,7 +167,8 @@ function render(state) {
     state.events
       .map((e) => `T+${e.time_s}s · ${e.event_type}: ${e.message}`)
       .join("\n") || "Chưa có sự kiện.";
-  $("decision-note").textContent = "Hành động 0 = WAIT; 1–4 là slot cạnh kề theo ID node tăng dần. Policy học là checkpoint thử nghiệm, chưa chứng minh tốt hơn heuristic.";
+  $("decision-note").textContent =
+    "Hành động 0 = WAIT; 1–4 là slot cạnh kề theo ID node tăng dần. Policy học là checkpoint thử nghiệm, chưa chứng minh tốt hơn heuristic.";
   drawMap(state);
   controls(Boolean(socket && socket.readyState === WebSocket.OPEN));
 }
@@ -224,7 +225,12 @@ $("connect").onclick = async () => {
       const p = policies.find((p) => p.name === option.value);
       option.disabled = !p?.available;
       option.textContent =
-        option.value + (p?.available ? (option.value === "heuristic" ? "" : " · thử nghiệm") : " · chưa có checkpoint");
+        option.value +
+        (p?.available
+          ? option.value === "heuristic"
+            ? ""
+            : " · thử nghiệm"
+          : " · chưa có checkpoint");
     }
     render(await request("/api/snapshot"));
     connectStream(generation);
@@ -235,6 +241,8 @@ $("connect").onclick = async () => {
   }
 };
 $("create").onclick = async () => {
+  $("create").disabled = true;
+  say("Đang tạo phiên và tải checkpoint… Lần tải đầu có thể mất vài giây.");
   try {
     render(
       await request("/api/runs", "POST", {
@@ -247,6 +255,7 @@ $("create").onclick = async () => {
     say("Phiên đã tạo, bấm Chạy.");
   } catch (e) {
     say(e.message);
+    controls(Boolean(base && token));
   }
 };
 for (const command of ["start", "pause", "stop"])
@@ -303,31 +312,46 @@ $("replay-file").onchange = async (event) => {
     if (!file) return;
     if (file.size > 30_000_000) throw new Error("File vượt giới hạn 30 MB.");
     const data = JSON.parse(await file.text());
-    if (
-      data.schema_version !== "3.0" ||
-      !data.snapshot?.scenario?.nodes ||
-      !Array.isArray(data.telemetry) ||
-      !Array.isArray(data.vehicle_state) ||
-      !data.telemetry.length
+    openReplay(data);
+  } catch (e) {
+    say(e.message);
+  }
+};
+function openReplay(data) {
+  if (
+    data.schema_version !== "3.0" ||
+    !data.snapshot?.scenario?.nodes ||
+    !Array.isArray(data.telemetry) ||
+    !Array.isArray(data.vehicle_state) ||
+    !data.telemetry.length
+  )
+    throw new Error("Cần file export v3 từ Simulation Lab.");
+  if (
+    data.telemetry.some(
+      (s) => ![s.time_s, s.x, s.y, s.z].every(Number.isFinite),
     )
-      throw new Error("Cần file export v3 từ Simulation Lab.");
-    if (
-      data.telemetry.some(
-        (s) => ![s.time_s, s.x, s.y, s.z].every(Number.isFinite),
-      )
-    )
-      throw new Error("Telemetry chứa giá trị không hợp lệ.");
-    generation++;
-    socket?.close();
-    replay = data;
-    lastSequence = -1;
-    $("connection").textContent = "Replay local · không điều khiển backend";
-    $("replay-controls").hidden = false;
-    $("replay-slider").max = Math.max(...data.telemetry.map((s) => s.time_s));
-    $("replay-slider").value = 0;
-    showReplay();
-    say("Đã mở kết quả lưu. Dùng thanh thời gian cuối trang để xem lại.");
-    controls(false);
+  )
+    throw new Error("Telemetry chứa giá trị không hợp lệ.");
+  generation++;
+  socket?.close();
+  replay = data;
+  lastSequence = -1;
+  $("connection").textContent = "Replay local · không điều khiển backend";
+  $("replay-controls").hidden = false;
+  $("replay-slider").max = data.telemetry.reduce(
+    (max, sample) => Math.max(max, sample.time_s),
+    0,
+  );
+  $("replay-slider").value = 0;
+  showReplay();
+  say("Đã mở kết quả lưu. Dùng thanh thời gian cuối trang để xem lại.");
+  controls(false);
+}
+$("example-replay").onclick = async () => {
+  try {
+    const response = await fetch("data/online-example.json");
+    if (!response.ok) throw new Error("Không tải được replay mẫu.");
+    openReplay(await response.json());
   } catch (e) {
     say(e.message);
   }

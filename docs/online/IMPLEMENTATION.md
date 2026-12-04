@@ -55,6 +55,10 @@ Trên máy NVIDIA, cài wheel PyTorch CUDA theo driver từ https://pytorch.org/
 
 Script kiểm tra CUDA, chạy IPPO-MLP/MAPPO-MLP/MAPPO-GNN với 3 seed. Đó là ngân sách khởi đầu, không cam kết thời gian hoặc chất lượng. Simulator hiện thu rollout từng environment nên CPU có thể là nút thắt. Copy checkpoint đã chọn về backend và đặt `UAV_MAPPO_CHECKPOINT`, `UAV_GNN_CHECKPOINT`. Không train khi bấm Chạy trên web.
 
+Máy NVIDIA Linux dùng `python3 -m venv .venv`, cài requirements và wheel CUDA bằng `.venv/bin/python -m pip`, sau đó `bash scripts/train-nvidia.sh 1000 256`. Script Windows/Linux dừng ngay nếu CUDA không khả dụng hoặc một lượt training thất bại. Lệnh này ghi vào các folder training mặc định; hãy sao lưu checkpoint thử local trước khi chạy tiếp. Chưa kiểm thử trên GPU thật vì chưa có máy truy cập.
+
+Kết quả CPU và giới hạn xem [SMOKE_BENCHMARK.md](SMOKE_BENCHMARK.md). Gói local `runs/graph-mappo-local-handoff.zip` chứa checkpoint, cấu hình, learning CSV và báo cáo; giải nén tại root repo để backend tìm được đường dẫn mặc định. Không có API token trong gói. Trang Simulation Lab có nút **Xem replay mẫu** dùng dữ liệu engine đã ghi lại, hoạt động cả khi chưa có backend.
+
 ## Dữ liệu v3 và migration
 
 `schemas/v3/run.schema.json` kiểm tra envelope và các record telemetry/state/decision; một số nested object mới chỉ có kiểm tra trường chính, chưa phải contract chặt như v2.
