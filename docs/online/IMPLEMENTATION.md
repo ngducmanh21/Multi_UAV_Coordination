@@ -38,6 +38,8 @@ Trainer viết trực tiếp bằng PyTorch để dễ kiểm tra, **không ph�
 
 Observation `corridor-local-v1`: 12 đặc trưng bản thân/đích/thời gian, cộng 4 slot cạnh × 6 đặc trưng. Action 0 WAIT, 1–4 là thứ tự các node kề tăng dần. UAV trên cạnh hoặc đang phục vụ chỉ có WAIT; WAIT khi đang trên cạnh nghĩa là tiếp tục chuyển động đã cam kết.
 
+GNN hiện dùng đồ thị liên lạc giữa UAV, chưa dùng một encoder đồ thị riêng cho toàn bộ node/cạnh bản đồ hoặc đồ thị dị thể UAV–đơn hàng. Không xem cấu hình này là bằng chứng tổng quát hóa sang bản đồ mới.
+
 PPO dùng rollout on-policy, GAE γ=0.99 λ=0.95, clip=0.2, Adam lr=3e-4, entropy=0.01, 4 epochs, gradient clip=0.5. Log-prob và action lưu cho PPO là **action đề xuất**, lớp sửa hành động là một phần transition của environment. Episode terminated không bootstrap; truncated bootstrap nhưng cắt chuỗi GAE. Bản nhỏ chưa dùng recurrent network, vectorized environments hoặc value normalization.
 
 ```powershell

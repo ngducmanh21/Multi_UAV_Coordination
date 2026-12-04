@@ -132,6 +132,16 @@ function drawMap(state) {
 function render(state) {
   if (!state) {
     current = null;
+    lastSequence = -1;
+    mapRun = null;
+    viewer?.entities.removeAll();
+    entities.clear();
+    $("run-info").textContent = "Backend đã kết nối · chưa có phiên hoạt động";
+    $("checkpoint").textContent = "Checkpoint: —";
+    $("live-fleet").textContent = "Chưa có phiên.";
+    $("live-metrics").textContent = "";
+    $("live-events").textContent = "Chưa có sự kiện.";
+    $("decision-rows").replaceChildren();
     controls(true);
     say("Backend đã kết nối. Chọn policy và tạo phiên.");
     return;
@@ -344,7 +354,7 @@ function openReplay(data) {
   );
   $("replay-slider").value = 0;
   showReplay();
-  say("Đã mở kết quả lưu. Dùng thanh thời gian cuối trang để xem lại.");
+  say("Đã mở kết quả lưu. Dùng thanh thời gian phía trên bản đồ để xem lại.");
   controls(false);
 }
 $("example-replay").onclick = async () => {

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import statistics
 import sys
+import time
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,16 @@ def main():
             folder = ROOT / "runs/training" / name
             config = json.loads((folder / "config.json").read_text())
             history = list(csv.DictReader((folder / "learning.csv").open()))
+            if "--wait" in sys.argv:
+                deadline = time.monotonic() + 1800
+                while (
+                    len(history) != config["updates"] or "source_sha256" not in config
+                ):
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(f"Training did not finish: {name}")
+                    time.sleep(5)
+                    config = json.loads((folder / "config.json").read_text())
+                    history = list(csv.DictReader((folder / "learning.csv").open()))
             assert len(history) == config["updates"] == 30, (
                 f"Incomplete training: {name}"
             )
@@ -78,7 +89,7 @@ def main():
     lines = [
         "# Kiểm chứng pipeline local — chưa phải kết quả nghiên cứu",
         "",
-        "Ngày 04/12/2026. CPU, 4 UAV, 12 đơn ban đầu, lưới 4×4, horizon 240 giây. Mỗi cấu hình học chạy 3 seed × 30 updates × 128 = 3.840 bước môi trường/seed. Checkpoint chọn bằng validation 10001–10003, đánh giá riêng test 20001–20003. Kịch bản động thêm đơn ở giây 15, đóng cạnh 5–6 ở giây 25 và giảm tốc UAV-01 ở giây 35.",
+        "Ngày 04/12/2026. CPU, 4 UAV, 12 đơn ban đầu, lưới 4×4, horizon 240 giây. Mỗi cấu hình học chạy 3 seed; mỗi seed 30 updates × 128 = 3.840 bước môi trường (11.520 bước/phương pháp). Checkpoint chọn bằng validation 10001–10003, đánh giá riêng test 20001–20003. Kịch bản động thêm đơn ở giây 15, đóng cạnh 5–6 ở giây 25 và giảm tốc UAV-01 ở giây 35.",
         "",
         "Bảng lấy trung bình 3 test seed trong từng training seed, sau đó mean ± sample SD của 3 training seed. Heuristic chỉ chạy 3 test seed một lần; SD ghi là độ phân tán giữa test seed, không tương đương SD của mô hình học. Đúng hạn chia cho toàn bộ đơn. Vi phạm là tổng cặp-UAV/bước; can thiệp chia trên tất cả agent-step kể cả bước buộc WAIT.",
         "",

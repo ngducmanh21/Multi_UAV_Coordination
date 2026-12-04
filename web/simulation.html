@@ -94,6 +94,23 @@
         <span id="run-info">Nguồn: chưa có dữ liệu</span
         ><code id="checkpoint">Checkpoint: —</code>
       </div>
+      <section id="replay-controls" hidden>
+        <h2>Replay đã lưu</h2>
+        <label
+          >Thời gian mô phỏng <output id="replay-time"></output
+          ><input
+            id="replay-slider"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            step="1"
+        /></label>
+        <p>
+          KPI hiển thị là tổng kết toàn run; vị trí và trạng thái được tua theo
+          thời gian.
+        </p>
+      </section>
       <div class="lab-grid">
         <section class="lab-map">
           <div id="viewer"></div>
@@ -145,23 +162,7 @@
         <h2>Sự kiện gần đây</h2>
         <pre id="live-events">Chưa có sự kiện.</pre>
       </section>
-      <section id="replay-controls" hidden>
-        <h2>Replay đã lưu</h2>
-        <label
-          >Thời gian mô phỏng <output id="replay-time"></output
-          ><input
-            id="replay-slider"
-            type="range"
-            min="0"
-            max="0"
-            value="0"
-            step="1"
-        /></label>
-        <p>
-          KPI hiển thị là tổng kết toàn run; vị trí và trạng thái được tua theo
-          thời gian.
-        </p>
-      </section>
+
     </main>
     <script src="vendor/cesium/Cesium.js"></script>
     <script type="module" src="app/simulation.js"></script>
