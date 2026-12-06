@@ -1,5 +1,6 @@
 import { createSceneViewer } from "../scene/SceneViewer.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
+import { validateOnlineReplay } from "../data/onlineContract.js";
 const $ = (id) => document.getElementById(id);
 const escape = (value) =>
   String(value ?? "—").replace(
@@ -19,7 +20,8 @@ let base = "",
   entities = new Map(),
   generation = 0,
   replay = null,
-  lastSequence = -1;
+  lastSequence = -1,
+  formRun = null;
 $("backend").value = location.pathname.startsWith("/app/")
   ? location.origin
   : "";
@@ -46,6 +48,9 @@ function controls(connected) {
     current &&
     !["ended", "stopped"].includes(current.control_state);
   $("create").disabled = !connected || Boolean(active);
+  for (const id of ["refresh-runs", "replay-saved"])
+    $(id).disabled = !base || !token;
+  $("restore-run").disabled = !connected || Boolean(active);
   for (const id of ["start", "pause", "stop"]) $(id).disabled = !active;
   $("export-run").disabled = !connected || !current || Boolean(replay);
   document
@@ -126,13 +131,28 @@ function drawMap(state) {
       });
       entities.set(v.uav_id, entity);
     }
-    entity.position = world(v.position);
+    const target = world(v.position);
+    const previous = entity.position?.getValue(C.JulianDate.now());
+    const started = performance.now();
+    entity.position =
+      !replay && state.control_state === "running" && previous
+        ? new C.CallbackPositionProperty(
+            (_time, result) =>
+              C.Cartesian3.lerp(
+                previous,
+                target,
+                Math.min(1, (performance.now() - started) / 150),
+                result,
+              ),
+            false,
+          )
+        : target;
   }
 }
 function render(state) {
   if (!state) {
     current = null;
-    lastSequence = -1;
+    ((lastSequence = -1), (formRun = null));
     mapRun = null;
     viewer?.entities.removeAll();
     entities.clear();
@@ -142,6 +162,8 @@ function render(state) {
     $("live-metrics").textContent = "";
     $("live-events").textContent = "Chưa có sự kiện.";
     $("decision-rows").replaceChildren();
+    $("order-rows").replaceChildren();
+    $("order-summary").textContent = "Chưa có phiên.";
     controls(true);
     say("Backend đã kết nối. Chọn policy và tạo phiên.");
     return;
@@ -154,8 +176,42 @@ function render(state) {
     return;
   lastSequence = state.sequence;
   current = state;
+  if (formRun !== state.run_id) {
+    formRun = state.run_id;
+    $("order-goal").innerHTML = Object.keys(state.scenario.nodes)
+      .filter(n => !state.scenario.fleet.some(v => v.home === n))
+      .map(
+        (n) => `<option ${n === "6" ? "selected" : ""}>${escape(n)}</option>`,
+      )
+      .join("");
+    $("event-edge").innerHTML = state.scenario.edges
+      .map(
+        (e) =>
+          `<option value="${escape(e.join(","))}" ${e.join(",") === "5,6" ? "selected" : ""}>${escape(e.join(" → "))}</option>`,
+      )
+      .join("");
+    $("event-uav").innerHTML = state.vehicles
+      .map((v) => `<option>${escape(v.uav_id)}</option>`)
+      .join("");
+  }
+  $("kpi-title").textContent = replay
+    ? "KPI tổng kết toàn run"
+    : "KPI của phiên";
+  const labels = {
+    pending: "Chờ lấy",
+    onboard: "Đang mang",
+    delivered: "Đã giao",
+  };
+  $("order-rows").innerHTML = state.orders
+    .map(
+      (o) =>
+        `<tr><td>${escape(o.order_id)}</td><td>${escape(o.goal)}</td><td>${escape(o.mass_kg)} kg</td><td>${escape(o.deadline_s)}s</td><td>${escape(o.assigned_uav ?? "—")}</td><td>${escape(labels[o.state] ?? o.state)}</td></tr>`,
+    )
+    .join("");
+  $("order-summary").textContent =
+    `${state.orders.length} đơn đang hiển thị · ${state.orders.filter((o) => o.state !== "delivered").length} chưa giao${state.failure_reason ? " · Lý do kết thúc: " + state.failure_reason : ""}`;
   $("run-info").textContent =
-    `${replay ? "REPLAY V3" : "LIVE SIMULATION"} · ${state.run_id} · ${state.control_state} / ${state.status} · T+${state.sim_time}s · plan ${state.plan_version}`;
+    `${replay ? "REPLAY V3" : "LIVE SIMULATION"} · ${state.run_id} · ${{ ready: "Sẵn sàng", running: "Đang chạy", paused: "Tạm dừng", ended: "Đã kết thúc", stopped: "Đã dừng" }[state.control_state] ?? state.control_state}${state.failure_reason ? " / " + state.failure_reason : ""} · T+${state.sim_time}s · plan ${state.plan_version}`;
   $("checkpoint").textContent =
     `${state.policy.name} · ${state.policy.checkpoint_sha256 ?? "không dùng checkpoint"}`;
   $("live-fleet").innerHTML = state.vehicles
@@ -166,11 +222,11 @@ function render(state) {
     .join("");
   const m = state.metrics;
   $("live-metrics").textContent =
-    `Giao được: ${m.delivered}/${m.total_orders}\nĐúng hạn / tổng đơn: ${(m.on_time_rate * 100).toFixed(1)}%\nNăng lượng: ${m.energy_wh.toFixed(3)} Wh\nChờ: ${m.wait_s}s\nKhoảng cách nhỏ nhất: ${m.minimum_separation_m?.toFixed(2) ?? "chưa đo"} m\nBước vi phạm: ${m.separation_violation_steps}\nCan thiệp: ${(m.intervention_rate * 100).toFixed(1)}%\nSuy luận: ${state.inference_ms?.toFixed(2) ?? "—"} ms`;
+    `Giao được: ${m.delivered}/${m.total_orders}\nĐúng hạn / tổng đơn: ${(m.on_time_rate * 100).toFixed(1)}%\nNăng lượng: ${m.energy_wh.toFixed(3)} Wh\nChờ: ${m.wait_s}s\nKhoảng cách nhỏ nhất: ${m.minimum_separation_m?.toFixed(2) ?? "chưa đo"} m\nBước vi phạm: ${m.separation_violation_steps}\nCan thiệp: ${(m.intervention_rate * 100).toFixed(1)}%\nBế tắc: ${m.deadlock_count ?? "chưa đo"}\nTái lập kế hoạch: ${m.replan_ms_mean?.toFixed(2) ?? "—"} ms\nSuy luận: ${state.inference_ms?.toFixed(2) ?? "—"} ms`;
   $("decision-rows").innerHTML = state.policy_decisions
     .map(
       (d) =>
-        `<tr><td>${escape(d.uav_id)}</td><td>${d.time_s}s</td><td>${d.proposed_action}</td><td>${d.executed_action}</td><td>${escape(d.intervention_reason ?? "không sửa")}</td></tr>`,
+        `<tr><td>${escape(d.uav_id)}</td><td>${escape(d.time_s)}s</td><td>${escape(d.proposed_action)}</td><td>${escape(d.executed_action)}</td><td>${escape(d.intervention_reason ?? "không sửa")}</td></tr>`,
     )
     .join("");
   $("live-events").textContent =
@@ -230,6 +286,9 @@ $("connect").onclick = async () => {
     socket?.close();
     replay = null;
     $("replay-controls").hidden = true;
+    const system = await request("/api/system");
+    $("storage-info").textContent =
+      `Lưu trữ: ${system.storage} · engine ${system.engine_version}${system.restore_error ? " · Không tự khôi phục: " + system.restore_error : ""}`;
     const policies = await request("/api/policies");
     for (const option of $("policy").options) {
       const p = policies.find((p) => p.name === option.value);
@@ -258,7 +317,9 @@ $("create").onclick = async () => {
       await request("/api/runs", "POST", {
         seed: Number($("seed").value),
         orders: Number($("orders").value),
-        uavs: 4,
+        uavs: Number($("uavs").value),
+        map_id: $("map-id").value,
+        dispatcher: $("dispatcher").value,
         policy: $("policy").value,
       }),
     );
@@ -284,14 +345,15 @@ document.querySelectorAll("[data-event]").forEach(
           type: "new_order",
           order: {
             order_id: "NEW-" + Date.now(),
-            goal: "6",
-            mass_kg: 0.5,
-            deadline_s: (current?.sim_time ?? 0) + 120,
+            goal: $("order-goal").value,
+            mass_kg: Number($("order-mass").value),
+            deadline_s:
+              (current?.sim_time ?? 0) + Number($("order-deadline").value),
           },
         },
-        close: { type: "close_edge", edge: ["5", "6"] },
-        open: { type: "open_edge", edge: ["5", "6"] },
-        slow: { type: "slow_uav", uav_id: "UAV-01", factor: 0.5 },
+        close: { type: "close_edge", edge: $("event-edge").value.split(",") },
+        open: { type: "open_edge", edge: $("event-edge").value.split(",") },
+        slow: { type: "slow_uav", uav_id: $("event-uav").value, factor: 0.5 },
       }[button.dataset.event];
       try {
         render(await request("/api/events", "POST", event));
@@ -328,6 +390,7 @@ $("replay-file").onchange = async (event) => {
   }
 };
 function openReplay(data) {
+  validateOnlineReplay(data);
   if (
     data.schema_version !== "3.0" ||
     !data.snapshot?.scenario?.nodes ||
@@ -345,7 +408,7 @@ function openReplay(data) {
   generation++;
   socket?.close();
   replay = data;
-  lastSequence = -1;
+  ((lastSequence = -1), (formRun = null));
   $("connection").textContent = "Replay local · không điều khiển backend";
   $("replay-controls").hidden = false;
   $("replay-slider").max = data.telemetry.reduce(
@@ -387,6 +450,19 @@ function showReplay() {
       cargo: s.cargo,
     };
   });
+  state.orders = replay.snapshot.orders
+    .filter((o) => o.release_time_s <= t)
+    .map((o) => {
+      const assignment = replay.assignments.find(
+        (a) => a.order_id === o.order_id && a.time_s <= t,
+      );
+      const delivered = o.delivered_at != null && o.delivered_at <= t;
+      return {
+        ...o,
+        state: delivered ? "delivered" : assignment ? "onboard" : "pending",
+        assigned_uav: assignment?.uav_id ?? null,
+      };
+    });
   state.events = replay.events.filter((e) => e.time_s <= t).slice(-20);
   state.policy_decisions = replay.policy_decisions
     .filter((d) => d.time_s <= t)
@@ -406,3 +482,45 @@ function showReplay() {
 }
 $("replay-slider").oninput = showReplay;
 controls(false);
+
+$("refresh-runs").onclick = async () => {
+  try {
+    const runs = await request("/api/runs");
+    $("saved-runs").innerHTML = runs.length
+      ? runs
+          .map(
+            (r) =>
+              `<option value="${escape(r.run_id)}">${escape(r.run_id.slice(0, 8))} · ${escape(r.status)} · ${r.sim_time}s · ${escape(r.policy?.name)}</option>`,
+          )
+          .join("")
+      : '<option value="">Chưa có phiên đã lưu</option>';
+  } catch (error) {
+    say(error.message);
+  }
+};
+$("replay-saved").onclick = async () => {
+  try {
+    if ($("saved-runs").value)
+      openReplay(
+        await request(
+          `/api/runs/${encodeURIComponent($("saved-runs").value)}/export`,
+        ),
+      );
+  } catch (error) {
+    say(error.message);
+  }
+};
+$("restore-run").onclick = async () => {
+  try {
+    if (!$("saved-runs").value) return;
+    render(
+      await request(
+        `/api/runs/${encodeURIComponent($("saved-runs").value)}/restore`,
+        "POST",
+      ),
+    );
+    say("Đã khôi phục snapshot; chỉ bấm Chạy khi bạn muốn tiếp tục.");
+  } catch (error) {
+    say(error.message);
+  }
+};

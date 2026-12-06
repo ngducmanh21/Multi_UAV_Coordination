@@ -12,3 +12,6 @@ web/run.json
 dist/
 .vercel/
 .vercel
+.env
+.env.*
+!.env.example

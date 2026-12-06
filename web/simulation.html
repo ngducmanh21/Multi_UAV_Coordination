@@ -56,6 +56,26 @@
       </p>
       <section class="lab-controls">
         <label
+          >Bản đồ<select id="map-id">
+            <option value="grid">Lưới 4 × 4</option>
+            <option value="detour">Tuyến vòng</option>
+          </select></label
+        >
+        <label
+          >UAV<select id="uavs">
+            <option>2</option>
+            <option selected>4</option>
+            <option>8</option>
+          </select></label
+        >
+        <label
+          >Phân đơn<select id="dispatcher">
+            <option value="greedy">Greedy</option>
+            <option value="alns">ALNS</option>
+          </select></label
+        >
+
+        <label
           >Policy<select id="policy">
             <option value="heuristic">Heuristic</option>
             <option value="mappo" disabled>MAPPO · cần checkpoint</option>
@@ -76,8 +96,8 @@
             type="number"
             value="12"
             min="1"
-            max="20" /></label
-        ><button id="create" disabled>Tạo phiên · 4 UAV</button
+            max="50" /></label
+        ><button id="create" disabled>Tạo phiên</button
         ><button id="start" disabled>Chạy / tiếp tục</button
         ><button id="pause" disabled>Tạm dừng</button
         ><button id="stop" disabled>Kết thúc phiên</button
@@ -90,6 +110,20 @@
             accept=".json,application/json"
         /></label>
       </section>
+      <details class="connection-settings">
+        <summary>Lịch sử phiên và khôi phục</summary>
+        <p id="storage-info">Kết nối backend để xem các phiên đã lưu.</p>
+        <div class="lab-fields">
+          <button id="refresh-runs" disabled>Lấy lịch sử</button>
+          <label
+            >Phiên đã lưu<select id="saved-runs">
+              <option value="">Chưa có dữ liệu</option>
+            </select></label
+          >
+          <button id="replay-saved" disabled>Xem replay</button
+          ><button id="restore-run" disabled>Khôi phục tạm dừng</button>
+        </div>
+      </details>
       <div class="run-banner">
         <span id="run-info">Nguồn: chưa có dữ liệu</span
         ><code id="checkpoint">Checkpoint: —</code>
@@ -115,14 +149,14 @@
         <section class="lab-map">
           <div id="viewer"></div>
           <p>
-            Đồ thị hành lang mô phỏng · 4 vị trí đỗ riêng trong cùng khu kho ·
-            các UAV tiếp tục hiện diện sau giao hàng.
+            Đồ thị hành lang mô phỏng · vị trí đỗ riêng trong cùng khu kho · các
+            UAV tiếp tục hiện diện sau giao hàng.
           </p>
         </section>
         <section class="lab-sidebar">
           <h2>Đội UAV</h2>
           <div id="live-fleet">Chưa có phiên.</div>
-          <h2>KPI của phiên</h2>
+          <h2 id="kpi-title">KPI của phiên</h2>
           <div id="live-metrics"></div>
         </section>
       </div>
@@ -132,11 +166,64 @@
           Đơn mới chờ lấy tại kho. Đóng cạnh chỉ chặn lượt vào mới; UAV đang
           trên cạnh được đi hết. Giảm tốc có hiệu lực từ cạnh tiếp theo.
         </p>
-        <button data-event="order" disabled>Thêm đơn đến node 6</button
-        ><button data-event="close" disabled>Đóng cạnh 5–6</button
-        ><button data-event="open" disabled>Mở cạnh 5–6</button
-        ><button data-event="slow" disabled>UAV-01: giảm tốc 50%</button>
+        <div class="lab-fields">
+          <label
+            >Điểm giao<select id="order-goal">
+              <option>6</option>
+            </select></label
+          >
+          <label
+            >Khối lượng (kg)<input
+              id="order-mass"
+              type="number"
+              min="0.1"
+              max="3"
+              step="0.1"
+              value="0.5"
+          /></label>
+          <label
+            >Hạn giao sau (giây)<input
+              id="order-deadline"
+              type="number"
+              min="1"
+              max="3600"
+              value="120"
+          /></label>
+          <label
+            >Corridor<select id="event-edge">
+              <option value="5,6">5 → 6</option>
+            </select></label
+          >
+          <label
+            >UAV giảm tốc<select id="event-uav">
+              <option>UAV-01</option>
+            </select></label
+          >
+        </div>
+        <button data-event="order" disabled>Thêm đơn</button
+        ><button data-event="close" disabled>Đóng corridor</button
+        ><button data-event="open" disabled>Mở corridor</button
+        ><button data-event="slow" disabled>Giảm tốc 50%</button>
       </section>
+      <details class="connection-settings" open>
+        <summary>Đơn hàng và trạng thái phục vụ</summary>
+        <p id="order-summary">Chưa có phiên.</p>
+        <div class="table-scroll orders-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Đơn</th>
+                <th>Điểm giao</th>
+                <th>Khối lượng</th>
+                <th>Hạn giao</th>
+                <th>UAV</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="order-rows"></tbody>
+          </table>
+        </div>
+      </details>
       <section>
         <h2>Hành động policy và can thiệp</h2>
         <p id="decision-note">
@@ -162,7 +249,6 @@
         <h2>Sự kiện gần đây</h2>
         <pre id="live-events">Chưa có sự kiện.</pre>
       </section>
-
     </main>
     <script src="vendor/cesium/Cesium.js"></script>
     <script type="module" src="app/simulation.js"></script>

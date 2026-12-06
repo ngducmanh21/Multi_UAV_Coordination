@@ -423,3 +423,8 @@ Run `npm ci` followed by `npm start`, then open http://127.0.0.1:4180/web/. `npm
 ## Online simulator and Graph-MAPPO prototype
 
 See [local setup, schema v3, training and limitations](docs/online/IMPLEMENTATION.md). Run the backend and open `/app/simulation.html` for authenticated live simulation or local v3 replay. The original v2 demo remains available. Experimental checkpoints do not imply convergence or superiority to the heuristic.
+
+
+## Local PostgreSQL and deployment acceptance
+
+The online implementation now includes ALNS, PostgreSQL migrations/history/recovery, scenario selection, batched PPO curriculum and packaged inference checkpoints. See [DOCX requirements checklist](docs/online/ACCEPTANCE.md), [setup and deployment](docs/online/IMPLEMENTATION.md), and [measured CPU results](docs/online/ACCEPTANCE_RESULTS.md). NVIDIA training and a public live backend require infrastructure not yet available; Vercel remains the frontend/replay host.

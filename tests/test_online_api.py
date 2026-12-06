@@ -22,7 +22,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(client.get("/api/snapshot").status_code, 401)
                 self.assertEqual(
                     client.post(
-                        "/api/runs", headers=headers, json={"uavs": 8}
+                        "/api/runs", headers=headers, json={"uavs": 3}
                     ).status_code,
                     422,
                 )
@@ -69,6 +69,24 @@ class ApiTests(unittest.TestCase):
                 data = client.get("/api/export", headers=headers).json()
                 self.assertEqual(data["schema_version"], "3.0")
                 self.assertEqual(len(data["telemetry"]), 4 * 13)
+                from core.online.contracts import validate_export
+
+                validate_export(data)
+                self.assertEqual(
+                    client.get("/api/runs", headers=headers).json()[0]["run_id"], run_id
+                )
+                self.assertEqual(
+                    client.get(f"/api/runs/{run_id}/export", headers=headers).json()[
+                        "run_id"
+                    ],
+                    run_id,
+                )
+                self.assertEqual(
+                    len(client.get("/api/scenarios", headers=headers).json()), 2
+                )
+                self.assertEqual(
+                    client.get("/api/system", headers=headers).json()["storage"], "json"
+                )
                 self.assertEqual(
                     client.post("/api/control/stop", headers=headers).status_code, 200
                 )

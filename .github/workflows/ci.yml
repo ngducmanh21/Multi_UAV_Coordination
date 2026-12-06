@@ -41,6 +41,17 @@ jobs:
 
   online:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_USER: uav
+          POSTGRES_DB: uav_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U uav -d uav_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      UAV_TEST_DATABASE_URL: postgresql://uav:ci-only-password@localhost:5432/uav_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,5 +61,19 @@ jobs:
           cache-dependency-path: requirements-online.txt
       - run: pip install -r requirements-online.txt
       - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m unittest tests.test_online tests.test_online_api tests.test_learning
-      - run: python -m core.online.learning --updates 1 --rollout 16 --eval-every 1 --model gnn --output runs/ci-learning
+      - run: python -m unittest discover -s tests
+      - run: python -m core.online.learning --updates 2 --rollout 16 --num-envs 2 --processes --curriculum-updates 1 --eval-every 1 --horizon 60 --model gnn --output runs/ci-learning
+      - run: python -m core.online.learning --updates 3 --rollout 16 --num-envs 2 --processes --curriculum-updates 1 --eval-every 1 --horizon 60 --model gnn --resume runs/ci-learning/last.pt --output runs/ci-learning
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile -t uav-acceptance:ci .
+      - name: Validate packaged checkpoint and health
+        run: |
+          docker run --rm uav-acceptance:ci python -c "from backend.app import bind_policy; assert bind_policy('mappo')[0] is not None; assert bind_policy('gnn-mappo')[0] is not None"
+          docker run -d --name uav-api -p 127.0.0.1:8000:8000 uav-acceptance:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 2; done
+          docker logs uav-api
+          exit 1

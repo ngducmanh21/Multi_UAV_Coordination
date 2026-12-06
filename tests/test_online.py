@@ -27,7 +27,11 @@ class OnlineTests(unittest.TestCase):
             self.assertTrue(all(len(r) == OBS_SIZE for r in a.observe()["observation"]))
             a.step(a.heuristic())
             b.step(b.heuristic())
-        self.assertEqual(a.snapshot(), b.snapshot())
+        left, right = a.snapshot(), b.snapshot()
+        for snapshot in (left, right):
+            snapshot["metrics"].pop("replan_ms_mean")
+            snapshot["metrics"].pop("replan_ms_max")
+        self.assertEqual(left, right)
 
     def test_masks_and_closure(self):
         env = CorridorEnv()

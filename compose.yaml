@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: uav
+      POSTGRES_DB: uav
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U uav -d uav"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: multi-uav-api:acceptance-v3
+    environment:
+      DATABASE_URL: postgresql://uav:${POSTGRES_PASSWORD}@db:5432/uav
+      UAV_API_TOKEN: ${UAV_API_TOKEN:?Set UAV_API_TOKEN}
+      UAV_ORIGINS: ${UAV_ORIGINS:-http://127.0.0.1:8000,http://localhost:8000,https://uav-delivery-utc.vercel.app}
+      UAV_CODE_REVISION: ${UAV_CODE_REVISION:-local-build}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  https:
+    image: caddy:2.10.2-alpine
+    profiles: [https]
+    environment:
+      UAV_DOMAIN: ${UAV_DOMAIN:-localhost}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

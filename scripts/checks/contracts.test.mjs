@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
+import { validateOnlineReplay } from "../../web/data/onlineContract.js";
 import { createDemoRun } from "../../web/data/demoRun.js";
 import { normalizeRun } from "../../web/data/contracts.js";
 import { validateContract } from "../../web/data/validateContract.js";
@@ -13,6 +14,16 @@ test("recorded online example conforms to v3 envelope and telemetry", () => {
   assert.ok(validateOnline(run), JSON.stringify(validateOnline.errors));
   assert.ok(run.telemetry.length > 0);
   assert.ok(run.telemetry.every((row) => row.run_id === run.run_id));
+  assert.equal(validateOnlineReplay(run), run);
+  for (const corrupt of [
+    (r) => r.vehicle_state.pop(),
+    (r) => (r.telemetry[0].run_id = "other-run"),
+    (r) => (r.snapshot.orders[0].mass_kg = "<img src=x onerror=alert(1)>"),
+  ]) {
+    const copy = structuredClone(run);
+    corrupt(copy);
+    assert.throws(() => validateOnlineReplay(copy));
+  }
 });
 for (const name of readdirSync("schemas/v2"))
   ajv.addSchema(JSON.parse(readFileSync(`schemas/v2/${name}`, "utf8")));

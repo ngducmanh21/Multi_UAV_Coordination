@@ -23,7 +23,25 @@
         "policy",
         "metrics",
         "scenario"
-      ]
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plan_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sim_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "config": {
       "type": "object",
@@ -34,7 +52,161 @@
         "edges",
         "fleet",
         "orders"
-      ]
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "3.0"
+        },
+        "scenario_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "nodes": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "fleet": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uav_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "home": {
+                "type": "string",
+                "minLength": 1
+              },
+              "capacity_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "battery_wh": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "reserve_wh": {
+                "type": "number",
+                "minimum": 0
+              },
+              "speed_mps": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "uav_id",
+              "home",
+              "capacity_kg",
+              "battery_wh",
+              "reserve_wh",
+              "speed_mps"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 8
+        },
+        "orders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "goal": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "release_time_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "deadline_s": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "order_id",
+              "goal",
+              "mass_kg",
+              "release_time_s",
+              "deadline_s"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "separation_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "horizon_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "origin": {
+          "type": "object"
+        },
+        "engine_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "map_id": {
+          "enum": [
+            "grid",
+            "detour"
+          ]
+        },
+        "dispatcher": {
+          "enum": [
+            "greedy",
+            "alns"
+          ]
+        },
+        "deadlock_window_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reward": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "telemetry": {
       "type": "array",
@@ -162,6 +334,12 @@
           "plan_version": {
             "type": "integer",
             "minimum": 0
+          },
+          "observation_version": {
+            "type": "string"
+          },
+          "policy_version": {
+            "type": "string"
           }
         },
         "required": [
@@ -191,37 +369,104 @@
       "type": "array",
       "items": {
         "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uav_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pickup_node": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "plan_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
         "required": [
           "order_id",
           "uav_id",
           "pickup_node",
           "time_s",
           "plan_version"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     "trips": {
       "type": "array",
       "items": {
         "type": "object",
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uav_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_time_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_time_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "order_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
         "required": [
           "trip_id",
           "uav_id",
           "start_time_s",
           "end_time_s",
           "order_ids"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     "plan_versions": {
       "type": "array",
       "items": {
         "type": "object",
+        "properties": {
+          "plan_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "time_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "required": [
           "plan_version",
           "time_s",
           "reason"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     "metrics": {
@@ -232,6 +477,9 @@
         "intervention_rate",
         "unserved"
       ]
+    },
+    "run_metadata": {
+      "type": "object"
     }
   },
   "required": [
@@ -251,5 +499,5 @@
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Online research run v3 (initial envelope)"
+  "title": "Online simulation run v3"
 }

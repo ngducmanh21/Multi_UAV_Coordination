@@ -4,3 +4,6 @@ node_modules
 runs
 *.docx
 *.pt
+!models/*.pt
+.env
+.env.*

@@ -178,3 +178,22 @@ header nav {
     font-size: 11px;
   }
 }
+
+.orders-scroll {
+  max-height: 280px;
+  overflow: auto;
+}
+#saved-runs {
+  max-width: 380px;
+}
+.event-controls button {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  #saved-runs {
+    max-width: 100%;
+  }
+  .lab-fields label {
+    max-width: 100%;
+  }
+}

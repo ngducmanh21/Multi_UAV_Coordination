@@ -1,0 +1,96 @@
+"""Synchronous CPU simulator workers; inference stays batched in the trainer."""
+
+import multiprocessing as mp
+from .environment import CorridorEnv
+
+
+def _serve(pipe, config):
+    env = CorridorEnv(config)
+    try:
+        while True:
+            name, payload = pipe.recv()
+            if name == "close":
+                break
+            try:
+                if name == "reset":
+                    env = CorridorEnv(payload)
+                    result = env.observe()
+                else:
+                    result = getattr(env, name)(*payload)
+                pipe.send((True, result))
+            except Exception as error:
+                pipe.send((False, repr(error)))
+    except EOFError:
+        pass
+    finally:
+        pipe.close()
+
+
+class VectorEnv:
+    def __init__(self, configs, processes=False):
+        self.processes = processes
+        self.connections, self.workers = [], []
+        self.envs = []
+        if processes:
+            ctx = mp.get_context("spawn")
+            for config in configs:
+                parent, child = ctx.Pipe()
+                worker = ctx.Process(target=_serve, args=(child, config), daemon=True)
+                worker.start()
+                child.close()
+                self.connections.append(parent)
+                self.workers.append(worker)
+        else:
+            self.envs = [CorridorEnv(c) for c in configs]
+
+    def call(self, name, payloads):
+        if self.processes:
+            for connection, payload in zip(self.connections, payloads):
+                connection.send((name, payload))
+            results = []
+            for connection in self.connections:
+                if not connection.poll(120):
+                    raise TimeoutError("Simulator worker timeout")
+                ok, value = connection.recv()
+                if not ok:
+                    raise RuntimeError(value)
+                results.append(value)
+            return results
+        return [
+            getattr(env, name)(*payload) for env, payload in zip(self.envs, payloads)
+        ]
+
+    def prepare(self):
+        return self.call("prepare", [()] * len(self))
+
+    def step(self, actions):
+        return self.call("step", [(a,) for a in actions])
+
+    def reset_one(self, index, config):
+        if self.processes:
+            connection = self.connections[index]
+            connection.send(("reset", config))
+            if not connection.poll(120):
+                raise TimeoutError("Simulator reset timeout")
+            ok, value = connection.recv()
+            if not ok:
+                raise RuntimeError(value)
+            return value
+        self.envs[index] = CorridorEnv(config)
+        return self.envs[index].observe()
+
+    def __len__(self):
+        return len(self.connections) if self.processes else len(self.envs)
+
+    def close(self):
+        for connection in self.connections:
+            try:
+                connection.send(("close", None))
+            except (BrokenPipeError, EOFError, OSError):
+                pass
+            connection.close()
+        for worker in self.workers:
+            worker.join(5)
+            if worker.is_alive():
+                worker.terminate()
+                worker.join()

@@ -1,11 +1,14 @@
 import asyncio
 import copy
 import hashlib
-import json
 import os
 import secrets
 import time
 import uuid
+import io
+import json
+import math
+import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -22,12 +25,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from core.online.environment import CorridorEnv, scenario, OBS_VERSION
+from backend.storage import FileStore, PostgresStore
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path(os.environ.get("UAV_STORE", ROOT / "runs/service"))
 STORE.mkdir(parents=True, exist_ok=True)
 token_path = STORE / "local-token.txt"
-if not token_path.exists():
+if not os.environ.get("UAV_API_TOKEN") and not token_path.exists():
     token_path.write_text(secrets.token_urlsafe(32), encoding="utf-8")
 TOKEN = (
     os.environ.get("UAV_API_TOKEN") or token_path.read_text(encoding="utf-8").strip()
@@ -37,22 +41,34 @@ ALLOWED_ORIGINS = os.environ.get(
     "http://127.0.0.1:8000,http://localhost:8000,https://uav-delivery-utc.vercel.app",
 ).split(",")
 CHECKPOINTS = {
-    "mappo": os.environ.get(
-        "UAV_MAPPO_CHECKPOINT", str(ROOT / "runs/training/mappo-mlp-seed1/best.pt")
-    ),
+    "mappo": os.environ.get("UAV_MAPPO_CHECKPOINT", str(ROOT / "models/mappo.pt")),
     "gnn-mappo": os.environ.get(
-        "UAV_GNN_CHECKPOINT", str(ROOT / "runs/training/mappo-gnn-seed1/best.pt")
+        "UAV_GNN_CHECKPOINT", str(ROOT / "models/gnn-mappo.pt")
     ),
 }
 lock = asyncio.Lock()
 session = None
+repository = FileStore(STORE)
+restore_error = None
+try:
+    CODE_REVISION = (
+        os.environ.get("UAV_CODE_REVISION")
+        or subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+    )
+except Exception:
+    CODE_REVISION = "unknown"
 
 
 class CreateRun(BaseModel):
     seed: int = Field(default=1, ge=0, le=9999)
-    orders: int = Field(default=12, ge=1, le=20)
+    orders: int = Field(default=12, ge=1, le=50)
     uavs: int = Field(default=4)
     policy: str = "heuristic"
+    map_id: str = "grid"
+    dispatcher: str = "greedy"
+    horizon_s: int = Field(default=240, ge=1, le=3600)
 
 
 def auth(authorization: str = Header(default="")):
@@ -71,19 +87,26 @@ def bind_policy(name):
     import torch
 
     torch.set_num_threads(int(os.environ.get("UAV_TORCH_THREADS", "1")))
-    model, data = load_policy(CHECKPOINTS[name])
+    checkpoint_bytes = Path(CHECKPOINTS[name]).read_bytes()
+    manifest_path = ROOT / "models/manifest.json"
+    if (
+        Path(CHECKPOINTS[name]).resolve().parent == (ROOT / "models").resolve()
+        and manifest_path.exists()
+    ):
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if hashlib.sha256(checkpoint_bytes).hexdigest() != manifest[name]["sha256"]:
+            raise ValueError("Packaged checkpoint checksum mismatch")
+    model, data = load_policy(io.BytesIO(checkpoint_bytes))
     if (name == "gnn-mappo") != (data["spec"]["model"] == "gnn") or data["spec"][
         "algorithm"
     ] != "mappo":
         raise ValueError("Checkpoint architecture does not match policy selection")
     return model, dict(
         name=name,
-        checkpoint_sha256=hashlib.sha256(
-            Path(CHECKPOINTS[name]).read_bytes()
-        ).hexdigest(),
+        checkpoint_sha256=hashlib.sha256(checkpoint_bytes).hexdigest(),
         env_steps=data["env_steps"],
         seed=data["seed"],
-        observation_version=OBS_VERSION,
+        observation_version=data["observation_version"],
     )
 
 
@@ -97,6 +120,7 @@ def snapshot():
         policy=session["policy_info"],
         inference_ms=session.get("inference_ms"),
         scenario=session["env"].config,
+        run_metadata=session.get("metadata", {}),
     )
 
 
@@ -109,13 +133,22 @@ def export_run():
         snapshot=snapshot(),
         telemetry=[dict(s, run_id=session["id"]) for s in env.telemetry],
         vehicle_state=env.states,
-        policy_decisions=env.decisions,
+        policy_decisions=[
+            dict(
+                d,
+                observation_version=OBS_VERSION,
+                policy_version=session["policy_info"]["checkpoint_sha256"]
+                or "heuristic-v2",
+            )
+            for d in env.decisions
+        ],
         events=env.events,
         assignments=env.assignments,
         trips=env.trips,
         plan_versions=env.plan_versions,
         config=env.config,
         metrics=env.metrics(),
+        run_metadata=session.get("metadata", {}),
     )
 
 
@@ -125,32 +158,43 @@ def save():
     # Atomic file store for local prototype; PostgreSQL is not claimed here.
     data = dict(export_run(), engine=copy.deepcopy(session["env"].__dict__))
     data["engine"]["closed"] = list(data["engine"]["closed"])
-    target = STORE / (session["id"] + ".json")
-    temporary = target.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, allow_nan=False), encoding="utf-8")
-    temporary.replace(target)
-    (STORE / "active.txt").write_text(session["id"], encoding="utf-8")
+    repository.save(data)
 
 
 def restore():
     global session
-    active = STORE / "active.txt"
-    if not active.exists():
+    data = repository.load()
+    if data is None:
         return
-    run_id = active.read_text(encoding="utf-8").strip()
-    uuid.UUID(run_id)
-    data = json.loads((STORE / (run_id + ".json")).read_text(encoding="utf-8"))
+    restore_data(data)
+
+
+def restore_data(data):
+    global session
+    run_id = str(uuid.UUID(data["run_id"]))
+    if data["config"].get("engine_version") != "corridor-2":
+        raise ValueError(
+            "Engine version changed; keep this run as replay and create a new run"
+        )
     env = CorridorEnv(data["config"])
     env.__dict__.update(data["engine"])
     env.closed = {tuple(edge) for edge in env.closed}
     orders = {o["order_id"]: o for o in env.orders}
     for v in env.vehicles:
         v["cargo"] = [orders[o["order_id"]] for o in v["cargo"]]
+    validate_recovery(env, data)
     model, metadata = bind_policy(data["snapshot"]["policy"]["name"])
     if metadata["checkpoint_sha256"] != data["snapshot"]["policy"]["checkpoint_sha256"]:
         raise ValueError("Checkpoint changed since saved session; restore refused")
     session = dict(
-        id=run_id, env=env, model=model, policy_info=metadata, control="paused"
+        id=run_id,
+        env=env,
+        model=model,
+        policy_info=metadata,
+        control="ended"
+        if env.status in ("completed", "failed", "truncated", "stopped")
+        else "paused",
+        metadata=data.get("run_metadata", {}),
     )
     env._event(
         "service_restored",
@@ -159,8 +203,36 @@ def restore():
     env.sequence += 1
 
 
+def validate_recovery(env, data):
+    ids = {v["uav_id"] for v in env.vehicles}
+    if len(ids) != len(env.vehicles) or ids != {
+        v["uav_id"] for v in data["config"]["fleet"]
+    }:
+        raise ValueError("Snapshot fleet mismatch")
+    if (
+        env.time != data["snapshot"]["sim_time"]
+        or env.sequence != data["snapshot"]["sequence"]
+    ):
+        raise ValueError("Snapshot clock mismatch")
+    cargo_ids = []
+    for v in env.vehicles:
+        if not all(math.isfinite(n) for n in [*v["position"], v["energy_wh"]]):
+            raise ValueError("Non-finite recovered vehicle")
+        if sum(o["mass_kg"] for o in v["cargo"]) > v["capacity_kg"] + 1e-8:
+            raise ValueError("Recovered overload")
+        for o in v["cargo"]:
+            if o["assigned_uav"] != v["uav_id"] or o["state"] != "onboard":
+                raise ValueError("Recovered cargo ownership mismatch")
+            cargo_ids.append(o["order_id"])
+    if len(cargo_ids) != len(set(cargo_ids)) or set(cargo_ids) != {
+        o["order_id"] for o in env.orders if o["state"] == "onboard"
+    }:
+        raise ValueError("Recovered cargo duplication or loss")
+
+
 def advance():
     env = session["env"]
+    repository.health()
     observation = env.prepare()
     start = time.perf_counter()
     if session["model"] is None:
@@ -191,19 +263,33 @@ async def worker():
 
 @asynccontextmanager
 async def lifespan(app):
+    global repository, restore_error
+    if os.environ.get("DATABASE_URL"):
+        if not os.environ.get("UAV_API_TOKEN"):
+            raise RuntimeError(
+                "PostgreSQL deployment requires an explicit UAV_API_TOKEN"
+            )
+        repository = await asyncio.to_thread(PostgresStore, os.environ["DATABASE_URL"])
     try:
-        restore()
+        await asyncio.to_thread(restore)
     except Exception as error:
+        restore_error = str(error)
         print("Restore unavailable:", error, flush=True)
     task = asyncio.create_task(worker())
-    print("Local API token file:", token_path, flush=True)
+    print(
+        "API token configured via environment"
+        if os.environ.get("UAV_API_TOKEN")
+        else f"Local API token file: {token_path}",
+        flush=True,
+    )
     yield
     task.cancel()
     try:
         await task
     except asyncio.CancelledError:
         pass
-    save()
+    await asyncio.to_thread(save)
+    repository.close()
 
 
 app = FastAPI(title="UAV online simulator v3", lifespan=lifespan)
@@ -217,7 +303,16 @@ app.add_middleware(
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "schema_version": "3.0"}
+    try:
+        repository.health()
+    except Exception as error:
+        raise HTTPException(503, "Persistence unavailable") from error
+    return {
+        "status": "ok",
+        "schema_version": "3.0",
+        "storage": repository.kind,
+        "revision": CODE_REVISION,
+    }
 
 
 @app.get("/api/policies", dependencies=[Depends(auth)])
@@ -234,6 +329,71 @@ async def get_snapshot():
         return snapshot()
 
 
+@app.get("/api/system", dependencies=[Depends(auth)])
+async def system_status():
+    return {
+        "storage": repository.kind,
+        "restore_error": restore_error,
+        "revision": CODE_REVISION,
+        "engine_version": "corridor-2",
+        "checkpoint_training": False,
+    }
+
+
+@app.get("/api/scenarios", dependencies=[Depends(auth)])
+def scenarios():
+    return [
+        {"map_id": "grid", "name": "Lưới hành lang 4 × 4"},
+        {"map_id": "detour", "name": "Tuyến vòng · thiếu hai corridor"},
+    ]
+
+
+@app.post("/api/scenarios/preview", dependencies=[Depends(auth)])
+def preview_scenario(request: CreateRun):
+    try:
+        return scenario(
+            request.seed,
+            request.uavs,
+            request.orders,
+            request.horizon_s,
+            request.map_id,
+            request.dispatcher,
+        )
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.get("/api/runs", dependencies=[Depends(auth)])
+async def list_runs():
+    async with lock:
+        return await asyncio.to_thread(repository.list)
+
+
+@app.get("/api/runs/{run_id}/export", dependencies=[Depends(auth)])
+async def saved_run(run_id: uuid.UUID):
+    async with lock:
+        data = await asyncio.to_thread(repository.load, str(run_id))
+        if data is None:
+            raise HTTPException(404, "Run not found")
+        return {k: v for k, v in data.items() if k != "engine"}
+
+
+@app.post("/api/runs/{run_id}/restore", dependencies=[Depends(auth)])
+async def restore_run(run_id: uuid.UUID):
+    async with lock:
+        if session and session["control"] in ("running", "paused", "ready"):
+            raise HTTPException(409, "Stop the current run before restoring another")
+        data = await asyncio.to_thread(repository.load, str(run_id))
+        if data is None:
+            raise HTTPException(404, "Run not found")
+        try:
+            await asyncio.to_thread(restore_data, data)
+        except (ValueError, KeyError) as error:
+            raise HTTPException(422, str(error)) from error
+        await asyncio.to_thread(save)
+        return snapshot()
+
+
 @app.post("/api/runs", dependencies=[Depends(auth)])
 async def create_run(request: CreateRun):
     global session
@@ -243,7 +403,16 @@ async def create_run(request: CreateRun):
                 409, "Stop the existing session before creating a new one"
             )
         try:
-            env = CorridorEnv(scenario(request.seed, request.uavs, request.orders))
+            env = CorridorEnv(
+                scenario(
+                    request.seed,
+                    request.uavs,
+                    request.orders,
+                    request.horizon_s,
+                    request.map_id,
+                    request.dispatcher,
+                )
+            )
             model, metadata = await asyncio.to_thread(bind_policy, request.policy)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
@@ -253,8 +422,14 @@ async def create_run(request: CreateRun):
             model=model,
             policy_info=metadata,
             control="ready",
+            metadata={
+                "code_revision": CODE_REVISION,
+                "engine_version": "corridor-2",
+                "observation_version": OBS_VERSION,
+                "seed": request.seed,
+            },
         )
-        save()
+        await asyncio.to_thread(save)
         return snapshot()
 
 
@@ -276,7 +451,7 @@ async def control(command: str):
             "stop": "stopped",
         }[command]
         session["env"].sequence += 1
-        save()
+        await asyncio.to_thread(save)
         return snapshot()
 
 
@@ -289,7 +464,7 @@ async def events(event: dict):
             session["env"].add_event(event)
         except (ValueError, KeyError, TypeError) as error:
             raise HTTPException(422, str(error)) from error
-        save()
+        await asyncio.to_thread(save)
         return snapshot()
 
 
@@ -312,7 +487,7 @@ async def stream(ws: WebSocket):
         if not secrets.compare_digest(str(message.get("token", "")), TOKEN):
             await ws.close(code=1008)
             return
-        previous = None
+        previous = object()
         while True:
             async with lock:
                 current = snapshot()

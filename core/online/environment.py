@@ -9,20 +9,25 @@ import copy
 import heapq
 import math
 import random
+import time
 from itertools import combinations
 
 from core.coordination.separation import separation
 
-OBS_VERSION = "corridor-local-v1"
-OBS_SIZE = 36
+OBS_VERSION = "corridor-local-v2"
+OBS_SIZE = 40
 ACTION_SIZE = 5
 
 
-def scenario(seed=1, uavs=4, orders=12, horizon=240):
-    if uavs not in (2, 4):
-        raise ValueError(
-            "Initial testbed supports 2 or 4 UAVs; 8-agent scaling not validated"
-        )
+def scenario(
+    seed=1, uavs=4, orders=12, horizon=240, map_id="grid", dispatcher="greedy"
+):
+    if uavs not in (2, 4, 8):
+        raise ValueError("Scenario supports 2, 4 or 8 UAVs")
+    if map_id not in ("grid", "detour") or dispatcher not in ("greedy", "alns"):
+        raise ValueError("Unknown map or dispatcher")
+    if not 1 <= orders <= 50 or not 1 <= horizon <= 3600:
+        raise ValueError("Invalid order count or horizon")
     rng = random.Random(seed)
     nodes = {
         str(y * 4 + x): [40.0 * x, 40.0 * y, 30.0] for y in range(4) for x in range(4)
@@ -33,12 +38,33 @@ def scenario(seed=1, uavs=4, orders=12, horizon=240):
         for j in range(i + 1, 16)
         if (j == i + 1 and i // 4 == j // 4) or j == i + 4
     ]
-    homes = ["0", "3", "12", "15"][:uavs]
-    destinations = [n for n in nodes if n not in ["0", "3", "12", "15"]]
+    pads = (
+        ["0", "3", "12", "15"]
+        if uavs <= 4
+        else ["0", "3", "12", "15", "1", "2", "13", "14"]
+    )
+    homes = pads[:uavs]
+    destinations = [n for n in nodes if n not in pads]
+    if map_id == "detour":
+        edges.remove(["5", "6"])
+        edges.remove(["9", "10"])
     return {
         "schema_version": "3.0",
         "scenario_id": f"grid-{seed}",
         "seed": seed,
+        "engine_version": "corridor-2",
+        "map_id": map_id,
+        "dispatcher": dispatcher,
+        "deadlock_window_s": 30,
+        "reward": {
+            "delivery": 5.0,
+            "progress": 0.1,
+            "wait": 0.02,
+            "energy": 1.0,
+            "late": 0.01,
+            "failure": 10.0,
+            "deadlock": 1.0,
+        },
         "nodes": nodes,
         "edges": edges,
         "separation_m": 6.0,
@@ -121,6 +147,9 @@ class CorridorEnv:
         self.minimum_separation = None
         self.violations = self.interventions = self.action_count = 0
         self.wait_s = self.energy_used = 0.0
+        self.deadlocks = self.stall_s = 0
+        self.replan_latencies = []
+        self.replan_pending = False
         self._record()
         return self.observe()
 
@@ -173,6 +202,35 @@ class CorridorEnv:
         )
 
     def _dispatch(self):
+        start_clock = time.perf_counter()
+        planned = None
+        if self.config.get("dispatcher") == "alns":
+            from .dispatch import allocate, reorder_onboard
+
+            available = [
+                v
+                for v in self.vehicles
+                if not v["edge"]
+                and not v["service"]
+                and not v["cargo"]
+                and v["node"] == v["home"]
+            ]
+            pending = [
+                o
+                for o in self.orders
+                if o["state"] == "pending" and o["release_time_s"] <= self.time
+            ]
+            planned = (
+                allocate(self, available, pending) if available and pending else {}
+            )
+            if self.replan_pending and reorder_onboard(self):
+                self._version("onboard_order_replanned")
+            self.replan_pending = (
+                any(v["edge"] and len(v["cargo"]) > 1 for v in self.vehicles)
+                if self.replan_pending
+                else False
+            )
+        assignments_before = len(self.assignments)
         for v in self.vehicles:
             if v["edge"] or v["service"] or v["cargo"] or v["node"] != v["home"]:
                 continue
@@ -215,6 +273,8 @@ class CorridorEnv:
                     load += o["mass_kg"]
                     distance += leg
                     current = o["goal"]
+            if planned is not None:
+                selected = planned.get(v["uav_id"], [])
             if selected:
                 self._version("warehouse_dispatch")
                 for o in selected:
@@ -246,6 +306,8 @@ class CorridorEnv:
                 self._event(
                     "orders_loaded", "Cargo loaded at warehouse pad", uav_id=v["uav_id"]
                 )
+        if len(self.assignments) != assignments_before:
+            self.replan_latencies.append((time.perf_counter() - start_clock) * 1000)
 
     def prepare(self):
         self._dispatch()
@@ -313,6 +375,11 @@ class CorridorEnv:
                     )
                 else:
                     row.extend([0] * 6)
+            velocity = [0.0, 0.0, 0.0]
+            if v["edge"]:
+                end = self.nodes[v["edge"]["to"]]
+                velocity = [(b - a) / v["edge"]["remaining"] for a, b in zip(pos, end)]
+            row.extend([component / 10 for component in velocity] + [pos[2] / 30])
             rows.append(row)
         neighbors = [
             [math.dist(a["position"], b["position"]) <= 80 for b in self.vehicles]
@@ -485,6 +552,16 @@ class CorridorEnv:
             progress += (before - math.dist(v["position"], target)) / 40
         self.time += 1
         self.sequence += 1
+        active = any(v["target"] for v in self.vehicles)
+        moved = any(
+            math.dist(p, v["position"]) > 1e-8 for p, v in zip(old, self.vehicles)
+        )
+        servicing = any(v["service"] for v in self.vehicles)
+        self.stall_s = self.stall_s + 1 if active and not moved and not servicing else 0
+        deadlock = self.stall_s == self.config.get("deadlock_window_s", 30)
+        if deadlock:
+            self.deadlocks += 1
+            self._event("deadlock", "No fleet motion or service for configured window")
         for i, j in combinations(range(len(old)), 2):
             d = separation(
                 [(0, 1, old[i], self.vehicles[i]["position"], "flying")],
@@ -498,13 +575,19 @@ class CorridorEnv:
             )
             if d < self.config["separation_m"] - 1e-7:
                 self.violations += 1
-        terminated = self.violations > 0 or any(
-            v["energy_wh"] < 0 for v in self.vehicles
+        terminated = (
+            deadlock
+            or self.violations > 0
+            or any(v["energy_wh"] < 0 for v in self.vehicles)
         )
         if terminated:
             self.status = "failed"
             self.failure_reason = (
-                "separation_violation" if self.violations else "energy_exhausted"
+                "deadlock"
+                if deadlock
+                else "separation_violation"
+                if self.violations
+                else "energy_exhausted"
             )
         elif all(o["state"] == "delivered" for o in self.orders) and all(
             v["node"] == v["home"] and not v["edge"] for v in self.vehicles
@@ -523,13 +606,15 @@ class CorridorEnv:
             o["state"] != "delivered" and o["deadline_s"] < self.time
             for o in self.orders
         )
+        weights = self.config.get("reward", {})
         reward = (
-            5 * delivered
-            + 0.1 * progress
-            - 0.02 * (self.wait_s - wait_before)
-            - (self.energy_used - energy_before)
-            - 0.01 * late
-            - (10 if self.status == "failed" else 0)
+            weights.get("delivery", 5) * delivered
+            + weights.get("progress", 0.1) * progress
+            - weights.get("wait", 0.02) * (self.wait_s - wait_before)
+            - weights.get("energy", 1) * (self.energy_used - energy_before)
+            - weights.get("late", 0.01) * late
+            - (weights.get("failure", 10) if self.status == "failed" else 0)
+            - weights.get("deadlock", 1) * deadlock
         )
         self._record()
         return (
@@ -541,6 +626,7 @@ class CorridorEnv:
         )
 
     def add_event(self, event):
+        start_clock = time.perf_counter()
         kind = event["type"]
         if kind == "close_edge":
             a, b = event["edge"]
@@ -548,6 +634,9 @@ class CorridorEnv:
                 raise ValueError("Unknown corridor")
             self.closed.add(tuple(sorted((a, b))))  # committed aircraft may exit
         elif kind == "open_edge":
+            a, b = event["edge"]
+            if a not in self.adj or b not in self.adj[a]:
+                raise ValueError("Unknown corridor")
             self.closed.discard(tuple(sorted(event["edge"])))
         elif kind == "slow_uav":
             v = next((v for v in self.vehicles if v["uav_id"] == event["uav_id"]), None)
@@ -558,6 +647,7 @@ class CorridorEnv:
             o = dict(event["order"])
             if (
                 o["goal"] not in self.nodes
+                or any(v["home"] == o["goal"] for v in self.vehicles)
                 or not isinstance(o["order_id"], str)
                 or not o["order_id"]
                 or not 0 < o["mass_kg"] <= 3
@@ -578,6 +668,13 @@ class CorridorEnv:
         self._version(kind)
         self.sequence += 1
         self._event(kind, "External simulation event", payload=event)
+        self.replan_pending = True
+        if self.config.get("dispatcher") == "alns":
+            from .dispatch import reorder_onboard
+
+            if reorder_onboard(self):
+                self._version("event_onboard_replan")
+        self.replan_latencies.append((time.perf_counter() - start_clock) * 1000)
 
     def _record(self):
         mapping = {"idle": "waiting", "returning": "flying"}
@@ -620,6 +717,10 @@ class CorridorEnv:
             separation_violation_steps=self.violations,
             intervention_rate=self.interventions / max(1, self.action_count),
             unserved=len(self.orders) - len(delivered),
+            deadlock_count=self.deadlocks,
+            replan_ms_mean=sum(self.replan_latencies)
+            / max(1, len(self.replan_latencies)),
+            replan_ms_max=max(self.replan_latencies, default=0),
         )
 
     def snapshot(self):

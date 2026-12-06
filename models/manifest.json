@@ -1,0 +1,18 @@
+{
+  "mappo": {
+    "file": "mappo.pt",
+    "sha256": "3b87b6e44eb0ec8c01f10618624ea7c51ac07e60059d40e75e813525cb7f5c3e",
+    "source_sha256": "056ef1bee977bf336710d5bd46f65de045f43cded3ea6abfa9499aee1b09fd43",
+    "seed": 1,
+    "env_steps": 1536,
+    "experimental": true
+  },
+  "gnn-mappo": {
+    "file": "gnn-mappo.pt",
+    "sha256": "bef8c75b1a3e13b36baf755de0ba2018841996bde4c95cc2bec7a4cc8a593ff2",
+    "source_sha256": "51d763d0c3faf0cfd7425e286163cceeb3588c71fd4c8ff753916484f216de1c",
+    "seed": 1,
+    "env_steps": 1536,
+    "experimental": true
+  }
+}
