@@ -6,6 +6,8 @@ COPY web ./web
 COPY scripts ./scripts
 COPY docs ./docs
 COPY schemas ./schemas
+COPY scenarios ./scenarios
+COPY tests/fixtures ./tests/fixtures
 RUN node scripts/build.mjs
 
 FROM python:3.12.12-slim
