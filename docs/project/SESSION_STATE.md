@@ -1,0 +1,39 @@
+# Trạng thái bàn giao
+
+Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải health check live.
+
+## Mốc code đã kiểm tra
+
+- Remote: `ngducmanh21/Multi_UAV_Coordination`, nhánh `main`.
+- Mốc triển khai trước lần thêm instructions này: `a0190ae`.
+- Engine online, Greedy/ALNS, IPPO/MAPPO/Graph-MAPPO, PostgreSQL,
+  history/recovery/backup, Docker/Compose/Caddy/Render và scripts NVIDIA đã có.
+- Test ở mốc đó: 29 Python, 12 JavaScript; CI baseline Python 3.10/3.12,
+  online PostgreSQL/training-resume và container đều đạt.
+- CI bằng chứng: https://github.com/ngducmanh21/Multi_UAV_Coordination/actions/runs/47592396218
+
+## Kết quả và giới hạn
+
+- Nghiệm thu HTTP/WebSocket heuristic + ALNS: 13/13 đơn, 3 sự kiện động,
+  không có bước vi phạm khoảng cách trong mô hình; đã thử restart và restore DB.
+- Đã chạy CPU pilot 3 phương pháp × 3 seeds. Checkpoint học chưa hội tụ,
+  kết quả kém heuristic; không coi việc test code đạt là thuật toán đã tốt.
+- Chưa training trên NVIDIA thật; chưa có backend public được triển khai.
+- Vercel phục vụ frontend/replay. Local live dùng
+  `http://127.0.0.1:8000/app/simulation.html` khi backend đang chạy.
+- Không giả định process hoặc PostgreSQL của phiên trước vẫn đang chạy;
+  kiểm tra health và làm theo `docs/online/IMPLEMENTATION.md` để khởi động.
+
+## Artifacts và tiếp tục
+
+- `models/manifest.json`: checkpoint đóng gói và hash.
+- `docs/online/acceptance-results/`: kết quả đo đã chọn và evidence service.
+- `runs/acceptance-training/`: artifacts CPU đầy đủ trên máy local, Git bỏ qua.
+- `runs/multi-uav-local-deployment.zip`: gói local từng tạo từ `a0190ae`,
+  không tự cập nhật theo Git. Tạo lại nếu cần gói gồm thay đổi mới.
+- Không lưu token hoặc connection string trong file này. Cách lấy cấu hình
+  local được mô tả trong tài liệu triển khai.
+
+Phiên sau tiếp tục theo yêu cầu mới của người dùng. Nếu mục tiêu là cải thiện
+model, kiểm tra learning setup và ngân sách trước; không tuyên bố GPU/public
+đã sẵn sàng chỉ vì scripts hoặc cấu hình triển khai đã tồn tại.
