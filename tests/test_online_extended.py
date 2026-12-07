@@ -4,6 +4,22 @@ from core.online.dispatch import allocate, route_cost
 
 
 class ExtendedTests(unittest.TestCase):
+    def test_loaded_wait_at_own_pad_does_not_consume_hover_power(self):
+        env = CorridorEnv(scenario())
+        env.prepare()
+        env.step([0] * 4)
+        env.step([0] * 4)
+        vehicle = env.vehicles[0]
+        self.assertTrue(vehicle["cargo"])
+        energy = vehicle["energy_wh"]
+        for _ in range(10):
+            env.step([0] * 4)
+        self.assertEqual(vehicle["energy_wh"], energy)
+        # A hold outside its pad is still airborne and consumes power.
+        vehicle.update(node="4", position=list(env.nodes["4"]))
+        env.step([0] * 4)
+        self.assertLess(vehicle["energy_wh"], energy)
+
     def test_seeded_events_reach_both_worker_modes(self):
         from core.online.events import training_events
         from core.online.vector import VectorEnv

@@ -20,6 +20,12 @@ Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải
 - Snapshot corridor-2 chỉ replay; không restore live vào engine mới.
   Checkpoint đóng gói và báo cáo nghiệm thu bên dưới vẫn là artifacts cũ.
 - Các thay đổi đợt này thuộc core/backend/scripts; không thay frontend/Vercel.
+- Sửa tiếp năng lượng chờ tại pad: không tính hover khi đã đỗ tại home,
+  vẫn tính pickup/delivery và chờ ngoài pad. 18 test engine đạt sau sửa này.
+  Chạy lại 8 UAV: Greedy giao 41/41/48, ALNS 45/49/45 trên 51 đơn;
+  sáu run vẫn energy_exhausted, không có bước vi phạm khoảng cách.
+  Cần giải quyết chờ/xung đột và dự trữ năng lượng khi thực thi, không chỉ
+  tăng ngân sách training. Các số trước đó là kết quả trước sửa năng lượng pad.
 
 ### Mốc nghiệm thu trước sửa core
 

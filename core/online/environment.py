@@ -499,9 +499,10 @@ class CorridorEnv:
                     / (v["speed_mps"] * v["slow"]),
                 }
             moving = v["edge"] is not None
+            docked = not moving and not v["service"] and v["node"] == v["home"]
             cost = (
                 self.power(v, moving) / 3600
-                if moving or v["service"] or v["target"]
+                if not docked and (moving or v["service"] or v["target"])
                 else 0
             )
             v["energy_wh"] -= cost

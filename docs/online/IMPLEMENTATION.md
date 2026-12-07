@@ -144,6 +144,9 @@ Nguồn: [PostgreSQL Windows](https://www.postgresql.org/download/windows/), [Ps
 
 ## Sửa core sau nghiệm thu ban đầu
 
+Chờ tại chính pad kho khi không bay/phục vụ tắt động cơ, kể cả đang mang hàng.
+Chờ ngoài pad, bay và thao tác lấy/giao vẫn tiêu hao. Không có cơ chế sạc tự động.
+
 Engine corridor-3 thống nhất thời gian theo tổng số tick trên từng cạnh giữa Greedy, ALNS, mask và forecast. Các đơn cùng điểm giao dùng một lần phục vụ; replan hàng onboard không tính lại pickup. Lịch kiểm tra riêng từng UAV chưa bao gồm thời gian chờ do xung đột với UAV khác.
 
 prepare không thay đổi episode đã kết thúc; event sau terminal bị từ chối. Snapshot corridor-2 giữ để replay, không khôi phục live vào engine mới. Checkpoint đóng gói cũ vẫn là thử nghiệm trên engine cũ; các bảng nghiệm thu cũ không đại diện cho kết quả sau sửa.
