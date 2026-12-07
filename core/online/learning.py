@@ -12,7 +12,14 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 
-from .environment import CorridorEnv, scenario, OBS_SIZE, OBS_VERSION, ACTION_SIZE
+from .environment import (
+    CorridorEnv,
+    scenario,
+    OBS_SIZE,
+    OBS_VERSION,
+    ACTION_SIZE,
+    ENGINE_VERSION,
+)
 
 
 class Policy(nn.Module):
@@ -79,6 +86,10 @@ def load_policy(path, device="cpu"):
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     if checkpoint["observation_version"] not in (OBS_VERSION, "corridor-local-v1"):
         raise ValueError("Checkpoint observation version mismatch")
+    if checkpoint.get("training_config", {}).get("engine_version") != ENGINE_VERSION:
+        raise ValueError(
+            "Checkpoint engine version mismatch; retrain for current engine"
+        )
     spec = dict(checkpoint["spec"])
     spec.setdefault(
         "obs_size",
@@ -189,6 +200,7 @@ if __name__ == "__main__":
     p.add_argument("--dispatcher", choices=["greedy", "alns"], default="greedy")
     p.add_argument("--reward-json")
     p.add_argument("--resume")
+    p.add_argument("--warmstart-episodes", type=int, default=0)
     p.add_argument(
         "--dynamic-training", action=argparse.BooleanOptionalAction, default=True
     )

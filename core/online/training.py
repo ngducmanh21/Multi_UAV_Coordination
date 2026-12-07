@@ -59,6 +59,8 @@ def train(args):
         if (
             previous["spec"] != model.spec
             or previous["observation_version"] != OBS_VERSION
+            or previous.get("training_config", {}).get("engine_version")
+            != ENGINE_VERSION
         ):
             raise ValueError("Resume architecture/observation mismatch")
         model.load_state_dict(previous["state_dict"])
@@ -93,7 +95,8 @@ def train(args):
         reward=reward,
         torch_version=str(torch.__version__),
         validation_seeds=[10001, 10002, 10003],
-        test_seeds=[20001, 20002, 20003],
+        test_seeds=[40001, 40002, 40003],
+        development_seeds=[20001, 20002, 20003],
         source_sha256={
             name: hashlib.sha256(
                 Path(__file__).with_name(name).read_bytes()
@@ -105,6 +108,8 @@ def train(args):
                 "training.py",
                 "vector.py",
                 "events.py",
+                "reservations.py",
+                "warmstart.py",
             )
         },
         resume_note="Optimizer/RNG restored; rollout environments start fresh. Not bitwise continuation.",
@@ -124,6 +129,16 @@ def train(args):
         result["reward"] = reward
         return result
 
+    warmstart = None
+    if not args.resume and getattr(args, "warmstart_episodes", 0):
+        from .warmstart import initialize_actor
+
+        warmstart = initialize_actor(model, args, args.warmstart_episodes)
+        metadata["warmstart"] = warmstart
+        (out / "config.json").write_text(
+            json.dumps(metadata, indent=2), encoding="utf-8"
+        )
+        print(json.dumps({"warmstart": warmstart}), flush=True)
     pool, stage = None, None
     start, best = time.perf_counter(), -float("inf")
     if args.resume:
@@ -204,9 +219,11 @@ def train(args):
                     pool = VectorEnv(configs, args.processes)
                     clocks = [0] * args.num_envs
                     schedules = [
-                        training_events(c)
-                        if getattr(args, "dynamic_training", False)
-                        else []
+                        (
+                            training_events(c)
+                            if getattr(args, "dynamic_training", False)
+                            else []
+                        )
                         for c in configs
                     ]
                     stage = agents
@@ -349,16 +366,18 @@ def train(args):
                     env_steps_per_s=(steps - starting_steps)
                     / (time.perf_counter() - start),
                     update_s=time.perf_counter() - started,
-                    gpu_peak_mb=torch.cuda.max_memory_allocated() / 1024**2
-                    if str(args.device).startswith("cuda")
-                    else 0,
+                    gpu_peak_mb=(
+                        torch.cuda.max_memory_allocated() / 1024**2
+                        if str(args.device).startswith("cuda")
+                        else 0
+                    ),
                     validation_completion=score,
                     training_events_applied=event_count,
-                    validation_intervention=float(
-                        np.mean([r["intervention_rate"] for r in validation])
-                    )
-                    if validation
-                    else None,
+                    validation_intervention=(
+                        float(np.mean([r["intervention_rate"] for r in validation]))
+                        if validation
+                        else None
+                    ),
                 )
                 writer.writerow(row)
                 f.flush()
@@ -376,7 +395,7 @@ def train(args):
         for name, policy in (("heuristic", None), ("policy", selected)):
             report[name + ("_dynamic" if dynamic else "")] = evaluate(
                 policy,
-                [20001, 20002, 20003],
+                [40001, 40002, 40003],
                 args.orders,
                 dynamic,
                 args.device,

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 def main():
     import torch
     from core.online.learning import load_policy, evaluate
+    from core.online.environment import ENGINE_VERSION
     import matplotlib
 
     matplotlib.use("Agg")
@@ -35,6 +36,11 @@ def main():
             folder = opts.input / f"{method}-seed{seed}"
             config = json.loads((folder / "config.json").read_text())
             report = json.loads((folder / "benchmark.json").read_text())
+            if (
+                config["engine_version"] != ENGINE_VERSION
+                or report["engine_version"] != ENGINE_VERSION
+            ):
+                raise ValueError("Refuse to publish stale engine benchmark")
             history = list(csv.DictReader((folder / "learning.csv").open()))
             assert int(history[-1]["update"]) == config["updates"]
             digest = hashlib.sha256((folder / "best.pt").read_bytes()).hexdigest()
@@ -114,7 +120,7 @@ def main():
             print(f"Evaluated {name}: {method}", flush=True)
     payload = dict(
         created_at=datetime.now(timezone.utc).isoformat(),
-        engine_version="corridor-2",
+        engine_version=ENGINE_VERSION,
         provenance=provenance,
         results=results,
     )
@@ -130,7 +136,9 @@ def main():
         "",
         "Đây là lượt CPU nhỏ để kiểm chứng pipeline, không phải bằng chứng hội tụ. Mỗi phương pháp có 3 seed training, cùng dispatcher greedy, model năng lượng và safety shield. Cấu hình đầy đủ, hash và mọi run thất bại nằm trong JSON/CSV bên cạnh.",
         "",
-        "Primary: validation 10001–10003 chọn checkpoint, test cố định 20001–20003 chỉ dùng đánh giá. Bảng primary lấy mean ± sample SD của trung bình từng training seed; heuristic dùng mean ± SD giữa ba test seed. Bộ thăm dò ALNS/map khác/8 UAV dùng training seed 1 cố định và test 30001–30003; chưa đủ kết luận tổng quát hóa.",
+        f"Engine: `{ENGINE_VERSION}`. Khởi tạo actor bằng behavior cloning nếu config có `warmstart`; ngân sách và seed riêng được lưu trong provenance. Sau đó chạy PPO thực; inference không thay bằng heuristic.",
+        "",
+        "Primary: validation 10001–10003 chọn checkpoint, test cố định 40001–40003 chỉ dùng đánh giá. Bảng primary lấy mean ± sample SD của trung bình từng training seed; heuristic dùng mean ± SD giữa ba test seed. Bộ thăm dò ALNS/map khác/8 UAV dùng training seed 1 cố định và test 30001–30003; chưa đủ kết luận tổng quát hóa.",
         "",
         "| Nhóm | Policy | Giao được (%) | Hoàn tất / số run | Bế tắc | Vi phạm | Can thiệp (%) |",
         "|---|---|---:|---:|---:|---:|---:|",
@@ -199,6 +207,8 @@ def main():
             seed=1,
             env_steps=checkpoint["env_steps"],
             experimental=True,
+            engine_version=ENGINE_VERSION,
+            warmstart=checkpoint["training_config"].get("warmstart"),
         )
     Path("models/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print("Report and fixed inference checkpoints ready", flush=True)

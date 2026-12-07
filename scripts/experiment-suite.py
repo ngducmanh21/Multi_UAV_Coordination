@@ -16,15 +16,24 @@ def main():
     parser.add_argument("--rollout", type=int, default=64)
     parser.add_argument("--num-envs", type=int, default=4)
     parser.add_argument("--processes", action="store_true")
+    parser.add_argument("--warmstart-episodes", type=int, default=0)
     parser.add_argument("--output", default="runs/acceptance-training")
+    parser.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3])
+    parser.add_argument(
+        "--methods",
+        nargs="+",
+        choices=["ippo-mlp", "mappo-mlp", "mappo-gnn"],
+        default=["ippo-mlp", "mappo-mlp", "mappo-gnn"],
+    )
     opts = parser.parse_args()
     if opts.device.startswith("cuda"):
         import torch
 
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA unavailable; no silent CPU fallback")
-    for seed in (1, 2, 3):
-        for algorithm, model in (("ippo", "mlp"), ("mappo", "mlp"), ("mappo", "gnn")):
+    for seed in opts.seeds:
+        for method in opts.methods:
+            algorithm, model = method.split("-")
             args = argparse.Namespace(
                 model=model,
                 algorithm=algorithm,
@@ -46,6 +55,7 @@ def main():
                 reward_json=None,
                 resume=None,
                 dynamic_training=True,
+                warmstart_episodes=opts.warmstart_episodes,
             )
             train(args)
             print(f"Finished {algorithm}-{model}-seed{seed}", flush=True)

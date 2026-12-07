@@ -14,7 +14,7 @@ from itertools import combinations
 
 from core.coordination.separation import separation
 
-ENGINE_VERSION = "corridor-3"
+ENGINE_VERSION = "corridor-4"
 
 OBS_VERSION = "corridor-local-v2"
 OBS_SIZE = 40
@@ -58,6 +58,8 @@ def scenario(
         "map_id": map_id,
         "dispatcher": dispatcher,
         "deadlock_window_s": 30,
+        "planning_wait_budget_s": 30,
+        "max_active_uavs": min(uavs, max(1, (len(nodes) - len(homes)) // 2)),
         "reward": {
             "delivery": 5.0,
             "progress": 0.1,
@@ -109,6 +111,7 @@ class CorridorEnv:
         self.sequence = 0
         self.plan_version = 0
         self.closed = set()
+        self.route_cache = {}
         self.status = "ready"
         self.failure_reason = None
         self.nodes = c["nodes"]
@@ -131,6 +134,8 @@ class CorridorEnv:
                 service=0,
                 state="idle",
                 slow=1.0,
+                hold_ticks=0,
+                recent_nodes=[],
             )
             for v in c["fleet"]
         ]
@@ -152,6 +157,7 @@ class CorridorEnv:
         self.deadlocks = self.stall_s = 0
         self.replan_latencies = []
         self.replan_pending = False
+        self.reservations = {}
         self._record()
         return self.observe()
 
@@ -173,12 +179,21 @@ class CorridorEnv:
         )
 
     def route(self, start, goal, blocked=()):
+        # A private warehouse pad is an endpoint, never a transit corridor.
+        blocked = set(blocked) | {
+            v["home"] for v in self.vehicles if v["home"] not in (start, goal)
+        }
+        key = repr((start, goal, sorted(blocked), sorted(self.closed)))
+        if key in self.route_cache:
+            return self.route_cache[key]
         q = [(0.0, start, [])]
         visited = set()
         while q:
             d, n, path = heapq.heappop(q)
             if n == goal:
-                return d, path + [n]
+                result = (d, path + [n])
+                self.route_cache[key] = result
+                return result
             if n in visited:
                 continue
             visited.add(n)
@@ -195,9 +210,7 @@ class CorridorEnv:
         speed = (
             v["edge"].get("speed_mps", v["speed_mps"] * v["slow"])
             if moving and v["edge"]
-            else v["speed_mps"] * v["slow"]
-            if moving
-            else 0
+            else v["speed_mps"] * v["slow"] if moving else 0
         )
         return 20 + 8 * load + 0.2 * speed**2  # W; deliberately approximate
 
@@ -217,20 +230,86 @@ class CorridorEnv:
             dict(plan_version=self.plan_version, time_s=self.time, reason=reason)
         )
 
+    def _reservation_paths(self, vehicle):
+        paths = []
+        for other in self.vehicles:
+            if other is vehicle:
+                continue
+            plan = self.reservations.get(other["uav_id"])
+            if plan:
+                paths.append(plan["segments"])
+            else:
+                paths.append(
+                    [
+                        (self.time + a, self.time + b, p, q, kind)
+                        for a, b, p, q, kind in self._forecast(
+                            other, 0, self.config["horizon_s"] + 1
+                        )
+                    ]
+                )
+        return paths
+
+    def _refresh_reservations(self):
+        from core.simulation.trajectory import position
+        from .reservations import itinerary
+
+        # Keep a valid committed schedule. A policy deviation or external event
+        # invalidates it explicitly; never assume an unexecuted policy action.
+        for v in self.vehicles:
+            plan = self.reservations.get(v["uav_id"])
+            if plan:
+                pieces = [p for p in plan["segments"] if p[0] <= self.time <= p[1]]
+                if (
+                    not pieces
+                    or min(
+                        math.dist(position(p, self.time), v["position"]) for p in pieces
+                    )
+                    > 1e-6
+                ):
+                    self.reservations.pop(v["uav_id"], None)
+        for v in sorted(
+            self.vehicles, key=lambda v: (bool(v["cargo"]), v["energy_wh"], v["uav_id"])
+        ):
+            if v["target"] and v["uav_id"] not in self.reservations:
+                plan = itinerary(
+                    self,
+                    v,
+                    v["cargo"],
+                    self._reservation_paths(v),
+                    start=v["node"],
+                    pickup=False,
+                    deadlines=False,
+                )
+                if plan:
+                    self.reservations[v["uav_id"]] = plan
+
     def _dispatch(self):
         start_clock = time.perf_counter()
         planned = None
+        active = sum(
+            bool(v["target"] or v["edge"] or v["service"] or v["cargo"])
+            for v in self.vehicles
+        )
+        slots = max(0, self.config.get("max_active_uavs", len(self.vehicles)) - active)
+        available = [
+            v
+            for v in self.vehicles
+            if not v["edge"]
+            and not v["service"]
+            and not v["cargo"]
+            and v["node"] == v["home"]
+            and not v["target"]
+        ]
+        trip_counts = {
+            v["uav_id"]: sum(t["uav_id"] == v["uav_id"] for t in self.trips)
+            for v in available
+        }
+        available.sort(
+            key=lambda v: (trip_counts[v["uav_id"]], -v["energy_wh"], v["uav_id"])
+        )
         if self.config.get("dispatcher") == "alns":
             from .dispatch import allocate, reorder_onboard
 
-            available = [
-                v
-                for v in self.vehicles
-                if not v["edge"]
-                and not v["service"]
-                and not v["cargo"]
-                and v["node"] == v["home"]
-            ]
             pending = [
                 o
                 for o in self.orders
@@ -240,6 +319,7 @@ class CorridorEnv:
                 allocate(self, available, pending) if available and pending else {}
             )
             if self.replan_pending and reorder_onboard(self):
+                self.reservations.clear()
                 self._version("onboard_order_replanned")
             self.replan_pending = (
                 any(v["edge"] and len(v["cargo"]) > 1 for v in self.vehicles)
@@ -247,7 +327,10 @@ class CorridorEnv:
                 else False
             )
         assignments_before = len(self.assignments)
-        for v in self.vehicles:
+        admitted = 0
+        for v in available:
+            if admitted >= slots:
+                break
             if v["edge"] or v["service"] or v["cargo"] or v["node"] != v["home"]:
                 continue
             pending = [
@@ -270,7 +353,17 @@ class CorridorEnv:
                     selected.append(o)
             if planned is not None:
                 selected = planned.get(v["uav_id"], [])
+            from .reservations import itinerary
+
+            plan = None
+            while selected:
+                plan = itinerary(self, v, selected, self._reservation_paths(v))
+                if plan:
+                    break
+                selected = selected[:-1]
             if selected:
+                admitted += 1
+                self.reservations[v["uav_id"]] = plan
                 self._version("warehouse_dispatch")
                 for o in selected:
                     o.update(state="onboard", assigned_uav=v["uav_id"])
@@ -306,6 +399,7 @@ class CorridorEnv:
 
     def prepare(self):
         if self.status not in ("completed", "truncated", "failed", "stopped"):
+            self._refresh_reservations()
             self._dispatch()
         return self.observe()
 
@@ -316,14 +410,23 @@ class CorridorEnv:
             if not v["edge"] and not v["service"] and v["target"] is not None:
                 for slot, nxt in enumerate(self.adj[v["node"]], 1):
                     speed = v["speed_mps"] * v["slow"]
-                    _, back = self.route_timing(nxt, v["home"], speed)
-                    duration = (
-                        self.travel_ticks(self.distance(v["node"], nxt), speed) + back
+                    from .dispatch import route_cost
+
+                    duration = self.travel_ticks(self.distance(v["node"], nxt), speed)
+                    remaining = dict(
+                        v,
+                        energy_wh=v["energy_wh"]
+                        - self.power(v, True) * duration / 3600,
                     )
-                    required = self.power(v, True) * duration / 3600 + v["reserve_wh"]
                     mask[slot] = (
                         tuple(sorted((v["node"], nxt))) not in self.closed
-                        and required <= v["energy_wh"]
+                        and not any(
+                            other["home"] == nxt and other is not v
+                            for other in self.vehicles
+                        )
+                        and math.isfinite(
+                            route_cost(self, remaining, v["cargo"], nxt, False)
+                        )
                     )
             masks.append(mask)
         return masks
@@ -386,29 +489,62 @@ class CorridorEnv:
         )
 
     def heuristic(self):
-        result = []
-        for v, mask in zip(self.vehicles, self.masks()):
-            others = [other for other in self.vehicles if other is not v]
-            blocked = {
-                other["edge"]["to"] if other["edge"] else other["node"]
-                for other in others
-            }
-            choices = [
-                (
-                    self.distance(v["node"], n)
-                    + self.route(n, v["target"], blocked)[0],
-                    i,
+        # Joint beam search lets two blocked aircraft vacate one another's
+        # corridors together. Treating every other UAV as permanently stationary
+        # makes such escape moves impossible and can strand returning aircraft.
+        masks = self.masks()
+        options, forecasts = [], []
+        for v, mask in zip(self.vehicles, masks):
+            plan = self.reservations.get(v["uav_id"])
+            preferred = plan["actions"].get(str(self.time), 0) if plan else None
+            choices = []
+            for action, allowed in enumerate(mask):
+                if not allowed:
+                    continue
+                if action:
+                    nxt = self.adj[v["node"]][action - 1]
+                    distance = self.route(nxt, v["target"])[0]
+                    cost = distance + self.distance(v["node"], nxt)
+                    cost += 30 * v.get("recent_nodes", []).count(nxt)
+                else:
+                    cost = self.route(v["node"], v["target"])[0] if v["target"] else 0
+                    if v["target"] and not v["service"] and not v["edge"]:
+                        cost += 5 + 15 * min(v.get("hold_ticks", 0), 12)
+                if preferred is not None and action != preferred:
+                    cost += 10000
+                if math.isfinite(cost):
+                    choices.append((cost, action))
+            if not choices:
+                choices = [(0, 0)]
+            options.append(sorted(choices))
+            forecasts.append({a: self._forecast(v, a) for _, a in choices})
+        compatible = {}
+
+        def valid(i, a, j, b):
+            key = (i, a, j, b)
+            if key not in compatible:
+                compatible[key] = (
+                    separation(forecasts[i][a], forecasts[j][b])
+                    >= self.config["separation_m"] - 1e-7
                 )
-                for i, n in enumerate(self.adj[v["node"]], 1)
-                if mask[i]
-                and all(
-                    separation(self._forecast(v, i), self._forecast(other, 0))
-                    >= self.config["separation_m"]
-                    for other in others
-                )
-            ]
-            result.append(min(choices)[1] if choices else 0)
-        return result
+            return compatible[key]
+
+        beam = [(0, [])]
+        for i, choices in enumerate(options):
+            candidates = []
+            for score, actions in beam:
+                for cost, action in choices:
+                    if all(
+                        valid(i, action, j, previous)
+                        for j, previous in enumerate(actions)
+                    ):
+                        candidates.append((score + cost, actions + [action]))
+            beam = heapq.nsmallest(64, candidates)
+            if not beam:
+                # WAIT may still be overridden by existing committed motion;
+                # step() remains authoritative and reports any impossibility.
+                return [0] * len(self.vehicles)
+        return beam[0][1]
 
     def _forecast(self, v, action, horizon=20):
         edge = v["edge"]
@@ -517,6 +653,7 @@ class CorridorEnv:
                 edge["remaining"] -= 1
                 v["state"] = "returning" if not v["cargo"] else "flying"
                 if edge["remaining"] <= 1e-8:
+                    v["recent_nodes"] = (v.get("recent_nodes", []) + [v["node"]])[-6:]
                     v["node"] = edge["to"]
                     v["edge"] = None
                     if v["node"] == v["target"]:
@@ -550,6 +687,11 @@ class CorridorEnv:
             elif v["target"]:
                 v["state"] = "waiting"
                 self.wait_s += 1
+            v["hold_ticks"] = (
+                v.get("hold_ticks", 0) + 1
+                if v["target"] and not moving and not v["service"]
+                else 0
+            )
             progress += (before - math.dist(v["position"], target)) / 40
         self.time += 1
         self.sequence += 1
@@ -570,9 +712,11 @@ class CorridorEnv:
             )
             self.minimum_separation = min(
                 d,
-                self.minimum_separation
-                if self.minimum_separation is not None
-                else math.inf,
+                (
+                    self.minimum_separation
+                    if self.minimum_separation is not None
+                    else math.inf
+                ),
             )
             if d < self.config["separation_m"] - 1e-7:
                 self.violations += 1
@@ -586,9 +730,7 @@ class CorridorEnv:
             self.failure_reason = (
                 "deadlock"
                 if deadlock
-                else "separation_violation"
-                if self.violations
-                else "energy_exhausted"
+                else "separation_violation" if self.violations else "energy_exhausted"
             )
         elif all(o["state"] == "delivered" for o in self.orders) and all(
             v["node"] == v["home"] and not v["edge"] for v in self.vehicles
@@ -668,6 +810,7 @@ class CorridorEnv:
             self.orders.append(o)
         else:
             raise ValueError("Unknown event type")
+        self.reservations.clear()
         self._version(kind)
         self.sequence += 1
         self._event(kind, "External simulation event", payload=event)

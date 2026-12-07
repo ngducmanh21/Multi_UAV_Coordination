@@ -204,6 +204,16 @@
             "type": "number",
             "minimum": 0
           }
+        },
+        "planning_wait_budget_s": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Extra airborne wait energy reserved at dispatch, beyond the time-expanded itinerary. Optional for older replay exports."
+        },
+        "max_active_uavs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Admission capacity; remaining aircraft queue at their pads. Default generated grid leaves at least half the transit nodes free."
         }
       },
       "additionalProperties": false

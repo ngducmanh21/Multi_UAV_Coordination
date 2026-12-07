@@ -138,7 +138,7 @@ def export_run():
                 d,
                 observation_version=OBS_VERSION,
                 policy_version=session["policy_info"]["checkpoint_sha256"]
-                or "heuristic-v2",
+                or "reservation-beam-v1",
             )
             for d in env.decisions
         ],

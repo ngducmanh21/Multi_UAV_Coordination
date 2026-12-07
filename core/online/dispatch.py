@@ -32,9 +32,16 @@ def route_cost(env, vehicle, orders, start=None, hard_deadlines=True):
         node = order["goal"]
     back, duration = env.route_timing(node, vehicle["home"], speed)
     energy += (20 + 0.2 * speed**2) * duration / 3600
+    buffer = (
+        (20 + 8 * sum(o["mass_kg"] for o in orders))
+        * env.config.get("planning_wait_budget_s", 0)
+        / 3600
+        if start is None
+        else 0
+    )
     if (
         not math.isfinite(energy)
-        or energy + vehicle["reserve_wh"] > vehicle["energy_wh"]
+        or energy + buffer + vehicle["reserve_wh"] > vehicle["energy_wh"]
     ):
         return math.inf
     return length + back
