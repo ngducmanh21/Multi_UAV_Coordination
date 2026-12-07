@@ -12,9 +12,10 @@ import numpy as np
 import torch
 from torch import nn
 
-from .environment import scenario, OBS_VERSION
+from .environment import scenario, OBS_VERSION, ENGINE_VERSION
 from .learning import Policy, tensors, evaluate, load_policy
 from .vector import VectorEnv
+from .events import training_events
 
 
 def batch(observations, device):
@@ -86,7 +87,7 @@ def train(args):
     metadata = dict(
         vars(args),
         commit=commit,
-        engine_version="corridor-2",
+        engine_version=ENGINE_VERSION,
         observation_version=OBS_VERSION,
         reward_version="delivery-progress-deadlock-v2",
         reward=reward,
@@ -103,6 +104,7 @@ def train(args):
                 "learning.py",
                 "training.py",
                 "vector.py",
+                "events.py",
             )
         },
         resume_note="Optimizer/RNG restored; rollout environments start fresh. Not bitwise continuation.",
@@ -124,7 +126,31 @@ def train(args):
 
     pool, stage = None, None
     start, best = time.perf_counter(), -float("inf")
+    if args.resume:
+        # Preserve the incumbent even when resuming into a different directory.
+        # Re-evaluate it under this run's validation setup instead of trusting a
+        # stale score or allowing the first resumed update to win unconditionally.
+        incumbent_path = Path(args.resume).parent / "best.pt"
+        if not incumbent_path.exists():
+            incumbent_path = Path(args.resume)
+        incumbent, incumbent_checkpoint = load_policy(incumbent_path, args.device)
+        if incumbent.spec != model.spec:
+            raise ValueError("Best checkpoint architecture mismatch")
+        incumbent_rows = evaluate(
+            incumbent,
+            [10001, 10002, 10003],
+            args.orders,
+            device=args.device,
+            uavs=args.uavs,
+            map_id=args.map_id,
+            dispatcher=args.dispatcher,
+            horizon=args.horizon,
+        )
+        best = float(np.mean([r["completion_rate"] for r in incumbent_rows]))
+        incumbent_checkpoint["validation_score"] = best
+        atomic_checkpoint(incumbent_checkpoint, out / "best.pt")
     starting_steps = steps
+    event_count = previous.get("training_events_applied", 0) if args.resume else 0
     fields = [
         "update",
         "env_steps",
@@ -136,10 +162,28 @@ def train(args):
         "env_steps_per_s",
         "update_s",
         "gpu_peak_mb",
+        "training_events_applied",
         "validation_completion",
         "validation_intervention",
     ]
     append = bool(args.resume and (out / "learning.csv").exists())
+    if append:
+        csv_path = out / "learning.csv"
+        with csv_path.open(newline="", encoding="utf-8") as previous_log:
+            reader = csv.DictReader(previous_log)
+            old_fields = reader.fieldnames
+            old_rows = list(reader)
+        if old_fields != fields:
+            if set(old_fields or []) - set(fields):
+                raise ValueError(
+                    "Unsupported learning CSV columns; resume into a new output directory"
+                )
+            temporary = csv_path.with_suffix(".tmp")
+            with temporary.open("w", newline="", encoding="utf-8") as migrated:
+                writer = csv.DictWriter(migrated, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(old_rows)
+            temporary.replace(csv_path)
     try:
         with (out / "learning.csv").open(
             "a" if append else "w", newline="", encoding="utf-8"
@@ -153,13 +197,18 @@ def train(args):
                 if stage != agents:
                     if pool:
                         pool.close()
-                    pool = VectorEnv(
-                        [
-                            config(100000 + args.seed * 1000000 + steps + i, agents)
-                            for i in range(args.num_envs)
-                        ],
-                        args.processes,
-                    )
+                    configs = [
+                        config(100000 + args.seed * 1000000 + steps + i, agents)
+                        for i in range(args.num_envs)
+                    ]
+                    pool = VectorEnv(configs, args.processes)
+                    clocks = [0] * args.num_envs
+                    schedules = [
+                        training_events(c)
+                        if getattr(args, "dynamic_training", False)
+                        else []
+                        for c in configs
+                    ]
                     stage = agents
                 buffer = []
                 for _ in range(args.rollout):
@@ -169,6 +218,13 @@ def train(args):
                         actions = dist.sample()
                         logp = dist.log_prob(actions)
                     results = pool.step(actions.cpu().tolist())
+                    for i, result in enumerate(results):
+                        clocks[i] += 1
+                        if not (result[2] or result[3]):
+                            while schedules[i] and schedules[i][0][0] <= clocks[i]:
+                                _, event = schedules[i].pop(0)
+                                pool.add_event(i, event)
+                                event_count += 1
                     prepared = pool.prepare()
                     next_obs = [
                         result[0] if result[2] or result[3] else prepared[i]
@@ -197,11 +253,15 @@ def train(args):
                     steps += args.num_envs
                     for i, result in enumerate(results):
                         if result[2] or result[3]:
-                            pool.reset_one(
-                                i,
-                                config(
-                                    100000 + args.seed * 1000000 + steps + i, agents
-                                ),
+                            next_config = config(
+                                100000 + args.seed * 1000000 + steps + i, agents
+                            )
+                            pool.reset_one(i, next_config)
+                            clocks[i] = 0
+                            schedules[i] = (
+                                training_events(next_config)
+                                if getattr(args, "dynamic_training", False)
+                                else []
                             )
                 advantage = advantages_for(buffer, agents, args.device)
                 returns = advantage + torch.stack([b[5] for b in buffer])
@@ -271,6 +331,8 @@ def train(args):
                     training_config=metadata,
                     torch_rng=torch.get_rng_state(),
                     python_rng=random.getstate(),
+                    validation_score=score,
+                    training_events_applied=event_count,
                 )
                 atomic_checkpoint(checkpoint, out / "last.pt")
                 if score is not None and score > best:
@@ -291,6 +353,7 @@ def train(args):
                     if str(args.device).startswith("cuda")
                     else 0,
                     validation_completion=score,
+                    training_events_applied=event_count,
                     validation_intervention=float(
                         np.mean([r["intervention_rate"] for r in validation])
                     )
@@ -306,7 +369,7 @@ def train(args):
     selected, _ = load_policy(out / "best.pt", args.device)
     report = {
         "checkpoint_sha256": hashlib.sha256((out / "best.pt").read_bytes()).hexdigest(),
-        "engine_version": "corridor-2",
+        "engine_version": ENGINE_VERSION,
         "note": "Held-out tests; validation-selected checkpoint.",
     }
     for dynamic in (False, True):

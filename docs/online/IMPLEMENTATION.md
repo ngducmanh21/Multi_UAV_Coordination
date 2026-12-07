@@ -37,7 +37,7 @@ Replay có thanh tua trên bản đồ. KPI là tổng kết toàn run; vị tr�
 
 ## Engine, phân công và năng lượng
 
-`core/online/environment.py` dùng chung train/evaluate/API, engine `corridor-2`. Grid/Detour có tối đa 4 cạnh/node; hỗ trợ 2/4/8 UAV và 1–50 đơn ban đầu. Mỗi UAV có pad riêng trong khu kho; pad đang đỗ vẫn tham gia kiểm tra khoảng cách. Đơn chỉ được lấy ở kho; điểm giao không phải pad kho.
+`core/online/environment.py` dùng chung train/evaluate/API, engine `corridor-3`. Grid/Detour có tối đa 4 cạnh/node; hỗ trợ 2/4/8 UAV và 1–50 đơn ban đầu. Mỗi UAV có pad riêng trong khu kho; pad đang đỗ vẫn tham gia kiểm tra khoảng cách. Đơn chỉ được lấy ở kho; điểm giao không phải pad kho.
 
 ALNS khởi tạo greedy insertion, random/late-order removal, cheapest feasible insertion, trọng số operator thích nghi và simulated annealing, giữ best qua 48 lượt. Mục tiêu ưu tiên số đơn nhận rồi quãng đường, với tải/deadline/năng lượng/quay về. Chỉ đơn chưa lấy được phân công lại. Hàng onboard chỉ đổi thứ tự giao tại nút quyết định; không đổi chủ hoặc cạnh đang bay. Đây không phải chứng minh tối ưu toàn cục.
 
@@ -141,3 +141,11 @@ node scripts/checks/javascript.mjs
 Đặt UAV_TEST_DATABASE_URL tới DB kiểm thử để chạy test PostgreSQL; thiếu biến thì test DB skip. CI có PostgreSQL riêng, test engine/API/contracts/GAE, curriculum/process workers/resume và container đóng gói.
 
 Nguồn: [PostgreSQL Windows](https://www.postgresql.org/download/windows/), [Psycopg transactions](https://www.psycopg.org/psycopg3/docs/basic/transactions.html), [Render Blueprint](https://render.com/docs/blueprint-spec), [PyTorch setup](https://pytorch.org/get-started/locally/).
+
+## Sửa core sau nghiệm thu ban đầu
+
+Engine corridor-3 thống nhất thời gian theo tổng số tick trên từng cạnh giữa Greedy, ALNS, mask và forecast. Các đơn cùng điểm giao dùng một lần phục vụ; replan hàng onboard không tính lại pickup. Lịch kiểm tra riêng từng UAV chưa bao gồm thời gian chờ do xung đột với UAV khác.
+
+prepare không thay đổi episode đã kết thúc; event sau terminal bị từ chối. Snapshot corridor-2 giữ để replay, không khôi phục live vào engine mới. Checkpoint đóng gói cũ vẫn là thử nghiệm trên engine cũ; các bảng nghiệm thu cũ không đại diện cho kết quả sau sửa.
+
+CLI training và experiment-suite bật sự kiện động theo seed (đơn mới, đóng/mở cạnh, giảm tốc); horizon dưới 40 giây bỏ sự kiện để phục vụ smoke test ngắn. Dùng --no-dynamic-training để chạy đối chứng tĩnh. Resume đánh giá lại best cũ trên validation và giữ nguyên nếu update mới kém hơn, kể cả khi output sang thư mục mới.

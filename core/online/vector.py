@@ -82,6 +82,18 @@ class VectorEnv:
     def __len__(self):
         return len(self.connections) if self.processes else len(self.envs)
 
+    def add_event(self, index, event):
+        if not self.processes:
+            return self.envs[index].add_event(event)
+        connection = self.connections[index]
+        connection.send(("add_event", (event,)))
+        if not connection.poll(120):
+            raise TimeoutError("Simulator event timeout")
+        ok, value = connection.recv()
+        if not ok:
+            raise RuntimeError(value)
+        return value
+
     def close(self):
         for connection in self.connections:
             try:

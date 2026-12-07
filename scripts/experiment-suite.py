@@ -45,6 +45,7 @@ def main():
                 dispatcher="greedy",
                 reward_json=None,
                 resume=None,
+                dynamic_training=True,
             )
             train(args)
             print(f"Finished {algorithm}-{model}-seed{seed}", flush=True)

@@ -4,6 +4,25 @@ Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
+### Sửa core sau review (2026-12-07)
+
+- Engine hiện hành `corridor-3`: chung tick-based feasibility cho Greedy/ALNS,
+  forecast khớp chuyển động có thời gian lẻ, terminal không còn bị prepare/event sửa.
+- Resume giữ incumbent best; CLI/suite train có sự kiện động theo seed.
+- Đã chạy 35 tests: 34 đạt, 1 PostgreSQL bỏ qua do chưa cấu hình DB test local.
+  Đã chạy training process workers 2→4 UAV, 160 env steps, 16 sự kiện động.
+- Mô phỏng động trên seeds 20001–20003: 4 UAV Greedy và ALNS đều 13/13 đơn.
+  8 UAV Greedy giao 40/41/46 trên 51 đơn, ALNS 44/49/46; cả sáu run failed,
+  không có bước vi phạm khoảng cách. Chưa khắc phục đầy đủ bài toán scale-8.
+- Phần scheduler chưa đưa chờ do xung đột vào kiểm tra deadline/pin của lịch;
+  model vẫn chọn hướng bay, chưa học phân đơn. Không coi lượt sửa này là đã
+  giải quyết mọi hạn chế thuật toán hoặc đã train model đạt chất lượng.
+- Snapshot corridor-2 chỉ replay; không restore live vào engine mới.
+  Checkpoint đóng gói và báo cáo nghiệm thu bên dưới vẫn là artifacts cũ.
+- Các thay đổi đợt này thuộc core/backend/scripts; không thay frontend/Vercel.
+
+### Mốc nghiệm thu trước sửa core
+
 - Remote: `ngducmanh21/Multi_UAV_Coordination`, nhánh `main`.
 - Mốc triển khai trước lần thêm instructions này: `a0190ae`.
 - Engine online, Greedy/ALNS, IPPO/MAPPO/Graph-MAPPO, PostgreSQL,

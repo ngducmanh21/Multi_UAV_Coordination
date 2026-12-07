@@ -9,21 +9,29 @@ def route_cost(env, vehicle, orders, start=None, hard_deadlines=True):
     if load > vehicle["capacity_kg"] + 1e-9:
         return math.inf
     node = start or vehicle["home"]
-    elapsed, energy, length = 2.0, 0.0, 0.0
+    # Reordering cargo already aboard must not charge another warehouse pickup.
+    elapsed = 2.0 if start is None else 0.0
+    energy, length = (20 + 8 * load) * elapsed / 3600, 0.0
     speed = vehicle["speed_mps"] * vehicle["slow"]
+    visited = set()
     for order in orders:
-        leg = env.route(node, order["goal"])[0]
-        elapsed += leg / speed + 2
-        energy += (20 + 8 * load + 0.2 * speed**2) * leg / speed / 3600
+        if order["goal"] in visited:
+            continue
+        visited.add(order["goal"])
+        delivered = [o for o in orders if o["goal"] == order["goal"]]
+        leg, duration = env.route_timing(node, order["goal"], speed)
+        elapsed += duration + 2
+        energy += (20 + 8 * load + 0.2 * speed**2) * duration / 3600
         energy += (20 + 8 * load) * 2 / 3600
-        if hard_deadlines and env.time + elapsed > order["deadline_s"]:
+        if hard_deadlines and any(
+            env.time + elapsed > o["deadline_s"] for o in delivered
+        ):
             return math.inf
         length += leg
-        load -= order["mass_kg"]
+        load -= sum(o["mass_kg"] for o in delivered)
         node = order["goal"]
-    back = env.route(node, vehicle["home"])[0]
-    energy += (20 + 0.2 * speed**2) * back / speed / 3600
-    energy += (20 + 8 * sum(o["mass_kg"] for o in orders)) * 2 / 3600
+    back, duration = env.route_timing(node, vehicle["home"], speed)
+    energy += (20 + 0.2 * speed**2) * duration / 3600
     if (
         not math.isfinite(energy)
         or energy + vehicle["reserve_wh"] > vehicle["energy_wh"]

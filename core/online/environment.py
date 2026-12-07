@@ -14,6 +14,8 @@ from itertools import combinations
 
 from core.coordination.separation import separation
 
+ENGINE_VERSION = "corridor-3"
+
 OBS_VERSION = "corridor-local-v2"
 OBS_SIZE = 40
 ACTION_SIZE = 5
@@ -52,7 +54,7 @@ def scenario(
         "schema_version": "3.0",
         "scenario_id": f"grid-{seed}",
         "seed": seed,
-        "engine_version": "corridor-2",
+        "engine_version": ENGINE_VERSION,
         "map_id": map_id,
         "dispatcher": dispatcher,
         "deadlock_window_s": 30,
@@ -156,6 +158,20 @@ class CorridorEnv:
     def distance(self, a, b):
         return math.dist(self.nodes[a], self.nodes[b])
 
+    @staticmethod
+    def travel_ticks(distance, speed):
+        """Each committed edge occupies whole simulation steps, including its tail."""
+        return math.ceil(max(0.0, distance / speed - 1e-8))
+
+    def route_timing(self, start, goal, speed):
+        distance, path = self.route(start, goal)
+        if not path:
+            return math.inf, math.inf
+        return distance, sum(
+            self.travel_ticks(self.distance(a, b), speed)
+            for a, b in zip(path, path[1:])
+        )
+
     def route(self, start, goal, blocked=()):
         q = [(0.0, start, [])]
         visited = set()
@@ -246,33 +262,12 @@ class CorridorEnv:
                     o["order_id"],
                 )
             )
-            selected, load, distance, current = [], 0, 0, v["home"]
+            from .dispatch import route_cost
+
+            selected = []
             for o in pending:
-                leg = self.route(current, o["goal"])[0]
-                back = self.route(o["goal"], v["home"])[0]
-                # Worst-case loaded power for entire bundle, service and reserve.
-                required = (
-                    (20 + 8 * v["capacity_kg"] + 0.2 * v["speed_mps"] ** 2)
-                    * (
-                        (distance + leg + back) / (v["speed_mps"] * v["slow"])
-                        + 2 * (len(selected) + 2)
-                    )
-                    / 3600
-                )
-                eta = (
-                    self.time
-                    + (distance + leg) / (v["speed_mps"] * v["slow"])
-                    + 2 * (len(selected) + 2)
-                )
-                if (
-                    load + o["mass_kg"] <= v["capacity_kg"]
-                    and required + v["reserve_wh"] <= v["energy_wh"]
-                    and eta <= o["deadline_s"]
-                ):
+                if math.isfinite(route_cost(self, v, selected + [o])):
                     selected.append(o)
-                    load += o["mass_kg"]
-                    distance += leg
-                    current = o["goal"]
             if planned is not None:
                 selected = planned.get(v["uav_id"], [])
             if selected:
@@ -310,7 +305,8 @@ class CorridorEnv:
             self.replan_latencies.append((time.perf_counter() - start_clock) * 1000)
 
     def prepare(self):
-        self._dispatch()
+        if self.status not in ("completed", "truncated", "failed", "stopped"):
+            self._dispatch()
         return self.observe()
 
     def masks(self):
@@ -319,15 +315,12 @@ class CorridorEnv:
             mask = [True, False, False, False, False]
             if not v["edge"] and not v["service"] and v["target"] is not None:
                 for slot, nxt in enumerate(self.adj[v["node"]], 1):
-                    back = self.route(nxt, v["home"])[0]
-                    distance = self.distance(v["node"], nxt) + back
-                    required = (
-                        self.power(v, True)
-                        * distance
-                        / (v["speed_mps"] * v["slow"])
-                        / 3600
-                        + v["reserve_wh"]
+                    speed = v["speed_mps"] * v["slow"]
+                    _, back = self.route_timing(nxt, v["home"], speed)
+                    duration = (
+                        self.travel_ticks(self.distance(v["node"], nxt), speed) + back
                     )
+                    required = self.power(v, True) * duration / 3600 + v["reserve_wh"]
                     mask[slot] = (
                         tuple(sorted((v["node"], nxt))) not in self.closed
                         and required <= v["energy_wh"]
@@ -428,10 +421,17 @@ class CorridorEnv:
             )
         else:
             return [(0, horizon, v["position"], v["position"], "waiting")]
-        return [
-            (0, remaining, v["position"], end, "flying"),
-            (remaining, max(horizon, remaining) + 1, end, end, "waiting"),
-        ]
+        # The final fractional edge duration still consumes a whole step.
+        # Match step() exactly, rather than predicting an early arrival.
+        ticks = math.ceil(max(0.0, remaining - 1e-8))
+        whole = max(0, ticks - 1)
+        middle = [a + (b - a) * whole / remaining for a, b in zip(v["position"], end)]
+        segments = []
+        if whole:
+            segments.append((0, whole, v["position"], middle, "flying"))
+        segments.append((whole, ticks, middle, end, "flying"))
+        segments.append((ticks, max(horizon, ticks) + 1, end, end, "waiting"))
+        return segments
 
     def step(self, proposed):
         if self.status in ("completed", "truncated", "failed", "stopped"):
@@ -626,6 +626,8 @@ class CorridorEnv:
         )
 
     def add_event(self, event):
+        if self.status in ("completed", "truncated", "failed", "stopped"):
+            raise ValueError("Episode has ended")
         start_clock = time.perf_counter()
         kind = event["type"]
         if kind == "close_edge":

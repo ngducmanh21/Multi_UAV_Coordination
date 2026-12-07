@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core.online.environment import CorridorEnv, scenario, OBS_VERSION
+from core.online.environment import CorridorEnv, scenario, OBS_VERSION, ENGINE_VERSION
 from backend.storage import FileStore, PostgresStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,7 +172,7 @@ def restore():
 def restore_data(data):
     global session
     run_id = str(uuid.UUID(data["run_id"]))
-    if data["config"].get("engine_version") != "corridor-2":
+    if data["config"].get("engine_version") != ENGINE_VERSION:
         raise ValueError(
             "Engine version changed; keep this run as replay and create a new run"
         )
@@ -335,7 +335,7 @@ async def system_status():
         "storage": repository.kind,
         "restore_error": restore_error,
         "revision": CODE_REVISION,
-        "engine_version": "corridor-2",
+        "engine_version": ENGINE_VERSION,
         "checkpoint_training": False,
     }
 
@@ -424,7 +424,7 @@ async def create_run(request: CreateRun):
             control="ready",
             metadata={
                 "code_revision": CODE_REVISION,
-                "engine_version": "corridor-2",
+                "engine_version": ENGINE_VERSION,
                 "observation_version": OBS_VERSION,
                 "seed": request.seed,
             },

@@ -4,6 +4,67 @@ import unittest
 
 @unittest.skipUnless(importlib.util.find_spec("torch"), "PyTorch optional")
 class LearningTests(unittest.TestCase):
+    def test_resume_preserves_better_incumbent_in_new_directory(self):
+        import argparse
+        import contextlib
+        import io
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import torch
+        from core.online.training import train
+
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = Path(folder) / "first", Path(folder) / "resumed"
+            args = argparse.Namespace(
+                updates=1,
+                rollout=2,
+                num_envs=1,
+                eval_every=1,
+                uavs=2,
+                threads=1,
+                seed=1,
+                output=str(first),
+                model="mlp",
+                algorithm="mappo",
+                device="cpu",
+                resume=None,
+                reward_json=None,
+                orders=2,
+                horizon=8,
+                map_id="grid",
+                dispatcher="greedy",
+                processes=False,
+                curriculum_updates=0,
+            )
+
+            def rows(score):
+                return [dict(completion_rate=score, intervention_rate=0)]
+
+            with (
+                patch("core.online.training.evaluate", return_value=rows(0.9)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                train(args)
+            args.resume, args.output, args.updates = (
+                str(first / "last.pt"),
+                str(second),
+                2,
+            )
+            with (
+                patch(
+                    "core.online.training.evaluate",
+                    side_effect=[rows(0.9)] + [rows(0.1)] * 5,
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                train(args)
+            best = torch.load(second / "best.pt", weights_only=True)
+            last = torch.load(second / "last.pt", weights_only=True)
+            self.assertEqual(best["update"], 1)
+            self.assertEqual(last["update"], 2)
+            self.assertAlmostEqual(best["validation_score"], 0.9)
+
     def test_gae_bootstraps_truncation_but_cuts_episode_trace(self):
         import torch
         from core.online.training import advantages_for

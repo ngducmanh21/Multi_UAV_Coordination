@@ -153,6 +153,7 @@ def evaluate(
             dict(
                 seed=seed,
                 status=env.status,
+                failure_reason=env.failure_reason,
                 dynamic=dynamic,
                 inference_ms=float(np.mean(timings)),
                 **env.metrics(),
@@ -188,4 +189,7 @@ if __name__ == "__main__":
     p.add_argument("--dispatcher", choices=["greedy", "alns"], default="greedy")
     p.add_argument("--reward-json")
     p.add_argument("--resume")
+    p.add_argument(
+        "--dynamic-training", action=argparse.BooleanOptionalAction, default=True
+    )
     train(p.parse_args())
