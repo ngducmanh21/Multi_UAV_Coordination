@@ -4,6 +4,24 @@ Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
+### Campus 3D từ Drive (2026-12-07)
+
+- Nguồn thực: `unity_blender_model/utc3_6_7.fbx` từ Drive người dùng, 401 mesh;
+  file `utc3.blend` thiếu 13 thư viện liên kết nên không dùng làm bản xuất.
+- Trang `/campus.html`, liên kết Campus 3D từ dashboard: tìm 12 địa điểm,
+  chọn tòa nhà, toàn cảnh, nhìn từ trên cao, xoay/zoom, nhãn và tải GLB.
+- Model web 15,234,060 bytes, 22 primitives/21 materials sau gộp;
+  không simplify geometry, Draco có lượng tử hóa và texture tối đa 2048 px.
+- Bản chỉnh sửa đầy đủ local: `runs/utc-campus-ready.blend`; nguồn giữ nguyên
+  trong `data/raw/utc-campus/`. Pipeline/provenance: `docs/data/CAMPUS_3D.md`.
+- Đã xem model trên trình duyệt, thử tìm `hoi truong`, focus Hội trường,
+  top view, nhãn; kiểm tra viewport 390×844 không tràn ngang, console không lỗi.
+- Chưa georeference/kiểm chứng kích thước khảo sát; chưa đưa geometry thành
+  collision/obstacle cho core và chưa gắn đường bay demo lên trường thật.
+- Bộ GLB/preview trong `web/assets/campus` là tài sản phát hành có chủ đích;
+  không commit FBX/Blender gốc hoặc Blender portable.
+
+
 ### Sửa core sau review (2026-12-07)
 
 - Engine hiện hành `corridor-3`: chung tick-based feasibility cho Greedy/ALNS,

@@ -13,6 +13,7 @@ const mime = {
   ".wasm": "application/wasm",
   ".jpg": "image/jpeg",
   ".gif": "image/gif",
+  ".glb": "model/gltf-binary",
 };
 createServer((req, res) => {
   try {

@@ -42,6 +42,8 @@
 - Không commit `.env`, token, mật khẩu, database cluster, `.venv`,
   `node_modules` hoặc artifacts lớn. Checkpoint nhỏ trong `models/` và kết quả
   nghiệm thu đã chọn trong `docs/online/` là ngoại lệ có chủ đích hiện hành.
+  Model GLB/preview phục vụ trang Campus trong `web/assets/campus/` cũng là
+  tài sản phát hành có chủ đích; FBX/Blender nguồn vẫn chỉ lưu local.
 
 ## Frontend và UX
 

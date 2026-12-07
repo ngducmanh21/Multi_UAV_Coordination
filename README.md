@@ -1,5 +1,8 @@
 # Multi UAV Coordination
 
+**Campus 3D từ model nguồn của trường:** mở `/campus.html` hoặc mục Campus 3D
+trên dashboard. [Nguồn dữ liệu và cách build model](docs/data/CAMPUS_3D.md).
+
 **Dành cho phiên làm việc mới:** đọc [AGENTS.md](AGENTS.md),
 [instructions](docs/project/INSTRUCTIONS.md), [rules](docs/project/RULES.md)
 và [trạng thái bàn giao](docs/project/SESSION_STATE.md) trước khi sửa project.

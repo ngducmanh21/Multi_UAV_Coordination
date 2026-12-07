@@ -1,0 +1,183 @@
+{
+  "name": "Đại học Giao thông Vận tải · Campus 3D",
+  "source_file": "utc3_6_7.fbx",
+  "source_url": "https://drive.google.com/file/d/1qj6i76pP8vpnU3hamC1jUIHLgkKir3W_/view",
+  "source_sha256": "890fb55065429c3c867dc6a76cb78c904ea7a026e8011e46c1d49e5eac4bda21",
+  "glb_sha256": "9982ed971d63d278d87310f43f58b9899c6608cb27943ab1875e035779266e0f",
+  "glb_bytes": 15234060,
+  "mesh_count": 401,
+  "vertices": 612881,
+  "image_count_before": 378,
+  "image_count": 26,
+  "bounds": {
+    "min": [
+      -100.2309341430664,
+      -129.99998474121094,
+      0
+    ],
+    "max": [
+      100.23094177246094,
+      130,
+      83.63817596435547
+    ]
+  },
+  "source_offset": [
+    -41.3216667175293,
+    -63.486976623535156,
+    -2.3729209899902344
+  ],
+  "coordinate_system": "source-local; Blender Z-up to glTF Y-up",
+  "georeferenced": false,
+  "dimensions_verified": false,
+  "landmarks": [
+    {
+      "id": "nha_de_xe",
+      "name": "Nhà để xe",
+      "center": [
+        27.22479271888733,
+        102.61182403564453,
+        9.957752346992493
+      ],
+      "radius": 39.185805921426066,
+      "mesh_count": 14
+    },
+    {
+      "id": "a9",
+      "name": "Nhà A9",
+      "center": [
+        -41.02825450897217,
+        -28.677329540252686,
+        13.308704614639282
+      ],
+      "radius": 42.43174369773154,
+      "mesh_count": 71
+    },
+    {
+      "id": "giang_duong",
+      "name": "Giảng đường",
+      "center": [
+        71.7148208618164,
+        25.019160270690918,
+        43.06598901748657
+      ],
+      "radius": 53.39478858920904,
+      "mesh_count": 28
+    },
+    {
+      "id": "a4",
+      "name": "Nhà A4",
+      "center": [
+        62.431549072265625,
+        -15.540252923965454,
+        12.709610104560852
+      ],
+      "radius": 31.46031219793136,
+      "mesh_count": 30
+    },
+    {
+      "id": "hoi_truong",
+      "name": "Hội trường",
+      "center": [
+        8.687326431274414,
+        -3.0754876136779785,
+        11.44484806060791
+      ],
+      "radius": 28.011031974785944,
+      "mesh_count": 10
+    },
+    {
+      "id": "a10",
+      "name": "Nhà A10",
+      "center": [
+        13.357234597206116,
+        -35.82799243927002,
+        12.749634265899658
+      ],
+      "radius": 20.136042248881246,
+      "mesh_count": 12
+    },
+    {
+      "id": "tennis_volley",
+      "name": "Sân thể thao",
+      "center": [
+        -46.626046657562256,
+        -71.84285163879395,
+        8.587615251541138
+      ],
+      "radius": 44.90314844048426,
+      "mesh_count": 6
+    },
+    {
+      "id": "toa15tang_2",
+      "name": "Tòa 15 tầng",
+      "center": [
+        -6.040333032608032,
+        50.948158264160156,
+        32.40446949005127
+      ],
+      "radius": 40.98176541384652,
+      "mesh_count": 13
+    },
+    {
+      "id": "gate",
+      "name": "Cổng trường",
+      "center": [
+        -17.557287216186523,
+        126.1949691772461,
+        7.369295358657837
+      ],
+      "radius": 79.95521197074983,
+      "mesh_count": 12
+    },
+    {
+      "id": "a8",
+      "name": "Nhà A8",
+      "center": [
+        -67.56113052368164,
+        61.65439796447754,
+        23.632472038269043
+      ],
+      "radius": 31.669794135669765,
+      "mesh_count": 29
+    },
+    {
+      "id": "a1",
+      "name": "Nhà A1",
+      "center": [
+        -37.4362096786499,
+        59.0394287109375,
+        10.446468710899353
+      ],
+      "radius": 25.337528617552906,
+      "mesh_count": 73
+    },
+    {
+      "id": "nha_de_xe_2",
+      "name": "Nhà để xe 2",
+      "center": [
+        -43.05810356140137,
+        97.66201782226562,
+        6.6010801792144775
+      ],
+      "radius": 17.4663884677038,
+      "mesh_count": 8
+    }
+  ],
+  "blender_version": "4.5.3 LTS",
+  "notes": [
+    "Layout and geometry from supplied FBX; no invented building placements.",
+    "Embedded source textures preserved; byte-identical images deduplicated.",
+    "Source Blender references 13 missing libraries; self-contained FBX used instead.",
+    "Not a surveyed or flight-certified obstacle model."
+  ],
+  "web_export": {
+    "optimizer": "@gltf-transform/cli 4.5.1",
+    "meshes": 20,
+    "primitives": 22,
+    "materials": 21,
+    "images": 19,
+    "geometry_simplified": false,
+    "texture_max_size": 2048,
+    "notes": "Dedup, palette, flatten, join, weld, prune; Draco quantization. Source Blender remains editable."
+  }
+}

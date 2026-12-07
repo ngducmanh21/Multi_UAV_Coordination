@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>UTC · Campus 3D</title>
+    <link rel="stylesheet" href="vendor/cesium/Widgets/widgets.css" />
+    <link rel="stylesheet" href="styles/campus.css" />
+  </head>
+  <body>
+    <header class="campus-header">
+      <a class="identity" href="./"
+        ><span class="monogram">UTC</span
+        ><span
+          >Campus explorer<small>ĐẠI HỌC GIAO THÔNG VẬN TẢI</small></span
+        ></a
+      >
+      <nav aria-label="Điều hướng">
+        <a href="./">UAV Dashboard</a><a href="system.html">System</a
+        ><a href="simulation.html">Simulation Lab</a
+        ><a class="selected" href="campus.html" aria-current="page"
+          >Campus 3D</a
+        >
+      </nav>
+    </header>
+    <main>
+      <section class="scene" aria-label="Mô hình 3D khuôn viên">
+        <div id="campus-viewer"></div>
+        <div class="scene-title">
+          <span class="eyebrow">KHÔNG GIAN HỌC TẬP / 01</span>
+          <h1>Một góc nhìn mới<br />về trường mình.</h1>
+          <p>Mô hình kiến trúc từ dữ liệu gốc của bạn.</p>
+        </div>
+        <div id="loading" role="status">
+          <span class="spinner"></span><strong>Đang dựng khuôn viên…</strong
+          ><span id="load-detail">Đọc mô hình và vật liệu</span>
+        </div>
+        <div id="campus-error" role="alert" hidden>
+          <strong>Chưa tải được mô hình</strong>
+          <p id="error-detail"></p>
+          <button id="retry">Thử lại</button
+          ><a href="assets/campus/utc-campus.glb" download
+            >Tải model để xem offline</a
+          >
+        </div>
+        <div class="view-tools" aria-label="Góc nhìn">
+          <button id="overview" title="Về toàn cảnh">
+            ↗ <span>Toàn cảnh</span>
+          </button>
+          <button id="top-view">▦ <span>Từ trên cao</span></button>
+          <button id="rotate-view" aria-label="Xoay góc nhìn 45 độ">↻</button>
+          <button id="zoom-in" aria-label="Phóng to">＋</button
+          ><button id="zoom-out" aria-label="Thu nhỏ">−</button>
+        </div>
+        <div class="scene-footer">
+          <span><i></i><span id="model-state">Đang tải</span></span
+          ><span>Kéo để xoay · Cuộn / chụm để zoom</span>
+        </div>
+      </section>
+      <aside>
+        <div class="aside-heading">
+          <span class="eyebrow">KHÁM PHÁ KHUÔN VIÊN</span>
+          <h2>Địa điểm trong trường</h2>
+          <p>Chọn một địa điểm để đưa góc nhìn tới đó.</p>
+        </div>
+        <label class="search"
+          ><span>Tìm địa điểm</span
+          ><input
+            id="landmark-search"
+            type="search"
+            placeholder="Ví dụ: A1, hội trường…"
+            autocomplete="off"
+        /></label>
+        <div id="landmarks" aria-label="Danh sách địa điểm"></div>
+        <p id="empty-search" hidden>Không tìm thấy địa điểm phù hợp.</p>
+        <label class="label-toggle"
+          ><input type="checkbox" id="show-labels" /> Hiện tên trên mô
+          hình</label
+        >
+        <details class="source-info">
+          <summary>Thông tin mô hình</summary>
+          <p id="source-summary">Đang đọc dữ liệu…</p>
+          <p>
+            Giữ bố cục từ FBX nguồn. Chưa định vị địa lý hoặc xác minh kích
+            thước bằng khảo sát; không dùng trực tiếp làm bản đồ tránh vật cản
+            cho UAV.
+          </p>
+          <a
+            href="https://drive.google.com/drive/folders/1xJph2xHDUJO5Qc9vcLNDp8UHSo_8nrJv"
+            target="_blank"
+            rel="noreferrer"
+            >Xem thư mục nguồn ↗</a
+          >
+        </details>
+        <a class="download" href="assets/campus/utc-campus.glb" download
+          >Tải mô hình GLB <span>↓</span></a
+        >
+        <p class="source-note">
+          Mô hình nguồn thật · Không phải campus minh họa của dashboard.
+        </p>
+      </aside>
+    </main>
+    <script>
+      window.CESIUM_BASE_URL = "./vendor/cesium/";
+    </script>
+    <script src="vendor/cesium/Cesium.js"></script>
+    <script type="module" src="app/campus.js"></script>
+  </body>
+</html>
