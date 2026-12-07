@@ -179,7 +179,7 @@ function render(state) {
   if (formRun !== state.run_id) {
     formRun = state.run_id;
     $("order-goal").innerHTML = Object.keys(state.scenario.nodes)
-      .filter(n => !state.scenario.fleet.some(v => v.home === n))
+      .filter((n) => !state.scenario.fleet.some((v) => v.home === n))
       .map(
         (n) => `<option ${n === "6" ? "selected" : ""}>${escape(n)}</option>`,
       )
@@ -213,7 +213,7 @@ function render(state) {
   $("run-info").textContent =
     `${replay ? "REPLAY V3" : "LIVE SIMULATION"} · ${state.run_id} · ${{ ready: "Sẵn sàng", running: "Đang chạy", paused: "Tạm dừng", ended: "Đã kết thúc", stopped: "Đã dừng" }[state.control_state] ?? state.control_state}${state.failure_reason ? " / " + state.failure_reason : ""} · T+${state.sim_time}s · plan ${state.plan_version}`;
   $("checkpoint").textContent =
-    `${state.policy.name} · ${state.policy.checkpoint_sha256 ?? "không dùng checkpoint"}`;
+    `${state.policy.name} · Tối đa ${state.scenario.max_active_uavs ?? state.vehicles.length}/${state.vehicles.length} UAV hoạt động · ${state.policy.checkpoint_sha256 ?? "không dùng checkpoint"}`;
   $("live-fleet").innerHTML = state.vehicles
     .map(
       (v) =>
@@ -222,6 +222,9 @@ function render(state) {
     .join("");
   const m = state.metrics;
   $("live-metrics").textContent =
+    (replay
+      ? `Kết quả toàn run: ${replay.snapshot.status}${replay.snapshot.failure_reason ? " / " + replay.snapshot.failure_reason : ""}\n`
+      : "") +
     `Giao được: ${m.delivered}/${m.total_orders}\nĐúng hạn / tổng đơn: ${(m.on_time_rate * 100).toFixed(1)}%\nNăng lượng: ${m.energy_wh.toFixed(3)} Wh\nChờ: ${m.wait_s}s\nKhoảng cách nhỏ nhất: ${m.minimum_separation_m?.toFixed(2) ?? "chưa đo"} m\nBước vi phạm: ${m.separation_violation_steps}\nCan thiệp: ${(m.intervention_rate * 100).toFixed(1)}%\nBế tắc: ${m.deadlock_count ?? "chưa đo"}\nTái lập kế hoạch: ${m.replan_ms_mean?.toFixed(2) ?? "—"} ms\nSuy luận: ${state.inference_ms?.toFixed(2) ?? "—"} ms`;
   $("decision-rows").innerHTML = state.policy_decisions
     .map(
@@ -420,20 +423,27 @@ function openReplay(data) {
   say("Đã mở kết quả lưu. Dùng thanh thời gian phía trên bản đồ để xem lại.");
   controls(false);
 }
-$("example-replay").onclick = async () => {
-  try {
-    const response = await fetch("data/online-example.json");
-    if (!response.ok) throw new Error("Không tải được replay mẫu.");
-    openReplay(await response.json());
-  } catch (e) {
-    say(e.message);
-  }
-};
+for (const [id, file] of [
+  ["example-replay", "online-example.json"],
+  ["learned-replay", "learned-example.json"],
+]) {
+  $(id).onclick = async () => {
+    try {
+      const response = await fetch("data/" + file);
+      if (!response.ok) throw new Error("Không tải được replay đã lưu.");
+      openReplay(await response.json());
+    } catch (e) {
+      say(e.message);
+    }
+  };
+}
 function showReplay() {
   const t = Number($("replay-slider").value),
     state = structuredClone(replay.snapshot);
   state.sim_time = t;
   state.status = "replay";
+  state.failure_reason =
+    t >= replay.snapshot.sim_time ? replay.snapshot.failure_reason : null;
   state.control_state = "paused";
   state.vehicles = state.scenario.fleet.map((v) => {
     const p = replay.telemetry

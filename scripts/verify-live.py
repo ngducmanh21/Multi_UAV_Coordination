@@ -71,6 +71,11 @@ def main():
     Path("runs/acceptance/live-run.json").write_text(
         json.dumps(data, indent=2), encoding="utf-8"
     )
+    assert data["snapshot"]["status"] == "completed", data["snapshot"].get(
+        "failure_reason"
+    )
+    assert data["metrics"]["delivered"] == data["metrics"]["total_orders"]
+    assert data["metrics"]["separation_violation_steps"] == 0
     saved = call("GET", f"/api/runs/{run_id}/export")
     assert saved["snapshot"]["sequence"] == data["snapshot"]["sequence"]
     assert any(r["run_id"] == run_id for r in call("GET", "/api/runs"))
@@ -101,6 +106,7 @@ def main():
     asyncio.run(stream())
     evidence = dict(
         storage="postgresql",
+        engine_version=data["config"]["engine_version"],
         auth_rejected_without_token=True,
         single_active_run=True,
         events_sent=len(sent),

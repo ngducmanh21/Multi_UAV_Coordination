@@ -140,6 +140,8 @@ def main():
         "",
         "Primary: validation 10001–10003 chọn checkpoint, test cố định 40001–40003 chỉ dùng đánh giá. Bảng primary lấy mean ± sample SD của trung bình từng training seed; heuristic dùng mean ± SD giữa ba test seed. Bộ thăm dò ALNS/map khác/8 UAV dùng training seed 1 cố định và test 30001–30003; chưa đủ kết luận tổng quát hóa.",
         "",
+        "Đội 8 UAV giới hạn tối đa 4 chuyến hoạt động đồng thời trên lưới; không phải 8 UAV bay cùng lúc. Xem [thiết kế core](CORE_V4.md) về giới hạn admission, pin và reservation.",
+        "",
         "| Nhóm | Policy | Giao được (%) | Hoàn tất / số run | Bế tắc | Vi phạm | Can thiệp (%) |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]

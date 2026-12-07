@@ -6,7 +6,8 @@ Phạm vi đã chốt: hoàn thiện local với PostgreSQL và gói triển kha
 |---|---|---|
 | Chung engine reset/step train/deploy | core/online/environment.py, engine tests | Có |
 | 4 UAV/10–20 đơn, tuyến thay thế | Grid/Detour, scenario API | Có |
-| 8 UAV/50 đơn | Test inventory/separation và benchmark scale-8, giữ failed/truncated | Đã thử, chất lượng hạn chế |
+| 8 UAV/50 đơn | Regression development 3 seeds × Greedy/ALNS; 4 chuyến đồng thời trên đội 8 UAV, giữ failed/truncated | Regression development đạt; xem benchmark policy riêng |
+| Reservation theo thời gian | A* node/tick, WAIT/energy/deadline/return, pad riêng, admission capacity; xem CORE_V4.md | Có |
 | Greedy → ALNS | Adaptive destroy/repair, annealing, giữ best, kiểm tra feasible | Có |
 | Sự kiện/tái lập kế hoạch | Thêm đơn, đóng/mở cạnh, giảm tốc; không đổi cạnh cam kết/chủ hàng | Có |
 | Pin/tải/nhiều chuyến/quay về/đỗ | Power theo tải/tốc độ, reserve, parked UAV vẫn hiện diện | Có trong mô hình gần đúng |

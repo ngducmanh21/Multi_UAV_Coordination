@@ -4,6 +4,35 @@ Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
+### Hoàn thiện local theo DOCX, corridor-4 (2026-12-07)
+
+- Core commit `efec96c`: reservation A* theo node/tick, WAIT trong deadline/pin,
+  pad riêng không quá cảnh, kiểm soát nhận chuyến và beam search hành động chung.
+  Mask xét cả cargo còn lại và quay về; xem `docs/online/CORE_V4.md`.
+- Development regression seeds 20001–20003: cả 12/12 run completed;
+  4 UAV giao 13/13, 8 UAV giao 51/51 với cả Greedy/ALNS, không có bước vi phạm.
+  Đội 8 UAV dùng tối đa 4 chuyến đồng thời, không phải 8 UAV bay cùng lúc.
+  Bằng chứng: `docs/online/acceptance-results/core-regression.json`.
+- Đã chạy 40 tests Python với PostgreSQL test riêng, tất cả đạt; 13 JS đạt.
+- Training mới: 3 phương pháp × 3 seed, 24 updates × 64 rollout × 2 env,
+  12 episode behavior cloning trước PPO, CPU/process workers 2→4 UAV.
+  Artifacts: `runs/acceptance-corridor4-final`, source hashes/config đi kèm.
+- Seed 20001–20003 đã dùng sửa core nên là development. Validation 10001–10003;
+  test mới 40001–40003. Không chọn checkpoint theo test.
+- Test động mới: IPPO 62.4%, MAPPO 61.5%, Graph-MAPPO 70.1% giao hàng trung bình;
+  Graph-MAPPO completed 2/9 run. Đây vẫn là checkpoint thử nghiệm, không có
+  bằng chứng hội tụ hoặc tốt hơn heuristic.
+- Snapshot/weights engine cũ chỉ giữ lịch sử; live/resume từ chối sai engine.
+  Các mục corridor-3 và nghiệm thu cũ bên dưới là lịch sử, không phải trạng thái mới.
+- API local: heuristic 13/13 đơn với ba sự kiện; Graph-MAPPO khôi phục đúng
+  trạng thái paused sau restart, tiếp tục hoàn tất 12/12 đơn.
+- Backup/restore PostgreSQL sang database rỗng riêng: số dòng cả 7 bảng khớp.
+- Replay Graph-MAPPO kiểm tra desktop/mobile 390×844: tua tới 107s, 12 đơn đã giao,
+  không overflow ngang hoặc console error.
+- Gói bàn giao: `runs/multi-uav-corridor4-local.zip` tạo từ commit phát hành.
+  Vercel chỉ frontend/replay; backend/PostgreSQL local, NVIDIA chưa chạy.
+
+
 ### Campus 3D từ Drive (2026-12-07)
 
 - Nguồn thực: `unity_blender_model/utc3_6_7.fbx` từ Drive người dùng, 401 mesh;
@@ -24,7 +53,7 @@ Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải
 
 ### Sửa core sau review (2026-12-07)
 
-- Engine hiện hành `corridor-3`: chung tick-based feasibility cho Greedy/ALNS,
+- Engine ở mốc cũ `corridor-3`: chung tick-based feasibility cho Greedy/ALNS,
   forecast khớp chuyển động có thời gian lẻ, terminal không còn bị prepare/event sửa.
 - Resume giữ incumbent best; CLI/suite train có sự kiện động theo seed.
 - Đã chạy 35 tests: 34 đạt, 1 PostgreSQL bỏ qua do chưa cấu hình DB test local.

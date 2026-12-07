@@ -1,18 +1,40 @@
 {
   "mappo": {
     "file": "mappo.pt",
-    "sha256": "3b87b6e44eb0ec8c01f10618624ea7c51ac07e60059d40e75e813525cb7f5c3e",
-    "source_sha256": "056ef1bee977bf336710d5bd46f65de045f43cded3ea6abfa9499aee1b09fd43",
+    "sha256": "411d3d8067f50d19b0456a68b7a4c9cf084d0bc6ccb768be6128b9f5b2a40353",
+    "source_sha256": "5b99e63bbb533129df4d57e2e5d93e669dfd6cbcd8b47b088f0d4a2bbfa46fd7",
     "seed": 1,
-    "env_steps": 1536,
-    "experimental": true
+    "env_steps": 3072,
+    "experimental": true,
+    "engine_version": "corridor-4",
+    "warmstart": {
+      "method": "heuristic-behavior-cloning",
+      "episodes": 12,
+      "epochs": 30,
+      "env_steps": 1163,
+      "decision_samples": 786,
+      "seconds": 12.463305000041146,
+      "final_loss": 0.6699171662330627,
+      "seed_base": 7010000
+    }
   },
   "gnn-mappo": {
     "file": "gnn-mappo.pt",
-    "sha256": "bef8c75b1a3e13b36baf755de0ba2018841996bde4c95cc2bec7a4cc8a593ff2",
-    "source_sha256": "51d763d0c3faf0cfd7425e286163cceeb3588c71fd4c8ff753916484f216de1c",
+    "sha256": "6ea4f468da1367b81ec91846570e53a0ba48a2ed2f584572369350409794ece9",
+    "source_sha256": "974a3ee318daa256033d422c4cb5457ff4e1b7fba0da6ec96ad37fb6589a3b69",
     "seed": 1,
     "env_steps": 1536,
-    "experimental": true
+    "experimental": true,
+    "engine_version": "corridor-4",
+    "warmstart": {
+      "method": "heuristic-behavior-cloning",
+      "episodes": 12,
+      "epochs": 30,
+      "env_steps": 1163,
+      "decision_samples": 786,
+      "seconds": 15.000678299984429,
+      "final_loss": 0.5627549886703491,
+      "seed_base": 7010000
+    }
   }
 }

@@ -1,5 +1,7 @@
 # Multi UAV Coordination
 
+**Bản online hiện hành:** engine corridor-4, Greedy/ALNS + reservation theo thời gian, IPPO/MAPPO/Graph-MAPPO, API/WebSocket và PostgreSQL local. Bắt đầu từ [hướng dẫn chạy local](docs/online/IMPLEMENTATION.md), [thiết kế core](docs/online/CORE_V4.md), [đối chiếu DOCX](docs/online/ACCEPTANCE.md) và [kết quả đo](docs/online/ACCEPTANCE_RESULTS.md). Các mục baseline bên dưới giữ cho hồi quy v1/v2.
+
 **Campus 3D từ model nguồn của trường:** mở `/campus.html` hoặc mục Campus 3D
 trên dashboard. [Nguồn dữ liệu và cách build model](docs/data/CAMPUS_3D.md).
 
@@ -11,7 +13,7 @@ và [trạng thái bàn giao](docs/project/SESSION_STATE.md) trước khi sửa 
 
 **Flight Corridors and Multi-UAV Coordination** — khung mã nguồn cho nghiên cứu thiết kế hành lang bay và điều phối đa UAV trong môi trường mô phỏng.
 
-Repo này là nền tảng để nhóm chia việc, thống nhất dữ liệu và ghép các module. Phạm vi hiện tại là **codebase + component + ví dụ nhỏ chạy xuyên suốt**. Chưa phải hệ thống điều hành UAV thật hoặc sản phẩm nghiên cứu hoàn chỉnh.
+Repo này là nền tảng để nhóm chia việc, thống nhất dữ liệu và ghép các module. Phạm vi hiện tại là **nguyên mẫu mô phỏng end-to-end trên local, kèm frontend/replay trên Vercel**. Chưa phải hệ thống điều hành UAV thật hoặc sản phẩm nghiên cứu hoàn chỉnh.
 
 ## Mục lục
 
@@ -36,26 +38,27 @@ Không có UAV thật gửi dữ liệu về trung tâm. “Dữ liệu gửi v�
 
 | Hạng mục | Trạng thái hiện tại |
 |---|---|
-| Python core, cấu trúc module | Có khung và triển khai baseline nhỏ |
-| Tìm đường trên graph hành lang | Dijkstra, cạnh hai chiều, lọc vật cản hộp |
-| Điều phối | Ưu tiên + thử trì hoãn xuất phát; kiểm tra khoảng cách liên tục |
-| Telemetry CSV/JSON | Có xuất dữ liệu, gồm vị trí và trạng thái |
-| JSON Schema | Có scenario và từng dòng telemetry; runtime chưa tự chạy JSON Schema validator |
-| CesiumJS components | Có scene, lớp vật cản, lớp UAV, điều khiển phát lại |
-| Bản đồ minh họa | 4 khối hộp, 2 UAV; **không phải mô hình UTC khảo sát** |
-| CloudCompare / IfcOpenShell | Công cụ dự kiến; chưa có importer trong repo |
-| Mô hình UTC / mesh / IFC | Chưa tích hợp |
-| PX4 SITL / QGroundControl | Để giai đoạn sau |
-| UAV thật / DJI FlightHub 2 / Auterion | Ngoài phạm vi bản đầu |
+| Engine online | reset/step chung train/API, corridor-4, đơn động, nhiều chuyến, pin/tải/đỗ |
+| Phân đơn và lập lịch | Greedy/ALNS, A* node/tick, lịch chờ/quay về, admission capacity |
+| Điều phối | Heuristic joint beam hoặc policy IPPO/MAPPO/Graph-MAPPO; mask + joint shield |
+| Dữ liệu | Telemetry 7 cột, schema v3 và validator, giữ replay v2 |
+| Backend | FastAPI/WebSocket, auth/origin, PostgreSQL, history/paused recovery/backup |
+| Frontend | Dashboard, System, Simulation Lab, Campus 3D; demo/replay/live tách nguồn |
+| Mô hình UTC | GLB từ FBX người dùng, chưa georeference/collision cho core |
+| Training | CPU thực, checkpoint thực, nhiều seed; kết quả và giới hạn trong báo cáo |
+| NVIDIA / backend public | Có bộ chạy và gói triển khai; chưa có hạ tầng để thực thi |
+| UAV thật / PX4 | Ngoài phạm vi đợt mô phỏng này |
 
 Không cần mô hình nội thất LOD 300 cho nhiệm vụ bay ngoài trời. AirSim và AirMap không nằm trong stack của repo.
 
-## 2. Cài đặt và chạy từ đầu
+## 2. Cài đặt và chạy baseline v1/v2
+
+Để chạy **bản online theo DOCX**, dùng [IMPLEMENTATION.md](docs/online/IMPLEMENTATION.md). Các lệnh trong mục này chỉ dành cho baseline file tĩnh.
 
 ### Yêu cầu
 
 - Git để clone và quản lý thay đổi.
-- Python **3.10 trở lên**. Core hiện chỉ dùng standard library, chưa cần `pip install`.
+- Python **3.10 trở lên**. Baseline dùng standard library; bản online cần Python 3.12, requirements-online.txt và PyTorch theo hướng dẫn riêng.
 - Node.js **22.17.0 trở lên**, kèm npm, theo yêu cầu của CesiumJS đang khóa phiên bản.
 - Trình duyệt hỗ trợ WebGL.
 - Internet khi clone/cài npm. Sau khi cài, viewer dùng Cesium và dữ liệu cục bộ; không cần token Cesium ion.
@@ -99,7 +102,7 @@ Mở **http://127.0.0.1:4180/web/**.
 - **Timeline:** chọn thời điểm cần xem.
 - Kéo/zoom để quan sát các khối vật cản và UAV.
 
-Server chỉ phục vụ file tĩnh ở loopback. Không có backend API, WebSocket, cơ sở dữ liệu hoặc chức năng gửi lệnh đến UAV. Không mở HTML trực tiếp bằng `file://` vì ES modules và fetch cần HTTP.
+Server chỉ phục vụ file tĩnh ở loopback. Cách mở baseline này không khởi động backend. API/WebSocket/PostgreSQL có trong bản online; không gửi lệnh đến UAV thật. Không mở HTML trực tiếp bằng `file://` vì ES modules và fetch cần HTTP.
 
 Dùng `Ctrl+C` trong terminal để dừng server. Không có bước build frontend; các ES module được trình duyệt tải trực tiếp.
 
@@ -395,11 +398,11 @@ Chi tiết quy ước: [CONTRIBUTING.md](CONTRIBUTING.md). Repo chưa đặt bra
 Các giới hạn đã biết:
 
 - Chỉ graph hành lang cố định, vật cản hộp tĩnh và đoạn bay tuyến tính.
-- Tốc độ đổi tức thời ở góc; chưa có gia tốc, bán kính quay, gió, pin hoặc sai số định vị.
-- Mỗi UAV một mission; chưa có hàng đợi giao hàng hay điều phối trực tuyến.
-- Chưa có importer IFC/LAS, địa hình, mesh thật hoặc kiểm chứng tọa độ UTC.
-- Chưa có JSON Schema validator đầy đủ ở runtime, API, database, auth hoặc adapter PX4.
-- Chưa có batch experiment, baseline comparison, run manifest ghi Git revision/checksum hay báo cáo thống kê.
+- Tốc độ đổi tức thời ở góc; chưa có gia tốc, bán kính quay, gió hoặc sai số định vị. Năng lượng là mô hình gần đúng.
+- Baseline v2 chỉ một mission/UAV; online v3 có hàng đợi, nhiều chuyến và sự kiện.
+- Chưa có importer IFC/LAS hoặc địa hình khảo sát. Mesh UTC đã có để hiển thị, chưa kiểm chứng tọa độ/kích thước.
+- Online có validator/API/database/auth; chưa có adapter PX4.
+- Đã có experiment suite, manifest/hash và báo cáo nhiều seed. Chưa có bằng chứng policy hội tụ, ưu việt hay tổng quát hóa rộng.
 - Không có cam kết an toàn bay thật từ kết quả mô phỏng.
 
 Thứ tự mở rộng đề xuất sau khi nhóm chốt khung:

@@ -7,24 +7,27 @@ import { createDemoRun } from "../../web/data/demoRun.js";
 import { normalizeRun } from "../../web/data/contracts.js";
 import { validateContract } from "../../web/data/validateContract.js";
 const ajv = new Ajv2020({ allErrors: true, strict: false });
-test("recorded online example conforms to v3 envelope and telemetry", () => {
-  const schema = JSON.parse(readFileSync("schemas/v3/run.schema.json", "utf8"));
-  const validateOnline = new Ajv2020({ strict: false }).compile(schema);
-  const run = JSON.parse(readFileSync("web/data/online-example.json", "utf8"));
-  assert.ok(validateOnline(run), JSON.stringify(validateOnline.errors));
-  assert.ok(run.telemetry.length > 0);
-  assert.ok(run.telemetry.every((row) => row.run_id === run.run_id));
-  assert.equal(validateOnlineReplay(run), run);
-  for (const corrupt of [
-    (r) => r.vehicle_state.pop(),
-    (r) => (r.telemetry[0].run_id = "other-run"),
-    (r) => (r.snapshot.orders[0].mass_kg = "<img src=x onerror=alert(1)>"),
-  ]) {
-    const copy = structuredClone(run);
-    corrupt(copy);
-    assert.throws(() => validateOnlineReplay(copy));
-  }
-});
+for (const example of ["online-example.json", "learned-example.json"])
+  test(`recorded ${example} conforms to v3 envelope and telemetry`, () => {
+    const schema = JSON.parse(
+      readFileSync("schemas/v3/run.schema.json", "utf8"),
+    );
+    const validateOnline = new Ajv2020({ strict: false }).compile(schema);
+    const run = JSON.parse(readFileSync(`web/data/${example}`, "utf8"));
+    assert.ok(validateOnline(run), JSON.stringify(validateOnline.errors));
+    assert.ok(run.telemetry.length > 0);
+    assert.ok(run.telemetry.every((row) => row.run_id === run.run_id));
+    assert.equal(validateOnlineReplay(run), run);
+    for (const corrupt of [
+      (r) => r.vehicle_state.pop(),
+      (r) => (r.telemetry[0].run_id = "other-run"),
+      (r) => (r.snapshot.orders[0].mass_kg = "<img src=x onerror=alert(1)>"),
+    ]) {
+      const copy = structuredClone(run);
+      corrupt(copy);
+      assert.throws(() => validateOnlineReplay(copy));
+    }
+  });
 for (const name of readdirSync("schemas/v2"))
   ajv.addSchema(JSON.parse(readFileSync(`schemas/v2/${name}`, "utf8")));
 const validate = ajv.getSchema("https://uav.local/schemas/v2/run.schema.json");

@@ -37,7 +37,7 @@ Replay có thanh tua trên bản đồ. KPI là tổng kết toàn run; vị tr�
 
 ## Engine, phân công và năng lượng
 
-`core/online/environment.py` dùng chung train/evaluate/API, engine `corridor-3`. Grid/Detour có tối đa 4 cạnh/node; hỗ trợ 2/4/8 UAV và 1–50 đơn ban đầu. Mỗi UAV có pad riêng trong khu kho; pad đang đỗ vẫn tham gia kiểm tra khoảng cách. Đơn chỉ được lấy ở kho; điểm giao không phải pad kho.
+`core/online/environment.py` dùng chung train/evaluate/API, engine `corridor-4`. Grid/Detour có tối đa 4 cạnh/node; hỗ trợ 2/4/8 UAV và 1–50 đơn ban đầu. Mỗi UAV có pad riêng trong khu kho; pad đang đỗ vẫn tham gia kiểm tra khoảng cách. Đơn chỉ được lấy ở kho; điểm giao không phải pad kho.
 
 ALNS khởi tạo greedy insertion, random/late-order removal, cheapest feasible insertion, trọng số operator thích nghi và simulated annealing, giữ best qua 48 lượt. Mục tiêu ưu tiên số đơn nhận rồi quãng đường, với tải/deadline/năng lượng/quay về. Chỉ đơn chưa lấy được phân công lại. Hàng onboard chỉ đổi thứ tự giao tại nút quyết định; không đổi chủ hoặc cạnh đang bay. Đây không phải chứng minh tối ưu toàn cục.
 
@@ -142,13 +142,40 @@ node scripts/checks/javascript.mjs
 
 Nguồn: [PostgreSQL Windows](https://www.postgresql.org/download/windows/), [Psycopg transactions](https://www.psycopg.org/psycopg3/docs/basic/transactions.html), [Render Blueprint](https://render.com/docs/blueprint-spec), [PyTorch setup](https://pytorch.org/get-started/locally/).
 
-## Sửa core sau nghiệm thu ban đầu
+## Engine hiện hành và tái lập kết quả
 
-Chờ tại chính pad kho khi không bay/phục vụ tắt động cơ, kể cả đang mang hàng.
-Chờ ngoài pad, bay và thao tác lấy/giao vẫn tiêu hao. Không có cơ chế sạc tự động.
+Chi tiết thuật toán, giới hạn và tương thích: [CORE_V4.md](CORE_V4.md).
+Snapshot cũ chỉ replay; checkpoint inference/resume phải cùng engine corridor-4.
+Lịch nhận chuyến đã tính WAIT theo reservation và dự phòng 30 giây hover.
+Pad riêng không dùng làm tuyến quá cảnh. Map 8 UAV mặc định chỉ nhận 4 chuyến
+hoạt động đồng thời; giới hạn được lưu trong config và hiện trên Simulation Lab.
 
-Engine corridor-3 thống nhất thời gian theo tổng số tick trên từng cạnh giữa Greedy, ALNS, mask và forecast. Các đơn cùng điểm giao dùng một lần phục vụ; replan hàng onboard không tính lại pickup. Lịch kiểm tra riêng từng UAV chưa bao gồm thời gian chờ do xung đột với UAV khác.
+Tái lập lượt CPU hiện hành (ba phương pháp × ba seed):
 
-prepare không thay đổi episode đã kết thúc; event sau terminal bị từ chối. Snapshot corridor-2 giữ để replay, không khôi phục live vào engine mới. Checkpoint đóng gói cũ vẫn là thử nghiệm trên engine cũ; các bảng nghiệm thu cũ không đại diện cho kết quả sau sửa.
+```powershell
+.venv/Scripts/python.exe scripts/experiment-suite.py --updates 24 --rollout 64 --num-envs 2 --processes --warmstart-episodes 12 --output runs/acceptance-corridor4-final
+.venv/Scripts/python.exe scripts/acceptance-report.py --input runs/acceptance-corridor4-final
+```
 
-CLI training và experiment-suite bật sự kiện động theo seed (đơn mới, đóng/mở cạnh, giảm tốc); horizon dưới 40 giây bỏ sự kiện để phục vụ smoke test ngắn. Dùng --no-dynamic-training để chạy đối chứng tĩnh. Resume đánh giá lại best cũ trên validation và giữ nguyên nếu update mới kém hơn, kể cả khi output sang thư mục mới.
+Không ghi đè kết quả đang chạy. Dùng output mới khi thử budget khác.
+Có thể chia `--methods ippo-mlp` / `mappo-mlp` / `mappo-gnn`, `--seeds 1 2 3`.
+Seed khởi tạo actor và seed PPO độc lập với validation/test; chi phí behavior
+cloning được báo riêng, không giấu trong ngân sách PPO.
+
+CLI training và suite bật sự kiện động theo seed. `--no-dynamic-training` của
+CLI dùng cho đối chứng tĩnh. NVIDIA wrappers dùng warmstart 12 episodes mặc định,
+có thể đổi tham số thứ tư hoặc `-WarmstartEpisodes`; chưa có số đo GPU thực.
+
+Sau `verify-live.py`, dừng/khởi động lại backend do mình quản lý rồi chạy
+`python scripts/verify-recovery.py`. Script xác minh cùng run/checkpoint,
+vị trí/năng lượng/hàng, trạng thái paused trước resume và ghi cả kết quả thất bại
+nếu policy không hoàn tất. Không gọi model tốt hơn baseline chỉ vì API hoạt động.
+
+Tạo gói local từ commit đã kiểm tra:
+
+```powershell
+git archive --format=zip --output=runs/multi-uav-corridor4-local.zip HEAD
+```
+
+Gói gồm code, schema, checkpoint, frontend, Docker/Compose và hướng dẫn.
+Không chứa secrets, database, venv, raw model hoặc dependencies tải về.

@@ -31,7 +31,7 @@ if (-not (Test-Path runs/postgres/PG_VERSION)) {
 }
 & runs/tools/pgsql/bin/pg_ctl.exe -D runs/postgres status
 if ($LASTEXITCODE -ne 0) {
-    & runs/tools/pgsql/bin/pg_ctl.exe -D runs/postgres -l runs/postgres/server.log -o "-h 127.0.0.1 -p $Port" -w start
+    & runs/tools/pgsql/bin/pg_ctl.exe -D runs/postgres -l runs/service/postgresql.log -o "-h 127.0.0.1 -p $Port" -t 180 -w start
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL failed to start' }
 }
 $env:UAV_LOCAL_PG_PORT = "$Port"
