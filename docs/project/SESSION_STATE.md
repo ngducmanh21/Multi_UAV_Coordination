@@ -6,6 +6,10 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ### Bãi đỗ mặt đất v3 (2026-12-08)
 
+- Đã push 380bb9f; 18 JS tests đạt, build đạt sau retry khóa OneDrive.
+- CI 48082030918 cả 4 jobs success. Vercel dpl_F47T3JpEuG65RKN5gVZvkHQeFWk7
+  READY; public campus.html xác nhận hạ cánh P-A1, không console error.
+
 - Người dùng yêu cầu hạ cánh dưới đất, mỗi tòa có điểm đậu cố định.
 - 23 bãi 8 × 8 m, mã P, chữ H, building_id và tọa độ lưu airspace.json.
 - stands.glb được dựng từ cao độ raycast geometry nguồn và extension;
