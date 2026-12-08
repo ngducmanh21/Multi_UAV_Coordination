@@ -6,6 +6,11 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ### Sửa hành lang xuyên công trình (2026-12-08)
 
+- Code 6f88617 đã push main; 18 JS tests, syntax/build đều đạt.
+- CI run 48079785897: cả 4 jobs success (hai baseline, online, container).
+- Vercel dpl_EDob5Ye7PoW6FSe92zqz244Ymj6r READY, public campus.html đã
+  kiểm tra phát chuyến và tới A1 bằng camera Theo UAV, không lỗi console.
+
 - Nguyên nhân chính: Cesium Z-forward mặc định xoay GLB 90° so với planner.
   Explicit axes Y-up/X-forward sửa cả hai model; regression dùng ma trận Cesium thật.
 - Giữ 400 mesh bao gồm mái mỏng + khối công trình nguồn; mở rộng bao mái hiên.
