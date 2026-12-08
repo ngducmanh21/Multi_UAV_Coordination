@@ -43,6 +43,8 @@ def atomic_checkpoint(value, path):
 def train(args):
     if min(args.updates, args.rollout, args.num_envs, args.eval_every) < 1:
         raise ValueError("Training counts must be positive")
+    if not 0 <= getattr(args,"teacher_coef",0.0) <= 1:
+        raise ValueError("Teacher coefficient must be in [0,1]")
     if args.uavs not in (2, 4, 8):
         raise ValueError("Unsupported fleet size")
     torch.set_num_threads(args.threads)
@@ -51,14 +53,21 @@ def train(args):
     random.seed(args.seed)
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
-    model = Policy(args.model, args.algorithm).to(args.device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=3e-4, eps=1e-5)
+    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE
+    campus = args.map_id == "utc-campus"
+    observation_version = CAMPUS_OBS_VERSION if campus else OBS_VERSION
+    campus_hash = scenario(map_id="utc-campus")["campus"]["sha256"] if campus else None
+    model = Policy(args.model, args.algorithm, **({"obs_size":CAMPUS_OBS_SIZE,"action_size":CAMPUS_ACTION_SIZE,"actor_layout":"campus-edge-v1"} if campus else {})).to(args.device)
+    model.observation_version=observation_version
+    model.campus_sha256=campus_hash
+    optimizer = torch.optim.Adam(model.parameters(), lr=getattr(args,"learning_rate",3e-4), eps=1e-5)
     steps, first_update = 0, 0
     if args.resume:
         previous = torch.load(args.resume, map_location="cpu", weights_only=True)
         if (
-            previous["spec"] != model.spec
-            or previous["observation_version"] != OBS_VERSION
+            dict(previous["spec"], action_size=previous["spec"].get("action_size",5), actor_layout=previous["spec"].get("actor_layout","flat")) != model.spec
+            or previous["observation_version"] != observation_version
+            or previous.get("training_config",{}).get("campus_sha256") != campus_hash
             or previous.get("training_config", {}).get("engine_version")
             != ENGINE_VERSION
         ):
@@ -95,7 +104,8 @@ def train(args):
         vars(args),
         commit=commit,
         engine_version=ENGINE_VERSION,
-        observation_version=OBS_VERSION,
+        observation_version=observation_version,
+        campus_sha256=campus_hash,
         reward_version="delivery-progress-deadlock-v2",
         reward=reward,
         torch_version=str(torch.__version__),
@@ -115,11 +125,15 @@ def train(args):
                 "events.py",
                 "reservations.py",
                 "warmstart.py",
+                "campus_learning.py",
+                "campus.py",
             )
         },
         resume_note="Optimizer/RNG restored; rollout environments start fresh. Not bitwise continuation.",
         note="Research checkpoint; no convergence or generalization claim.",
     )
+    if args.resume and previous.get("training_config",{}).get("warmstart"):
+        metadata["warmstart"]=previous["training_config"]["warmstart"]
     (out / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
     source_dir = out / "source"
@@ -138,7 +152,7 @@ def train(args):
     if not args.resume and getattr(args, "warmstart_episodes", 0):
         from .warmstart import initialize_actor
 
-        warmstart = initialize_actor(model, args, args.warmstart_episodes)
+        warmstart = initialize_actor(model, args, args.warmstart_episodes, epochs=getattr(args,"warmstart_epochs",30))
         metadata["warmstart"] = warmstart
         (out / "config.json").write_text(
             json.dumps(metadata, indent=2), encoding="utf-8"
@@ -256,8 +270,11 @@ def train(args):
                     ]
                     stage = agents
                 buffer = []
+                teacher_actions=[]
                 for _ in range(args.rollout):
                     obs = batch(pool.prepare(), args.device)
+                    if getattr(args,"teacher_coef",0.0):
+                        teacher_actions.append(torch.tensor(pool.call("heuristic",[()] * len(pool)),dtype=torch.long,device=args.device))
                     with torch.no_grad():
                         dist, value = model(*obs)
                         actions = dist.sample()
@@ -315,6 +332,7 @@ def train(args):
                     torch.stack([b[i] for b in buffer]).flatten(0, 1) for i in range(5)
                 ]
                 advantage, returns = advantage.flatten(0, 1), returns.flatten(0, 1)
+                teacher=torch.stack(teacher_actions).flatten(0,1) if teacher_actions else None
                 for _ in range(4):
                     for indices in torch.randperm(len(obs), device=args.device).split(
                         64
@@ -341,6 +359,9 @@ def train(args):
                             + 0.5 * (value - returns[indices]).square().mean()
                             - 0.01 * entropy
                         )
+                        if teacher is not None:
+                            imitation=-(dist.log_prob(teacher[indices])*decision).sum()/decision.sum().clamp_min(1)
+                            loss=loss+args.teacher_coef*imitation
                         optimizer.zero_grad()
                         loss.backward()
                         nn.utils.clip_grad_norm_(model.parameters(), 0.5)
@@ -355,7 +376,7 @@ def train(args):
                     state_dict=model.state_dict(),
                     optimizer=optimizer.state_dict(),
                     spec=model.spec,
-                    observation_version=OBS_VERSION,
+                    observation_version=observation_version,
                     env_steps=steps,
                     update=update + 1,
                     seed=args.seed,

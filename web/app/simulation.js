@@ -244,7 +244,7 @@ function render(state) {
       .map((e) => `T+${e.time_s}s · ${e.event_type}: ${e.message}`)
       .join("\n") || "Chưa có sự kiện.";
   $("decision-note").textContent =
-    `Hành động 0 = WAIT; 1–${(state.scenario.action_size ?? 5)-1} là slot cạnh kề theo ID node tăng dần. ${state.scenario.campus ? "Campus dùng heuristic đặt chỗ; checkpoint grid không tương thích." : "Policy học là checkpoint thử nghiệm."}`;
+    `Hành động 0 = WAIT; 1–${(state.scenario.action_size ?? 5)-1} là slot cạnh kề theo ID node tăng dần. ${state.scenario.campus ? "Campus hỗ trợ Graph-MAPPO riêng; checkpoint grid không tương thích." : "Policy học là checkpoint thử nghiệm."}`;
   drawMap(state);
   controls(Boolean(socket && socket.readyState === WebSocket.OPEN));
 }
@@ -303,6 +303,7 @@ $("connect").onclick = async () => {
     const policies = await request("/api/policies");
     for (const option of $("policy").options) {
       const p = policies.find((p) => p.name === option.value);
+      option.dataset.available=String(Boolean(p?.available));
       option.disabled = !p?.available;
       option.textContent =
         option.value +
@@ -436,6 +437,7 @@ function openReplay(data) {
 for (const [id, file] of [
   ["example-replay", "campus-example.json"],
   ["learned-replay", "learned-example.json"],
+  ["campus-learned-replay", "campus-learned-example.json"],
 ]) {
   $(id).onclick = async () => {
     try {
@@ -549,11 +551,10 @@ function restrictCampusPolicy() {
   const campus = $("map-id").value === "utc-campus";
   for (const option of $("policy").options) {
     if (option.value !== "heuristic") {
-      option.dataset.unavailable ??= String(option.disabled);
-      option.disabled = campus || option.dataset.unavailable === "true";
+      option.disabled = option.dataset.available !== "true" || (campus !== (option.value === "campus-gnn-mappo"));
     }
   }
-  if (campus) $("policy").value = "heuristic";
+  if ($("policy").selectedOptions[0]?.disabled) $("policy").value = "heuristic";
 }
 $("map-id").addEventListener("change", restrictCampusPolicy);
 restrictCampusPolicy();

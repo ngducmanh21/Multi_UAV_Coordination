@@ -9,7 +9,7 @@ Campus 3D độc lập, Live Map quản lý và Simulation Lab dùng cùng ba m�
 ## Sử dụng
 
 - Trang chính `/`: replay thực sự xuất từ core campus, có 4 UAV, 8 đơn; bấm Play hoặc tua thời gian.
-- `/simulation.html`: chọn UTC Campus, heuristic, tạo phiên trên backend local. Bãi đích chỉ gồm bãi đỗ cố định. Có thể đóng/mở cạnh, tạo đơn và theo dõi telemetry.
+- `/simulation.html`: chọn UTC Campus và heuristic hoặc Campus Graph-MAPPO, tạo phiên trên backend local. Bãi đích chỉ gồm bãi đỗ cố định. Có thể đóng/mở cạnh, tạo đơn và theo dõi telemetry.
 - `/?live=1`: kết nối phiên Campus đang có trên backend, hiển thị snapshot thật trên bản đồ quản lý. Token chỉ giữ trong bộ nhớ, không lưu URL hoặc localStorage.
 - Backend local HTTP: mở `http://127.0.0.1:8000/app/simulation.html`, sau đó `http://127.0.0.1:8000/app/?live=1`. Không kết nối HTTP từ trang Vercel HTTPS. Backend public HTTPS là giai đoạn triển khai riêng.
 
@@ -21,7 +21,7 @@ UAV chỉ di chuyển trên cạnh hành lang đã kiểm tra, hạ thẳng đ�
 
 Đặt chỗ theo không gian/thời gian và shield kiểm tra khoảng cách liên tục. Planner ưu tiên đường không gian với thời gian chờ xuất phát được kiểm tra; nếu không tìm được giờ xuất phát an toàn trong ngân sách, hoãn phân công/tái lập lịch thay vì tìm kiếm không giới hạn. Grid cũ vẫn dùng tìm kiếm theo thời gian. Không tuyên bố tối ưu toàn cục.
 
-Campus có tối đa 6 cạnh kề (7 action gồm WAIT); grid cũ vẫn 5 action. API từ chối checkpoint MAPPO/Graph-MAPPO của grid trên campus, tránh dùng sai action layout. Chưa huấn luyện model campus.
+Campus có tối đa 6 cạnh kề (7 action gồm WAIT); grid cũ vẫn 5 action. API từ chối checkpoint MAPPO/Graph-MAPPO của grid trên campus, tránh dùng sai action layout. Model campus có observation 66 đặc trưng, 7 action và checkpoint riêng; xem [training campus](CAMPUS_LEARNING.md).
 
 ## Tạo lại và kiểm tra
 

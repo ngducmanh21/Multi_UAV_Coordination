@@ -7,7 +7,8 @@ there is no heuristic substitution at inference. Cost is reported separately.
 import random
 import time
 import torch
-from .environment import CorridorEnv, scenario
+from .environment import scenario
+from .campus_learning import make_env
 from .events import training_events
 from .learning import tensors
 
@@ -17,15 +18,17 @@ def initialize_actor(model, args, episodes, epochs=30):
     batches = []
     steps = decisions = 0
     for episode in range(episodes):
-        env = CorridorEnv(
+        env = make_env(
             scenario(
                 seed=7000000 + args.seed * 10000 + episode,
                 uavs=args.uavs,
                 orders=args.orders,
                 horizon=args.horizon,
+                map_id=args.map_id,
+                dispatcher=args.dispatcher,
             )
         )
-        events = dict(training_events(env.config))
+        events = dict(training_events(env.config)) if getattr(args,"dynamic_training",True) else {}
         while env.status not in ("completed", "failed", "truncated"):
             if env.time in events:
                 env.add_event(events[env.time])
@@ -38,6 +41,7 @@ def initialize_actor(model, args, episodes, epochs=30):
                 decisions += int(active.sum())
             env.step(actions)
             steps += 1
+        print(f"Expert episode {episode+1}/{episodes}: {env.status}, delivered={env.metrics()['delivered']}/{len(env.orders)}",flush=True)
     if not batches:
         raise ValueError("No expert decisions available for warm start")
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)

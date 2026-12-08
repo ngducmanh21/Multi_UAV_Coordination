@@ -164,7 +164,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     }
     $("#source").textContent = run.preview
       ? "● Demo workspace · All operational values are simulated"
-      : run.live ? "● Live campus · backend" : run.online ? "● Core campus replay · dữ liệu mô phỏng đã ghi" : "● Simulation replay · Imported run";
+      : run.live ? "● Live campus · backend" : run.online ? `● ${run.online.snapshot.policy.name} · Replay campus · kết quả toàn phiên: ${run.online.snapshot.status}` : "● Simulation replay · Imported run";
     tick();
   }
   window.addEventListener("campus-update",()=>{if(view==="orders" || view==="missions" || view==="analytics")buildView();});

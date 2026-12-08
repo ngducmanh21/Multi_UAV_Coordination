@@ -2,6 +2,37 @@
 
 Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Policy học campus (2026-12-08)
+
+- Đã tích hợp CampusEnv 66 features/7 actions, GAT shared edge actor vào
+  trainer, inference, backend create/restore và bộ chọn policy Simulation Lab.
+- Checkpoint riêng `models/campus-gnn-mappo.pt`: SHA
+  `434bc72b3912ef0f62a914061a051d61203abe97cd343e2196eeecbb09f84058`,
+  gắn canonical campus hash `22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b`.
+- Train thực tế CPU PyTorch 2.15.0+cpu: warmstart 16 episodes/80 epochs,
+  7.275 expert steps/3.419 decisions; PPO 2.176 steps, selected update10,
+  hai updates cuối teacher coefficient0,2. Không fallback heuristic khi inference.
+- Validation 10001–10003: 23/24 đơn, 2/3 phiên completed, 1 deadlock.
+  Checkpoint khóa trước test static40001–40003 và dynamic50001–50002.
+- Actor chỉ học chuyển động. Phân đơn vẫn Greedy/ALNS; core giữ masks,
+  reservations và shield. Không tuyên bố hội tụ/tốt hơn baseline.
+- Profiler xác nhận nghẽn CPU ở reservation safe khi policy lệch lịch;
+  đã thêm chỉ mục không gian/thời gian, giữ nguyên kiểm tra khoảng cách liên tục.
+  Test tương đương 200 trường hợp ngẫu nhiên + boundary/long hold đã qua.
+- Browser local đã tạo/chạy phiên campus model thật, đọc checkpoint/actions;
+  checkpoint đóng gói đã qua `bind_policy`. Full49 tests trước index đạt.
+- Nghiệm thu cuối: 50 Python tests (có DB test), 20 JS tests, syntax/build đạt.
+  Test tĩnh model 23/24 đơn, 2/3 completed; động 16/18, 1/2 completed.
+  Heuristic tương ứng 24/24 và 18/18, tất cả completed. Không có bước vi phạm
+  khoảng cách; model vẫn deadlock và replanning chậm, chưa thay baseline mặc định.
+- Replay AI seed40001 giữ nguyên failed 7/8, đã audit 2.084 đoạn hình học.
+  Frontend production `/?policy=campus-gnn-mappo` đã kiểm tra browser/hash,
+  deployment `dpl_GjYGCUGNHqPDpVLEstfzzvizUSnF` READY.
+  Báo cáo: `docs/online/CAMPUS_LEARNING_RESULTS.md`. Backend vẫn local;
+  chạy `scripts/start-local.ps1`, chọn Campus Graph-MAPPO ở Simulation Lab.
+- Hướng dẫn/config/budget: `docs/online/CAMPUS_LEARNING.md`; script CUDA
+  `scripts/train-campus.ps1`. Chưa có GPU thật hoặc backend public.
+
 ## Tích hợp Campus vào quản lý và core (2026-12-08)
 
 - Trang chính dùng replay thật `web/data/campus-example.json`; Live Map `?live=1`

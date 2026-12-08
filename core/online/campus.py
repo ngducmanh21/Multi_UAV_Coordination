@@ -42,7 +42,7 @@ def campus_scenario(seed,uavs,orders,horizon,dispatcher):
     return dict(schema_version='3.0',scenario_id=f'utc-campus-{seed}',seed=seed,
       engine_version='corridor-4',map_id='utc-campus',dispatcher=dispatcher,
       campus=dict(version=graph['version'],sha256=graph['sha256'],pads=graph['pads'],layout=graph['layout'],source=graph['source']),
-      action_size=graph['action_size'],action_layout='campus-adjacency-v1',learned_policy_supported=False,
+      action_size=graph['action_size'],action_layout='campus-adjacency-v1',learned_policy_supported=True,
       nodes=graph['nodes'],edges=graph['edges'],separation_m=6.0,horizon_s=horizon,
       origin={'lon_lat_height':[0,0,0]},deadlock_window_s=60,planning_wait_budget_s=60,
       max_active_uavs=uavs,reservation_leg_limit_s=360,

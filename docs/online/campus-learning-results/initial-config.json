@@ -1,0 +1,82 @@
+{
+  "model": "gnn",
+  "algorithm": "mappo",
+  "seed": 1,
+  "updates": 12,
+  "rollout": 128,
+  "eval_every": 6,
+  "orders": 8,
+  "threads": 1,
+  "device": "cpu",
+  "output": "runs/training/campus-gnn-edge-v1",
+  "num_envs": 2,
+  "processes": false,
+  "uavs": 4,
+  "curriculum_updates": 0,
+  "horizon": 1200,
+  "map_id": "utc-campus",
+  "dispatcher": "greedy",
+  "reward_json": null,
+  "resume": null,
+  "warmstart_episodes": 16,
+  "warmstart_epochs": 80,
+  "learning_rate": 3e-05,
+  "validation_seed_count": 3,
+  "validation_dynamic": false,
+  "skip_test": true,
+  "dynamic_training": false,
+  "commit": "05705f624b06edaaf3aaad8a18d074256fb243b2",
+  "engine_version": "corridor-4",
+  "observation_version": "utc-campus-local-v1",
+  "campus_sha256": "22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b",
+  "reward_version": "delivery-progress-deadlock-v2",
+  "reward": {
+    "delivery": 5.0,
+    "progress": 0.1,
+    "wait": 0.02,
+    "energy": 1.0,
+    "late": 0.01,
+    "failure": 10.0,
+    "deadlock": 1.0
+  },
+  "torch_version": "2.15.0+cpu",
+  "validation_seeds": [
+    10001,
+    10002,
+    10003
+  ],
+  "test_seeds": [
+    40001,
+    40002,
+    40003
+  ],
+  "development_seeds": [
+    20001,
+    20002,
+    20003
+  ],
+  "source_sha256": {
+    "environment.py": "263fbf4ffa99529d2056b97f75eb1d55dcad7bbfe711283f87c577d9860914a7",
+    "dispatch.py": "2e7a11cf3fb46b5ea4a510f83261404831a225bbf8b7b9331ac773adbbfb16c7",
+    "learning.py": "0258c67859f9811c01f8e0f3441e44c7a642b2487c29ed7eb1803937fc530f0c",
+    "training.py": "c5d1ba20445007a2e4e900f0becd6ef177fabb9e1234c607e418256b4d2a7997",
+    "vector.py": "7da0fde2fe515b9fd2fb803163fa6615addd0460689fa24c6653ac0b3fddc081",
+    "events.py": "60d3e9da718b38cb8390e60b3c68d368eafb106c44b909977377ef9689ea4bd2",
+    "reservations.py": "6a488772088bfb7f134cdff8c1a38b059eba4e56d6ae432e52e309e69b882e2e",
+    "warmstart.py": "44bc63770f3ed63ef891fb959c071aceb9d45b9c74ee06bf3882e19be1cca812",
+    "campus_learning.py": "3938c682dfd23f1c62caade9eaadb91a6d7c123d136ed5961136ab9d33f26a75",
+    "campus.py": "7a7b0d5dac1df7a984b8d3f6cceabbb368f323d9e18c0d7b90b7b305ca9839fd"
+  },
+  "resume_note": "Optimizer/RNG restored; rollout environments start fresh. Not bitwise continuation.",
+  "note": "Research checkpoint; no convergence or generalization claim.",
+  "warmstart": {
+    "method": "heuristic-behavior-cloning",
+    "episodes": 16,
+    "epochs": 80,
+    "env_steps": 7275,
+    "decision_samples": 3419,
+    "seconds": 321.06100520002656,
+    "final_loss": 0.1650857925415039,
+    "seed_base": 7010000
+  }
+}

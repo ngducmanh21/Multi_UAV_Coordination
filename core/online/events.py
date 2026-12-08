@@ -10,7 +10,7 @@ def training_events(config):
     rng = random.Random(config["seed"] ^ 0x5A17)
     fleet = config["fleet"]
     homes = {v["home"] for v in fleet}
-    goals = sorted(set(config["nodes"]) - homes)
+    goals = sorted(({p["node"] for p in config["campus"]["pads"]} if config.get("campus") else set(config["nodes"])) - homes)
     first = rng.randint(5, max(5, horizon // 5))
     close_at = first + rng.randint(3, 8)
     slow_at = close_at + rng.randint(3, 8)
@@ -24,7 +24,7 @@ def training_events(config):
                     "order_id": "training-extra",
                     "goal": rng.choice(goals),
                     "mass_kg": rng.choice([0.5, 1.0]),
-                    "deadline_s": min(horizon, first + rng.randint(60, 120)),
+                    "deadline_s": min(horizon, first + (rng.randint(360,900) if config.get("campus") else rng.randint(60, 120))),
                 },
             },
         ),

@@ -72,7 +72,7 @@ jobs:
       - run: docker build -f backend/Dockerfile -t uav-acceptance:ci .
       - name: Validate packaged checkpoint and health
         run: |
-          docker run --rm uav-acceptance:ci python -c "from backend.app import bind_policy; assert bind_policy('mappo')[0] is not None; assert bind_policy('gnn-mappo')[0] is not None"
+          docker run --rm uav-acceptance:ci python -c "from backend.app import bind_policy; assert bind_policy('mappo')[0] is not None; assert bind_policy('gnn-mappo')[0] is not None; assert bind_policy('campus-gnn-mappo')[0] is not None"
           docker run -d --name uav-api -p 127.0.0.1:8000:8000 uav-acceptance:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 2; done
           docker logs uav-api

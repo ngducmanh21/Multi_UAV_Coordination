@@ -240,7 +240,7 @@
           "const": "campus-adjacency-v1"
         },
         "learned_policy_supported": {
-          "const": false
+          "type": "boolean"
         },
         "reservation_leg_limit_s": {
           "type": "integer",

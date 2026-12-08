@@ -21,17 +21,65 @@ def motion(env, a, b, start, speed):
     return result
 
 
-def safe(env, segments, reservations):
+def _committed(parts):
+    # Same conservative endpoint hold as the joint shield.
+    return list(parts) + [(p[1], p[1]+21, p[3], p[3], "endpoint")
+                          for p in parts if p[4] == "flying"]
+
+
+def _bounds(segment):
+    a, b = segment[2:4]
+    return tuple(min(a[k], b[k]) for k in range(3)), tuple(max(a[k], b[k]) for k in range(3))
+
+
+def _cells(low, high, padding=0):
+    for x in range(math.floor((low[0]-padding)/32), math.floor((high[0]+padding)/32)+1):
+        for y in range(math.floor((low[1]-padding)/32), math.floor((high[1]+padding)/32)+1):
+            yield x, y
+
+
+class _CampusReservations:
+    """Swept XY buckets, then exact time/AABB and continuous narrow phase.
+
+    Built once per candidate leg, reused for every departure delay. Buckets
+    include the separation margin; they never substitute for the distance test.
+    """
+    def __init__(self, paths, required):
+        self.required = required
+        self.buckets = {}
+        for path in paths:
+            for segment in _committed(path):
+                low, high = _bounds(segment)
+                entry = (segment, low, high)
+                for cell in _cells(low, high, required+1e-7):
+                    self.buckets.setdefault(cell, []).append(entry)
+
+    def safe(self, segments):
+        required = self.required
+        for segment in _committed(segments):
+            low, high = _bounds(segment)
+            seen = set()
+            for cell in _cells(low, high):
+                for entry in self.buckets.get(cell, ()):
+                    if id(entry) in seen:
+                        continue
+                    seen.add(id(entry))
+                    other, other_low, other_high = entry
+                    if other[0] > segment[1] or other[1] < segment[0]:
+                        continue
+                    if any(low[k]-other_high[k]>=required or other_low[k]-high[k]>=required for k in range(3)):
+                        continue
+                    if separation([segment], [other]) < required:
+                        return False
+        return True
+
+
+def safe(env, segments, reservations, campus_index=None):
     if not segments:
         return True
     required = env.config["separation_m"] - 1e-7
     if env.config.get("map_id") == "utc-campus":
-        # Match the joint shield: an accepted edge reserves its endpoint for
-        # the 20-second conservative forecast, even if a route leaves sooner.
-        def committed(parts):
-            return list(parts)+[(p[1],p[1]+21,p[3],p[3],"endpoint") for p in parts if p[4]=="flying"]
-        segments=committed(segments)
-        reservations=[committed(path) for path in reservations]
+        return (campus_index or _CampusReservations(reservations, required)).safe(segments)
     for segment in segments:
         lo, hi, a, b, _ = segment
         for path in reservations:
@@ -39,16 +87,7 @@ def safe(env, segments, reservations):
                 if other[0] > hi or other[1] < lo:
                     continue
                 c, d = other[2], other[3]
-                # Broad phase: separated swept AABBs cannot collide. Narrow
-                # phase remains the shared continuous-distance calculation.
-                if any(
-                    max(
-                        min(a[k], b[k]) - max(c[k], d[k]),
-                        min(c[k], d[k]) - max(a[k], b[k]),
-                    )
-                    >= required
-                    for k in range(3)
-                ):
+                if any(max(min(a[k], b[k])-max(c[k], d[k]), min(c[k], d[k])-max(a[k], b[k])) >= required for k in range(3)):
                     continue
                 if separation([segment], [other]) < required:
                     return False
@@ -76,6 +115,7 @@ def leg(env, vehicle, start, goal, time, reservations, service=0):
         # Try a spatial route with a reserved departure delay first. Every
         # motion and waiting interval still passes the continuous check.
         _, spatial = env.route(start, goal)
+        index = _CampusReservations(reservations, env.config["separation_m"]-1e-7)
         for delay in range(min(180, int(limit-time-lower[start]))+1):
             at=time;path=[];parts=[]
             for _ in range(delay):
@@ -84,7 +124,7 @@ def leg(env, vehicle, start, goal, time, reservations, service=0):
             for a,b in zip(spatial,spatial[1:]):
                 move=motion(env,a,b,at,speed)
                 path.append((at,a,b,move));parts.extend(move);at=move[-1][1]
-            if spatial and at<=limit and safe(env,parts+[(at,at+max(1,service),env.nodes[goal],env.nodes[goal],"service")],reservations):
+            if spatial and at<=limit and safe(env,parts+[(at,at+max(1,service),env.nodes[goal],env.nodes[goal],"service")],reservations,campus_index=index):
                 return path,at
         # Defer dispatch/replanning when no reserved departure fits. Avoid
         # unbounded time-expanded search on the 2,045-node campus graph.

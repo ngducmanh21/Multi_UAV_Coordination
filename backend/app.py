@@ -42,6 +42,7 @@ ALLOWED_ORIGINS = os.environ.get(
     "http://127.0.0.1:8000,http://localhost:8000,https://uav-delivery-utc.vercel.app",
 ).split(",")
 CHECKPOINTS = {
+    "campus-gnn-mappo": os.environ.get("UAV_CAMPUS_GNN_CHECKPOINT", str(ROOT / "models/campus-gnn-mappo.pt")),
     "mappo": os.environ.get("UAV_MAPPO_CHECKPOINT", str(ROOT / "models/mappo.pt")),
     "gnn-mappo": os.environ.get(
         "UAV_GNN_CHECKPOINT", str(ROOT / "models/gnn-mappo.pt")
@@ -98,16 +99,20 @@ def bind_policy(name):
         if hashlib.sha256(checkpoint_bytes).hexdigest() != manifest[name]["sha256"]:
             raise ValueError("Packaged checkpoint checksum mismatch")
     model, data = load_policy(io.BytesIO(checkpoint_bytes))
-    if (name == "gnn-mappo") != (data["spec"]["model"] == "gnn") or data["spec"][
+    if (name in ("gnn-mappo", "campus-gnn-mappo")) != (data["spec"]["model"] == "gnn") or data["spec"][
         "algorithm"
     ] != "mappo":
         raise ValueError("Checkpoint architecture does not match policy selection")
+    from core.online.campus_learning import CAMPUS_OBS_VERSION
+    if (name == "campus-gnn-mappo") != (data["observation_version"] == CAMPUS_OBS_VERSION):
+        raise ValueError("Checkpoint campus/grid observation mismatch")
     return model, dict(
         name=name,
         checkpoint_sha256=hashlib.sha256(checkpoint_bytes).hexdigest(),
         env_steps=data["env_steps"],
         seed=data["seed"],
         observation_version=data["observation_version"],
+        campus_sha256=data.get("training_config",{}).get("campus_sha256"),
     )
 
 
@@ -182,7 +187,7 @@ def restore_data(data):
     if data["config"].get("campus"):
         from core.online.campus import campus_scenario
         current = campus_scenario(1, 4, 1, 1200, "greedy")
-        if data["snapshot"]["policy"]["name"] != "heuristic" or data["config"]["campus"]["sha256"] != current["campus"]["sha256"] or data["config"]["nodes"] != current["nodes"] or data["config"]["edges"] != current["edges"]:
+        if data["snapshot"]["policy"]["name"] not in ("heuristic","campus-gnn-mappo") or data["config"]["campus"]["sha256"] != current["campus"]["sha256"] or data["config"]["nodes"] != current["nodes"] or data["config"]["edges"] != current["edges"]:
             raise ValueError("Campus geometry or policy changed; create a new run")
     env = environment_for_observation(
         data["config"],
@@ -195,6 +200,8 @@ def restore_data(data):
         v["cargo"] = [orders[o["order_id"]] for o in v["cargo"]]
     validate_recovery(env, data)
     model, metadata = bind_policy(data["snapshot"]["policy"]["name"])
+    if metadata.get("campus_sha256") and metadata["campus_sha256"] != env.config.get("campus",{}).get("sha256"):
+        raise ValueError("Campus checkpoint geometry mismatch")
     if metadata["checkpoint_sha256"] != data["snapshot"]["policy"]["checkpoint_sha256"]:
         raise ValueError("Checkpoint changed since saved session; restore refused")
     session = dict(
@@ -419,9 +426,15 @@ async def create_run(request: CreateRun):
                 409, "Stop the existing session before creating a new one"
             )
         try:
-            if request.map_id == "utc-campus" and request.policy != "heuristic":
-                raise ValueError("Campus requires heuristic reservations; grid checkpoints are incompatible")
+            if request.map_id == "utc-campus" and request.policy not in ("heuristic","campus-gnn-mappo"):
+                raise ValueError("Campus requires its own trained checkpoint; grid checkpoints are incompatible")
+            if request.policy == "campus-gnn-mappo" and request.map_id != "utc-campus":
+                raise ValueError("Campus checkpoint cannot run on grid")
             model, metadata = await asyncio.to_thread(bind_policy, request.policy)
+            if request.policy == "campus-gnn-mappo":
+                from core.online.campus import campus_scenario
+                if metadata["campus_sha256"] != campus_scenario(1,4,1,1200,"greedy")["campus"]["sha256"]:
+                    raise ValueError("Campus geometry changed; retrain checkpoint")
             env = environment_for_observation(
                 scenario(
                     request.seed,

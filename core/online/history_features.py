@@ -48,6 +48,9 @@ def extend_policy(old):
 def environment_for_observation(config, version):
     from .environment import OBS_VERSION
 
+    from .campus_learning import CAMPUS_OBS_VERSION, CampusEnv
+    if version == CAMPUS_OBS_VERSION:
+        return CampusEnv(config)
     if version == HISTORY_VERSION:
         return HistoryEnv(config)
     if version in (None, OBS_VERSION, "corridor-local-v1"):

@@ -1,11 +1,11 @@
 """Synchronous CPU simulator workers; inference stays batched in the trainer."""
 
 import multiprocessing as mp
-from .environment import CorridorEnv
+from .campus_learning import make_env
 
 
 def _serve(pipe, config):
-    env = CorridorEnv(config)
+    env = make_env(config)
     try:
         while True:
             name, payload = pipe.recv()
@@ -13,7 +13,7 @@ def _serve(pipe, config):
                 break
             try:
                 if name == "reset":
-                    env = CorridorEnv(payload)
+                    env = make_env(payload)
                     result = env.observe()
                 else:
                     result = getattr(env, name)(*payload)
@@ -41,7 +41,7 @@ class VectorEnv:
                 self.connections.append(parent)
                 self.workers.append(worker)
         else:
-            self.envs = [CorridorEnv(c) for c in configs]
+            self.envs = [make_env(c) for c in configs]
 
     def call(self, name, payloads):
         if self.processes:
@@ -76,7 +76,7 @@ class VectorEnv:
             if not ok:
                 raise RuntimeError(value)
             return value
-        self.envs[index] = CorridorEnv(config)
+        self.envs[index] = make_env(config)
         return self.envs[index].observe()
 
     def __len__(self):

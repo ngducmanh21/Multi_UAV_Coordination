@@ -23,10 +23,10 @@ from .environment import (
 
 
 class Policy(nn.Module):
-    def __init__(self, model="mlp", algorithm="mappo", hidden=64, obs_size=OBS_SIZE):
+    def __init__(self, model="mlp", algorithm="mappo", hidden=64, obs_size=OBS_SIZE, action_size=ACTION_SIZE, actor_layout="flat"):
         super().__init__()
         self.spec = dict(
-            model=model, algorithm=algorithm, hidden=hidden, obs_size=obs_size
+            model=model, algorithm=algorithm, hidden=hidden, obs_size=obs_size, action_size=action_size, actor_layout=actor_layout
         )
         self.encoder = nn.Sequential(
             nn.Linear(obs_size, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh()
@@ -36,7 +36,12 @@ class Policy(nn.Module):
             if model == "gnn"
             else None
         )
-        self.actor = nn.Linear(hidden, ACTION_SIZE)
+        if actor_layout not in ("flat","campus-edge-v1"):
+            raise ValueError("Unknown actor layout")
+        if actor_layout=="campus-edge-v1" and (obs_size,action_size)!=(66,7):
+            raise ValueError("Campus edge actor requires 66 features and 7 actions")
+        self.actor = nn.Linear(hidden, action_size if actor_layout=="flat" else 1)
+        self.edge_actor = nn.Sequential(nn.Linear(hidden+8,hidden),nn.Tanh(),nn.Linear(hidden,1)) if actor_layout=="campus-edge-v1" else None
         critic_size = obs_size if algorithm == "ippo" else obs_size * 3
         self.critic = nn.Sequential(
             nn.Linear(critic_size, hidden),
@@ -53,7 +58,14 @@ class Policy(nn.Module):
             blocked = (~neighbors).repeat_interleave(2, dim=0)
             messages, _ = self.attention(x, x, x, attn_mask=blocked, need_weights=False)
             x = x + messages
-        distribution = Categorical(logits=self.actor(x).masked_fill(~masks, -1e9))
+        logits=self.actor(x)
+        if self.edge_actor is not None:
+            slots=torch.cat((obs[...,12:36],obs[...,40:52]),-1).reshape(*obs.shape[:-1],6,6)
+            edges=torch.cat((slots,obs[...,52:58].unsqueeze(-1),obs[...,60:66].unsqueeze(-1)),-1)
+            context=x.unsqueeze(-2).expand(*x.shape[:-1],6,x.shape[-1])
+            scores=self.edge_actor(torch.cat((context,edges),-1)).squeeze(-1)
+            logits=torch.cat((logits,scores),-1)
+        distribution = Categorical(logits=logits.masked_fill(~masks, -1e9))
         state = obs
         if self.spec["algorithm"] == "mappo":
             # Centralized critic only; global pooling never reaches actor.
@@ -85,11 +97,13 @@ def tensors(observation, device="cpu"):
 def load_policy(path, device="cpu"):
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     from .history_features import HISTORY_VERSION
+    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE
 
     if checkpoint["observation_version"] not in (
         OBS_VERSION,
         "corridor-local-v1",
         HISTORY_VERSION,
+        CAMPUS_OBS_VERSION,
     ):
         raise ValueError("Checkpoint observation version mismatch")
     if checkpoint.get("training_config", {}).get("engine_version") != ENGINE_VERSION:
@@ -105,13 +119,20 @@ def load_policy(path, device="cpu"):
         OBS_VERSION: OBS_SIZE,
         "corridor-local-v1": 36,
         HISTORY_VERSION: 45,
+        CAMPUS_OBS_VERSION: CAMPUS_OBS_SIZE,
     }[checkpoint["observation_version"]]
     if spec["obs_size"] != expected_size:
         raise ValueError("Checkpoint observation size mismatch")
+    expected_actions=CAMPUS_ACTION_SIZE if checkpoint["observation_version"]==CAMPUS_OBS_VERSION else ACTION_SIZE
+    if spec.get("action_size",ACTION_SIZE)!=expected_actions:
+        raise ValueError("Checkpoint action layout mismatch")
+    if checkpoint["observation_version"]==CAMPUS_OBS_VERSION and not checkpoint.get("training_config",{}).get("campus_sha256"):
+        raise ValueError("Campus checkpoint missing geometry hash")
     model = Policy(**spec).to(device)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     model.observation_version = checkpoint["observation_version"]
+    model.campus_sha256 = checkpoint.get("training_config",{}).get("campus_sha256")
     return model, checkpoint
 
 
@@ -122,6 +143,12 @@ def infer(model, observation, device="cpu", deterministic=True):
         and len(observation["observation"][0]) != model.spec["obs_size"]
     ):
         raise ValueError("Policy and environment observation size mismatch")
+    if len(observation["action_mask"][0]) != model.spec["action_size"]:
+        raise ValueError("Policy action size mismatch")
+    if model.spec["action_size"]==7 and getattr(model,"observation_version",None) and observation.get("observation_version") != model.observation_version:
+        raise ValueError("Campus observation version mismatch")
+    if getattr(model,"campus_sha256",None) and observation.get("campus_sha256") != model.campus_sha256:
+        raise ValueError("Campus checkpoint geometry mismatch")
     obs, masks, neighbors = tensors(observation, device)
     distribution, _ = model(obs[..., : model.spec["obs_size"]], masks, neighbors)
     action = distribution.logits.argmax(-1) if deterministic else distribution.sample()
@@ -142,7 +169,9 @@ def evaluate(
 ):
     rows = []
     for seed in seeds:
-        env = env_factory(
+        from .campus_learning import CampusEnv
+        factory=CampusEnv if map_id=="utc-campus" else env_factory
+        env = factory(
             scenario(
                 seed=seed,
                 orders=orders,
@@ -154,7 +183,11 @@ def evaluate(
         )
         timings = []
         while env.status not in ("completed", "truncated", "failed"):
-            if dynamic:
+            if dynamic and map_id=="utc-campus":
+                from .events import training_events
+                for at,event in training_events(env.config):
+                    if env.time==at:env.add_event(event)
+            elif dynamic:
                 if env.time == 15:
                     env.add_event(
                         {
@@ -216,11 +249,14 @@ if __name__ == "__main__":
     p.add_argument("--uavs", type=int, default=4)
     p.add_argument("--curriculum-updates", type=int, default=0)
     p.add_argument("--horizon", type=int, default=240)
-    p.add_argument("--map-id", choices=["grid", "detour"], default="grid")
+    p.add_argument("--map-id", choices=["grid", "detour", "utc-campus"], default="grid")
     p.add_argument("--dispatcher", choices=["greedy", "alns"], default="greedy")
     p.add_argument("--reward-json")
     p.add_argument("--resume")
     p.add_argument("--warmstart-episodes", type=int, default=0)
+    p.add_argument("--warmstart-epochs", type=int, default=30)
+    p.add_argument("--learning-rate", type=float, default=3e-4)
+    p.add_argument("--teacher-coef", type=float, default=0.0)
     p.add_argument("--validation-seed-count", type=int, default=3)
     p.add_argument("--validation-dynamic", action="store_true")
     p.add_argument("--skip-test", action="store_true")

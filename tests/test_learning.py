@@ -18,7 +18,7 @@ class LearningTests(unittest.TestCase):
             first, second = Path(folder) / "first", Path(folder) / "resumed"
             args = argparse.Namespace(
                 updates=1,
-                rollout=2,
+                rollout=4,
                 num_envs=1,
                 eval_every=1,
                 uavs=2,
@@ -35,6 +35,7 @@ class LearningTests(unittest.TestCase):
                 map_id="grid",
                 dispatcher="greedy",
                 processes=False,
+                teacher_coef=0.2,
                 curriculum_updates=0,
             )
 

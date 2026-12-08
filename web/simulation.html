@@ -79,6 +79,7 @@
         <label
           >Policy<select id="policy">
             <option value="heuristic">Heuristic</option>
+            <option value="campus-gnn-mappo" disabled>Campus Graph-MAPPO · cần checkpoint</option>
             <option value="mappo" disabled>MAPPO · cần checkpoint</option>
             <option value="gnn-mappo" disabled>
               Graph-MAPPO · cần checkpoint
@@ -104,7 +105,7 @@
         ><button id="stop" disabled>Kết thúc phiên</button
         ><button id="export-run" disabled>Tải kết quả v3</button
         ><button id="example-replay">Xem replay Campus · 4 UAV</button
-        ><button id="learned-replay">Replay Graph-MAPPO đã chạy</button
+        ><button id="campus-learned-replay">Replay Campus Graph-MAPPO</button><button id="learned-replay">Replay Graph-MAPPO đã chạy</button
         ><label class="file-control"
           >Mở replay v3<input
             id="replay-file"

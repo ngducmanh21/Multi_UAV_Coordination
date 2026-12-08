@@ -36,5 +36,47 @@
       "final_loss": 0.5627549886703491,
       "seed_base": 7010000
     }
+  },
+  "campus-gnn-mappo": {
+    "file": "campus-gnn-mappo.pt",
+    "sha256": "434bc72b3912ef0f62a914061a051d61203abe97cd343e2196eeecbb09f84058",
+    "seed": 2,
+    "env_steps": 2176,
+    "update": 10,
+    "experimental": true,
+    "engine_version": "corridor-4",
+    "observation_version": "utc-campus-local-v1",
+    "campus_sha256": "22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b",
+    "spec": {
+      "model": "gnn",
+      "algorithm": "mappo",
+      "hidden": 64,
+      "obs_size": 66,
+      "action_size": 7,
+      "actor_layout": "campus-edge-v1"
+    },
+    "warmstart": {
+      "method": "heuristic-behavior-cloning",
+      "episodes": 16,
+      "epochs": 80,
+      "env_steps": 7275,
+      "decision_samples": 3419,
+      "seconds": 321.06100520002656,
+      "final_loss": 0.1650857925415039,
+      "seed_base": 7010000
+    },
+    "teacher_coef": 0.2,
+    "source_sha256": {
+      "environment.py": "263fbf4ffa99529d2056b97f75eb1d55dcad7bbfe711283f87c577d9860914a7",
+      "dispatch.py": "2e7a11cf3fb46b5ea4a510f83261404831a225bbf8b7b9331ac773adbbfb16c7",
+      "learning.py": "8c2c343f520304719da3e183ccccb6744adc393378935fd25f50787c14c1ff60",
+      "training.py": "2a973290785b4030f378fd8f56d6f9c5848a56043cbbe02f53b3bd136707ac32",
+      "vector.py": "7da0fde2fe515b9fd2fb803163fa6615addd0460689fa24c6653ac0b3fddc081",
+      "events.py": "60d3e9da718b38cb8390e60b3c68d368eafb106c44b909977377ef9689ea4bd2",
+      "reservations.py": "6a488772088bfb7f134cdff8c1a38b059eba4e56d6ae432e52e309e69b882e2e",
+      "warmstart.py": "44bc63770f3ed63ef891fb959c071aceb9d45b9c74ee06bf3882e19be1cca812",
+      "campus_learning.py": "3938c682dfd23f1c62caade9eaadb91a6d7c123d136ed5961136ab9d33f26a75",
+      "campus.py": "7a7b0d5dac1df7a984b8d3f6cceabbb368f323d9e18c0d7b90b7b305ca9839fd"
+    }
   }
 }
