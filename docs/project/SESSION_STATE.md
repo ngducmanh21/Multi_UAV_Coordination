@@ -2,6 +2,31 @@
 
 Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Tích hợp Campus vào quản lý và core (2026-12-08)
+
+- Trang chính dùng replay thật `web/data/campus-example.json`; Live Map `?live=1`
+  đọc phiên backend cùng campus. Simulation Lab có lựa chọn Campus UTC và mặc định
+  horizon 1.200 s. Cả hai dùng mô hình nguồn, extension, stands và hệ trục thống nhất.
+- Canonical `network.json`: 2.045 nút / 3.991 cạnh / 23 bãi; khử cạnh dài bằng 0.
+  Hash `22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b`.
+- Core kiểm tra độc lập mọi cạnh với vật cản/vùng cấm, giao tại bãi cố định,
+  mask 7 action cho campus; checkpoint grid bị từ chối. Schema v3 mở rộng thêm
+  campus/action layout, vẫn giữ hợp đồng grid cũ và telemetry bảy cột.
+- Planner campus dùng đường không gian + chờ xuất phát đặt chỗ, dự phòng chiếm
+  đầu cạnh khớp shield bảo thủ. Không tìm kiếm theo thời gian không giới hạn trên
+  graph lớn; không có đường/giờ phù hợp thì hoãn. Không tuyên bố tối ưu.
+- Pilot seed21: 4 UAV/8 đơn, completed 463 s, giao đúng hạn 8/8, không vi phạm,
+  quay về đúng home; không phải đánh giá model học. Test 8 UAV cùng một đích đạt.
+- Test API campus: tạo phiên, từ chối model grid, export schema, save/restore
+  và stream được kiểm chứng. Test hình học mọi đoạn telemetry đạt.
+- Blender audit trên 3 GLB: 1.010.532 triangles, 107.343 rays, 0 hits.
+- Browser local: main replay hiển thị campus/đơn thật; Live Map kết nối backend
+  thử riêng và nhận thời gian mới. Backend chính local 8000 đã restart code mới,
+  vẫn giữ PostgreSQL và token hiện hành. Không công khai backend/database.
+- Chi tiết và giới hạn: `docs/online/CAMPUS_INTEGRATION.md`.
+- Nghiệm thu: 45 Python tests đạt (gồm PostgreSQL DB test riêng), 19 JS tests đạt,
+  syntax/build/diff check đạt. Phát hành Git/Vercel đang thực hiện; xem mốc xác nhận bổ sung.
+
 ## Mốc code đã kiểm tra
 
 ### Bãi đỗ mặt đất v3 (2026-12-08)

@@ -20,12 +20,12 @@ export function addUavLayer(C, viewer, run, world, start, at) {
       viewer.entities.add({
         id: plan.uav_id,
         position,
-        billboard: {
+        ...(run.scenario.campus ? {model:{uri:"assets/campus/uav.glb"},orientation:C.Transforms.headingPitchRollQuaternion(world([0,0,0]),new C.HeadingPitchRoll())} : {billboard: {
           image: droneImage,
           width: 60,
           height: 42,
           disableDepthTestDistance: Infinity,
-        },
+        }}),
         label: {
           text: plan.uav_id,
           font: "bold 11px sans-serif",
@@ -78,7 +78,8 @@ export function addUavLayer(C, viewer, run, world, start, at) {
         viewer.entities.add({
           polyline: {
             positions: points.map(world),
-            width: 7,
+            arcType: C.ArcType.NONE,
+            width: 3,
             material: new C.PolylineGlowMaterialProperty({
               glowPower: 0.15,
               color,

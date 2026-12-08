@@ -185,7 +185,8 @@
         "map_id": {
           "enum": [
             "grid",
-            "detour"
+            "detour",
+            "utc-campus"
           ]
         },
         "dispatcher": {
@@ -214,6 +215,37 @@
           "type": "integer",
           "minimum": 1,
           "description": "Admission capacity; remaining aircraft queue at their pads. Default generated grid leaves at least half the transit nodes free."
+        },
+        "campus": {
+          "type": "object",
+          "required": [
+            "sha256",
+            "pads",
+            "layout",
+            "source"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "action_size": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 33
+        },
+        "action_layout": {
+          "const": "campus-adjacency-v1"
+        },
+        "learned_policy_supported": {
+          "const": false
+        },
+        "reservation_leg_limit_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
         }
       },
       "additionalProperties": false
@@ -328,12 +360,12 @@
           "proposed_action": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 32
           },
           "executed_action": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 4
+            "maximum": 32
           },
           "intervention_reason": {
             "type": [

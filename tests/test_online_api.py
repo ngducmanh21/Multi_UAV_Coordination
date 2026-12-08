@@ -9,6 +9,35 @@ import unittest
     "Install requirements-online.txt for API tests",
 )
 class ApiTests(unittest.TestCase):
+    def test_campus_api_restore_and_checkpoint_rejection(self):
+        from fastapi.testclient import TestClient
+        from unittest.mock import patch
+        from core.online.contracts import validate_export
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {"UAV_STORE":temporary,"UAV_API_TOKEN":"unit-test-only-token"}):
+            from backend import app as service
+            service.session = None
+            service.repository = service.FileStore(temporary)
+            import asyncio
+            service.lock = asyncio.Lock()
+            headers={"Authorization":"Bearer unit-test-only-token"}
+            with TestClient(service.app) as client:
+                response=client.post("/api/runs",headers=headers,json={"map_id":"utc-campus","policy":"gnn-mappo","horizon_s":1200})
+                self.assertEqual(response.status_code,422,response.text)
+                response=client.post("/api/runs",headers=headers,json={"map_id":"utc-campus","policy":"heuristic","horizon_s":1200,"orders":4})
+                self.assertEqual(response.status_code,200,response.text)
+                for _ in range(5):service.advance()
+                service.save();before=service.snapshot();service.session=None;service.restore()
+                self.assertEqual(before["vehicles"],service.snapshot()["vehicles"])
+                service.advance()
+                exported=client.get("/api/export",headers=headers).json()
+                validate_export(exported)
+                self.assertEqual(exported["config"]["map_id"],"utc-campus")
+                with client.websocket_connect("/api/stream",headers={"origin":"http://127.0.0.1:8000"}) as ws:
+                    ws.send_json({"token":"unit-test-only-token"})
+                    self.assertEqual(ws.receive_json()["scenario"]["campus"]["sha256"],exported["config"]["campus"]["sha256"])
+                client.post("/api/control/stop",headers=headers)
+            service.session=None
+
     def test_auth_export_restore_and_stream(self):
         from fastapi.testclient import TestClient
 
@@ -82,7 +111,7 @@ class ApiTests(unittest.TestCase):
                     run_id,
                 )
                 self.assertEqual(
-                    len(client.get("/api/scenarios", headers=headers).json()), 2
+                    len(client.get("/api/scenarios", headers=headers).json()), 3
                 )
                 self.assertEqual(
                     client.get("/api/system", headers=headers).json()["storage"], "json"

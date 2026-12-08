@@ -42,6 +42,20 @@ export const demoFleet = [
   },
 ];
 export function flightState(run, plan, t) {
+  if(run.online) {
+    const data=run.online,v=data.config.fleet.find(v=>v.uav_id===plan.uav_id);
+    const rows=data.telemetry.filter(r=>r.uav_id===v.uav_id && r.time_s<=t),row=rows.at(-1);
+    const st=data.vehicle_state.filter(r=>r.uav_id===v.uav_id && r.time_s<=t).at(-1);
+    const segment=plan.segments.find(s=>t>=s[0]&&t<s[1]);
+    const assigned=data.assignments.filter(a=>a.uav_id===v.uav_id && a.time_s<=t);
+    const delivered=assigned.filter(a=>data.snapshot.orders.find(o=>o.order_id===a.order_id)?.delivered_at!==null && data.snapshot.orders.find(o=>o.order_id===a.order_id)?.delivered_at<=t).length;
+    const moving=segment ? segment[2].some((x,i)=>x!==segment[3][i]) : false;
+    const labels={idle:'Đậu tại bãi',pickup:'Lấy hàng',delivery:'Giao hàng',flying:'Đang bay',returning:'Về bãi',waiting:'Chờ hành lang'};
+    return {meta:null,end:run.metrics.duration_s,moving,waiting:st?.state==='waiting',complete:!run.live && data.snapshot.status==='completed' && t>=run.metrics.duration_s,
+      status:labels[st?.state ?? row?.status]??row?.status??'Chờ dữ liệu',progress:assigned.length?Math.round(delivered/assigned.length*100):0,
+      position:row?[row.x,row.y,row.z]:run.scenario.nodes[v.home],speed:moving?Math.hypot(...segment[3].map((x,i)=>x-segment[2][i]))/(segment[1]-segment[0]):0,
+      battery:st?Math.round(st.energy_wh/v.battery_wh*100):null,remaining:Math.max(0,run.metrics.duration_s-t),stage:row?.status==='delivery'?2:moving?1:0};
+  }
   const i = run.plans.indexOf(plan),
     meta = run.preview ? demoFleet[i % 4] : null;
   const end = plan.segments.at(-1)[1],

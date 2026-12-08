@@ -7,6 +7,8 @@ trên dashboard. [Nguồn dữ liệu và cách build model](docs/data/CAMPUS_3D
 [Bản mở rộng và mạng hành lang](docs/data/CAMPUS_AIRSPACE.md): 23 khối chức năng,
 23 bãi đỗ dưới đất, 78 vật cản mới, 3 vùng cấm, các tầng bay 35/65/105 m mô phỏng.
 
+**Campus và quản lý multi-UAV đã dùng chung dữ liệu:** trang chính mở replay core campus; Simulation Lab và Live Map kết nối backend dùng cùng graph, bãi đỗ, vật cản và vùng cấm. Xem [hướng dẫn tích hợp campus](docs/online/CAMPUS_INTEGRATION.md). Campus hiện dùng heuristic đặt chỗ, chưa dùng checkpoint grid.
+
 **Dành cho phiên làm việc mới:** đọc [AGENTS.md](AGENTS.md),
 [instructions](docs/project/INSTRUCTIONS.md), [rules](docs/project/RULES.md)
 và [trạng thái bàn giao](docs/project/SESSION_STATE.md) trước khi sửa project.

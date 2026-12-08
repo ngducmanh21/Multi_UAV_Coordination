@@ -2196,3 +2196,8 @@ footer button .icon {
 nav .system-link {
   text-decoration: none;
 }
+
+.live-connect{position:fixed;z-index:999;inset:15% auto auto 50%;transform:translateX(-50%);width:min(440px,90vw);padding:24px;background:#fff;border:1px solid #d4e1da;border-radius:16px;box-shadow:0 20px 100px #1235}.live-connect label{display:block;margin:15px 0}.live-connect input{display:block;width:100%;padding:10px}.live-connect button{padding:10px;background:#245c47;color:white;border:0;border-radius:8px}
+/* Keep all management destinations reachable without widening the viewport. */
+header nav { min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: thin; }
+header nav > * { flex-shrink: 0; white-space: nowrap; }

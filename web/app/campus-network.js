@@ -101,10 +101,11 @@ export function buildNetwork(layout, source) {
           Math.hypot(...b.p.map((v, i) => v - gate[i])),
       );
       if (!candidates.length) continue;
-      const id = `gate:${pad.id}:${k}`;
-      addNode(id, gate, k);
+      const existing = candidates.find(n=>n.p.every((v,i)=>Math.abs(v-gate[i])<1e-8));
+      const id = existing?.id ?? `gate:${pad.id}:${k}`;
+      if (!existing) addNode(id, gate, k);
       link(`pad:${pad.id}`, id, "approach");
-      for (const n of candidates.slice(0, 4)) link(id, n.id, "access");
+      if (!existing) for (const n of candidates.slice(0, 4)) link(id, n.id, "access");
       break; // one dedicated approach shaft; upper levels use network interchanges
     }
   }

@@ -1,11 +1,11 @@
-import { createDemoRun } from "./demoRun.js";
 import { normalizeRun } from "./contracts.js";
-export async function loadRun(url = "./run.json") {
+import {campusReplay} from './campusReplay.js';
+export async function loadRun(url = "./data/campus-example.json") {
   const response = await fetch(url);
-  if (response.status === 404) return normalizeRun(createDemoRun());
   if (!response.ok)
     throw new Error(`Unable to load simulation (${response.status}).`);
-  const run = normalizeRun(await response.json());
+  const data = await response.json();
+  const run = data.schema_version==='3.0' ? campusReplay(data) : normalizeRun(data);
   if (run.run_status && run.run_status !== "success") return run;
   if (
     !run.plans?.length ||

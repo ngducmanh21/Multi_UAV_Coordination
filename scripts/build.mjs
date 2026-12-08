@@ -1,4 +1,5 @@
 import "./publish-schema.mjs";
+import "./export-campus-core.mjs";
 import {
   cpSync,
   mkdirSync,

@@ -7,6 +7,7 @@ import { addUavLayer } from "../layers/uav/UavLayer.js";
 import { bindPlaybackControls } from "../controls/PlaybackControls.js";
 import { bindDashboard } from "../controls/Dashboard.js";
 import { icon } from "../controls/icons.js";
+import {chooseLiveCampus,followLiveCampus} from '../data/liveCampus.js';
 try {
   const C = window.Cesium;
   if (!C)
@@ -42,15 +43,16 @@ try {
   document
     .querySelectorAll("[data-weather]")
     .forEach((el) => (el.innerHTML = icon(el.dataset.weather)));
-  const run = await loadRun();
-  if (run.run_status && run.run_status !== "success")
+  const connection = await chooseLiveCampus();
+  const run = connection?.run ?? await loadRun();
+  if (!run.online && run.run_status && run.run_status !== "success")
     throw new Error(
       `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
     );
   const viewer = createSceneViewer(C),
     { origin, world } = createLocalFrame(C, run.scenario.origin.lon_lat_height),
     { start, at } = configureClock(C, viewer, run.metrics.duration_s);
-  const campus = addCampusLayer(C, viewer, run, world),
+  const campus = await addCampusLayer(C, viewer, run, world),
     uavs = addUavLayer(C, viewer, run, world, start, at);
   let flat = false;
   const compactLayout = window.matchMedia("(max-width: 900px)");
@@ -64,7 +66,7 @@ try {
           ? compactLayout.matches && innerWidth < 480
             ? 800
             : 600
-          : 440,
+          : run.scenario.campus ? 1050 : 440,
       ),
     );
     if (!compactLayout.matches) viewer.camera.moveRight(80);
@@ -73,6 +75,12 @@ try {
   compactLayout.addEventListener("change", home);
   bindPlaybackControls(C, viewer, run, start);
   bindDashboard(C, viewer, run, start, uavs);
+  if(connection)followLiveCampus(connection,run,C,viewer,world,start,uavs);
+  if(run.online) {
+    document.querySelector(".demo").textContent=run.live ? "LIVE · CORE CAMPUS" : "CORE CAMPUS · REPLAY";
+    document.querySelector(".live").textContent=run.live ? "Live backend" : "Replay";
+    document.querySelector(".online").textContent="Campus mô phỏng · 23 bãi đỗ";
+  }
   if (run.preview) {
     viewer.clock.currentTime = at(36);
     viewer.clock.shouldAnimate = !matchMedia("(prefers-reduced-motion: reduce)")

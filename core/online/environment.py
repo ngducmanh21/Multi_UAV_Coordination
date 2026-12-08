@@ -26,10 +26,13 @@ def scenario(
 ):
     if uavs not in (2, 4, 8):
         raise ValueError("Scenario supports 2, 4 or 8 UAVs")
-    if map_id not in ("grid", "detour") or dispatcher not in ("greedy", "alns"):
+    if map_id not in ("grid", "detour", "utc-campus") or dispatcher not in ("greedy", "alns"):
         raise ValueError("Unknown map or dispatcher")
     if not 1 <= orders <= 50 or not 1 <= horizon <= 3600:
         raise ValueError("Invalid order count or horizon")
+    if map_id == "utc-campus":
+        from .campus import campus_scenario
+        return campus_scenario(seed,uavs,orders,horizon,dispatcher)
     rng = random.Random(seed)
     nodes = {
         str(y * 4 + x): [40.0 * x, 40.0 * y, 30.0] for y in range(4) for x in range(4)
@@ -120,7 +123,8 @@ class CorridorEnv:
             self.adj[a].append(b)
             self.adj[b].append(a)
         self.adj = {n: sorted(v, key=int) for n, v in self.adj.items()}
-        if any(len(v) > 4 for v in self.adj.values()):
+        self.action_size = c.get("action_size", ACTION_SIZE)
+        if any(len(v) >= self.action_size for v in self.adj.values()):
             raise ValueError("Action layout supports at most four edges per node")
         self.vehicles = [
             dict(
@@ -178,12 +182,46 @@ class CorridorEnv:
             for a, b in zip(path, path[1:])
         )
 
+    def campus_lower_ticks(self, goal, speed):
+        key=repr(('campus-ticks',goal,speed,sorted(self.closed)))
+        if key not in self.route_cache:
+            costs={goal:0};queue=[(0,goal)]
+            while queue:
+                cost,node=heapq.heappop(queue)
+                if costs[node]!=cost:continue
+                for nxt in self.adj[node]:
+                    if tuple(sorted((node,nxt))) in self.closed:continue
+                    value=cost+self.travel_ticks(self.distance(node,nxt),speed)
+                    if value<costs.get(nxt,math.inf):
+                        costs[nxt]=value;heapq.heappush(queue,(value,nxt))
+            self.route_cache[key]={n:costs.get(n,math.inf) for n in self.nodes}
+        return self.route_cache[key]
+
     def route(self, start, goal, blocked=()):
         # A private warehouse pad is an endpoint, never a transit corridor.
         blocked = set(blocked) | {
             v["home"] for v in self.vehicles if v["home"] not in (start, goal)
         }
         key = repr((start, goal, sorted(blocked), sorted(self.closed)))
+        if self.config.get('map_id') == 'utc-campus':
+            reverse_key = repr(('campus-goal',goal,sorted(blocked),sorted(self.closed)))
+            if reverse_key not in self.route_cache:
+                distances={goal:0.0};next_hop={};queue=[(0.0,goal)]
+                while queue:
+                    cost,node=heapq.heappop(queue)
+                    if cost!=distances[node]:continue
+                    for nxt in self.adj[node]:
+                        if nxt in blocked or tuple(sorted((node,nxt))) in self.closed:continue
+                        value=cost+self.distance(node,nxt)
+                        if value<distances.get(nxt,math.inf):
+                            distances[nxt]=value;next_hop[nxt]=node
+                            heapq.heappush(queue,(value,nxt))
+                self.route_cache[reverse_key]=(distances,next_hop)
+            distances,next_hop=self.route_cache[reverse_key]
+            if start not in distances:return math.inf,[]
+            path=[start]
+            while path[-1]!=goal:path.append(next_hop[path[-1]])
+            return distances[start],path
         if key in self.route_cache:
             return self.route_cache[key]
         q = [(0.0, start, [])]
@@ -406,7 +444,7 @@ class CorridorEnv:
     def masks(self):
         masks = []
         for v in self.vehicles:
-            mask = [True, False, False, False, False]
+            mask = [True] + [False] * (self.action_size-1)
             if not v["edge"] and not v["service"] and v["target"] is not None:
                 for slot, nxt in enumerate(self.adj[v["node"]], 1):
                     speed = v["speed_mps"] * v["slow"]
@@ -575,7 +613,7 @@ class CorridorEnv:
         if len(proposed) != len(self.vehicles):
             raise ValueError("One action required per UAV")
         masks = self.masks()
-        if any(type(a) is not int or not 0 <= a < ACTION_SIZE for a in proposed):
+        if any(type(a) is not int or not 0 <= a < self.action_size for a in proposed):
             raise ValueError("Invalid action")
         executed = [a if mask[a] else 0 for a, mask in zip(proposed, masks)]
         reasons = [
@@ -792,6 +830,7 @@ class CorridorEnv:
             o = dict(event["order"])
             if (
                 o["goal"] not in self.nodes
+                or (self.config.get("campus") and o["goal"] not in {p["node"] for p in self.config["campus"]["pads"]})
                 or any(v["home"] == o["goal"] for v in self.vehicles)
                 or not isinstance(o["order_id"], str)
                 or not o["order_id"]

@@ -12,7 +12,7 @@
     <header>
       <a class="brand" href="./">UAV Control Center</a>
       <nav>
-        <a href="./">Demo</a><a href="system.html">System</a
+        <a href="./">Campus replay</a><a href="./?live=1">Live Map</a><a href="system.html">System</a
         ><a href="schema.html">Data schema</a
         ><a href="simulation.html" aria-current="page">Simulation Lab</a>
       </nav>
@@ -57,7 +57,8 @@
       <section class="lab-controls">
         <label
           >Bản đồ<select id="map-id">
-            <option value="grid">Lưới 4 × 4</option>
+            <option value="utc-campus">Campus UTC · bãi đỗ dưới đất</option>
+              <option value="grid">Lưới 4 × 4</option>
             <option value="detour">Tuyến vòng</option>
           </select></label
         >
@@ -102,7 +103,7 @@
         ><button id="pause" disabled>Tạm dừng</button
         ><button id="stop" disabled>Kết thúc phiên</button
         ><button id="export-run" disabled>Tải kết quả v3</button
-        ><button id="example-replay">Xem replay heuristic mẫu</button
+        ><button id="example-replay">Xem replay Campus · 4 UAV</button
         ><button id="learned-replay">Replay Graph-MAPPO đã chạy</button
         ><label class="file-control"
           >Mở replay v3<input
@@ -228,7 +229,7 @@
       <section>
         <h2>Hành động policy và can thiệp</h2>
         <p id="decision-note">
-          Chưa có quyết định. Hành động 0 = WAIT; 1–4 là slot cạnh kề theo ID
+          Chưa có quyết định. Hành động 0 = WAIT; 1–N là slot cạnh kề theo ID
           node tăng dần.
         </p>
         <div class="table-scroll">

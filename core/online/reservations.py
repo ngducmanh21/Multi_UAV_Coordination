@@ -25,6 +25,13 @@ def safe(env, segments, reservations):
     if not segments:
         return True
     required = env.config["separation_m"] - 1e-7
+    if env.config.get("map_id") == "utc-campus":
+        # Match the joint shield: an accepted edge reserves its endpoint for
+        # the 20-second conservative forecast, even if a route leaves sooner.
+        def committed(parts):
+            return list(parts)+[(p[1],p[1]+21,p[3],p[3],"endpoint") for p in parts if p[4]=="flying"]
+        segments=committed(segments)
+        reservations=[committed(path) for path in reservations]
     for segment in segments:
         lo, hi, a, b, _ = segment
         for path in reservations:
@@ -51,9 +58,11 @@ def safe(env, segments, reservations):
 def leg(env, vehicle, start, goal, time, reservations, service=0):
     """Earliest collision-free arrival with WAIT and continuous edge checks."""
     speed = vehicle["speed_mps"] * vehicle["slow"]
-    limit = min(env.config["horizon_s"], time + 120)
-    lower = {n: env.route_timing(n, goal, speed)[1] for n in env.nodes}
-    if not math.isfinite(lower[start]):
+    limit = min(env.config["horizon_s"], time + env.config.get("reservation_leg_limit_s", 120))
+    lower = (env.campus_lower_ticks(goal,speed)
+             if env.config.get("map_id")=="utc-campus" else
+             {n: env.route_timing(n, goal, speed)[1] for n in env.nodes})
+    if not math.isfinite(lower[start]) or time + lower[start] > limit:
         return None, math.inf
     if any(
         any(
@@ -63,10 +72,29 @@ def leg(env, vehicle, start, goal, time, reservations, service=0):
         for route in reservations
     ):
         return None, math.inf
+    if env.config.get("map_id") == "utc-campus":
+        # Try a spatial route with a reserved departure delay first. Every
+        # motion and waiting interval still passes the continuous check.
+        _, spatial = env.route(start, goal)
+        for delay in range(min(180, int(limit-time-lower[start]))+1):
+            at=time;path=[];parts=[]
+            for _ in range(delay):
+                wait=[(at,at+1,env.nodes[start],env.nodes[start],"waiting")]
+                path.append((at,start,start,wait));parts.extend(wait);at+=1
+            for a,b in zip(spatial,spatial[1:]):
+                move=motion(env,a,b,at,speed)
+                path.append((at,a,b,move));parts.extend(move);at=move[-1][1]
+            if spatial and at<=limit and safe(env,parts+[(at,at+max(1,service),env.nodes[goal],env.nodes[goal],"service")],reservations):
+                return path,at
+        # Defer dispatch/replanning when no reserved departure fits. Avoid
+        # unbounded time-expanded search on the 2,045-node campus graph.
+        return None, math.inf
     queue = [(time + lower[start], lower[start], time, start, [])]
     seen = set()
     while queue:
-        _, _, at, node, path = heapq.heappop(queue)
+        estimate, _, at, node, path = heapq.heappop(queue)
+        if estimate > limit:
+            break
         if (at, node) in seen:
             continue
         seen.add((at, node))
@@ -93,7 +121,7 @@ def leg(env, vehicle, start, goal, time, reservations, service=0):
             )
             end = segments[-1][1]
             if (
-                end <= limit
+                end + lower[nxt] <= limit
                 and (end, nxt) not in seen
                 and safe(env, segments, reservations)
             ):

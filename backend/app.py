@@ -179,6 +179,11 @@ def restore_data(data):
         raise ValueError(
             "Engine version changed; keep this run as replay and create a new run"
         )
+    if data["config"].get("campus"):
+        from core.online.campus import campus_scenario
+        current = campus_scenario(1, 4, 1, 1200, "greedy")
+        if data["snapshot"]["policy"]["name"] != "heuristic" or data["config"]["campus"]["sha256"] != current["campus"]["sha256"] or data["config"]["nodes"] != current["nodes"] or data["config"]["edges"] != current["edges"]:
+            raise ValueError("Campus geometry or policy changed; create a new run")
     env = environment_for_observation(
         data["config"],
         data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
@@ -353,6 +358,7 @@ async def system_status():
 @app.get("/api/scenarios", dependencies=[Depends(auth)])
 def scenarios():
     return [
+        {"map_id": "utc-campus", "name": "Campus UTC · 23 bãi đỗ dưới đất"},
         {"map_id": "grid", "name": "Lưới hành lang 4 × 4"},
         {"map_id": "detour", "name": "Tuyến vòng · thiếu hai corridor"},
     ]
@@ -413,6 +419,8 @@ async def create_run(request: CreateRun):
                 409, "Stop the existing session before creating a new one"
             )
         try:
+            if request.map_id == "utc-campus" and request.policy != "heuristic":
+                raise ValueError("Campus requires heuristic reservations; grid checkpoints are incompatible")
             model, metadata = await asyncio.to_thread(bind_policy, request.policy)
             env = environment_for_observation(
                 scenario(

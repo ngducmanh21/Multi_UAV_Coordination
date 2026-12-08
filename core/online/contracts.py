@@ -76,6 +76,8 @@ def validate_export(data):
         carried = frames.setdefault(row["time_s"], set())
         require(not carried.intersection(row["cargo"]), "Parcel on multiple UAVs")
         carried.update(row["cargo"])
+    for decision in data["policy_decisions"]:
+        require(0 <= decision["proposed_action"] < data["config"].get("action_size",5) and 0 <= decision["executed_action"] < data["config"].get("action_size",5), "Action outside scenario layout")
     assigned = set()
     for row in data["assignments"]:
         require(

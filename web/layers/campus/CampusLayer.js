@@ -1,4 +1,6 @@
+import {addSharedCampus} from './SharedCampus.js';
 export function addCampusLayer(C, viewer, run, world) {
+  if(run.scenario.campus) return addSharedCampus(C,viewer,run.scenario,world);
   const buildings = [],
     routes = [];
   const color = (s) => C.Color.fromCssColorString(s);

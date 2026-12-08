@@ -19,6 +19,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     activeNav = "map",
     last = -1,
     currentTime = 0;
+  const padName = n => run.online?.config.campus.pads.find(p=>p.node===n)?.code ?? n;
   const mission = (p) =>
     run.scenario.missions.find((m) => m.uav_id === p.uav_id);
   const state = (p) => flightState(run, p, currentTime);
@@ -82,8 +83,8 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       s = state(p),
       i = run.plans.indexOf(p);
     $("#details").innerHTML =
-      `<div class="detail-title"><div><small class="overline">AIRCRAFT TELEMETRY</small><h3>${icon("drone")} ${esc(selected)}<span class="model">${run.preview ? " · M350 RTK" : " · Replay"}</span></h3></div><span class="pill" data-detail="status"></span></div>
- <div class="drone-card"><div class="drone-art"><img src="${droneImage}" alt="Delivery quadcopter"><span class="aircraft-halo"></span></div><dl><div><dt>Mission</dt><dd class="accent">${s.meta ? esc(s.meta.order) : "MSN-" + String(i + 1).padStart(3, "0")}</dd></div><div><dt>Destination</dt><dd>${esc(m?.goal)}</dd></div><div><dt>Payload</dt><dd>${s.meta ? `1 parcel · ${esc(s.meta.weight)}` : "Not provided"}</dd></div><div><dt>ETA</dt><dd data-detail="remaining"></dd></div></dl></div>
+      `<div class="detail-title"><div><small class="overline">AIRCRAFT TELEMETRY</small><h3>${icon("drone")} ${esc(selected)}<span class="model">${run.preview ? " · M350 RTK" : run.live ? " · Live" : " · Replay"}</span></h3></div><span class="pill" data-detail="status"></span></div>
+ <div class="drone-card"><div class="drone-art"><img src="${droneImage}" alt="Delivery quadcopter"><span class="aircraft-halo"></span></div><dl><div><dt>Mission</dt><dd class="accent">${run.online ? esc(selected) : s.meta ? esc(s.meta.order) : "MSN-" + String(i + 1).padStart(3, "0")}</dd></div><div><dt>Destination</dt><dd>${esc(m?.goal)}</dd></div><div><dt>Payload</dt><dd>${run.online ? '<span data-detail="cargo"></span>' : s.meta ? `1 parcel · ${esc(s.meta.weight)}` : "Not provided"}</dd></div><div><dt>${run.online ? "Replay còn" : "ETA"}</dt><dd data-detail="remaining"></dd></div></dl></div>
  <div class="telemetry"><div>${icon("battery")}<strong data-detail="battery"></strong><small>Battery</small></div><div>${icon("target")}<strong data-detail="speed"></strong><small>Ground speed</small></div><div>${icon("layers")}<strong data-detail="altitude"></strong><small>Altitude · ENU</small></div></div>
  <div class="progress-title"><span>Delivery progress</span><span data-detail="progress"></span></div><div class="progress-track"><div id="mission-progress"></div></div><div class="steps">${["Pickup", "In transit", "Arriving", "Delivered"].map((l, i) => `<div class="step" data-stage="${i}"><i>${icon("check")}</i>${l}</div>`).join("")}</div>
  <div class="route-strip">${icon("pin")}<span>${esc(m?.start)}<b>→</b>${esc(m?.goal)}</span><button id="locate-uav" aria-label="Locate selected UAV" title="Locate aircraft">${icon("target")}</button></div>
@@ -127,17 +128,17 @@ export function bindDashboard(C, viewer, run, start, uavs) {
               [
                 run.metrics.duration_s.toFixed(1) + " s",
                 "Duration",
-                "Current run",
+                "Toàn bộ replay",
               ],
               [
                 run.metrics.minimum_separation_m?.toFixed(2) ?? "—",
                 "Min. separation (m)",
-                "Current run",
+                "Toàn bộ replay",
               ],
               [
                 run.metrics.total_delay_s + " s",
                 "Scheduling delay",
-                "Current run",
+                "Toàn bộ replay",
               ],
             ]
         )
@@ -148,6 +149,8 @@ export function bindDashboard(C, viewer, run, start, uavs) {
           .join(
             "",
           )}</div>${run.preview ? `<div class="chart-card"><div class="chart-title"><b>Delivery activity</b><span>Today</span></div><div class="bars">${chart.map((v, i) => `<div><span style="height:${v}%"></span><small>${["08", "09", "10", "11", "12", "13", "14", "15"][i]}</small></div>`).join("")}</div><div class="chart-legend"><i></i> Completed deliveries · hourly</div></div><div class="insight">${icon("check")}<div><b>Campus running smoothly</b><p>All routes available. Next maintenance in 12 flight hours.</p></div></div>` : ""}`;
+    } else if (run.online) {
+      $("#list").innerHTML = run.online.snapshot.orders.map(o=>`<div class="delivery-card"><div class="delivery-heading"><strong>${esc(o.order_id)}</strong><span class="pill" data-order="${esc(o.order_id)}"></span></div><div class="delivery-route">${esc(padName(o.goal))} · ${o.mass_kg} kg</div><div class="delivery-footer">${esc(o.assigned_uav ?? "Chưa phân công")} · Hạn ${o.deadline_s}s</div></div>`).join("");
     } else {
       $("#list").innerHTML =
         `<div class="section-intro"><span class="overline">${view === "orders" ? "DELIVERY QUEUE" : "MISSION CONTROL"}</span><h3>${view === "orders" ? "Every parcel, in view." : "On course. On time."}</h3><p>Select a delivery to inspect its aircraft.</p></div>` +
@@ -161,9 +164,10 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     }
     $("#source").textContent = run.preview
       ? "● Demo workspace · All operational values are simulated"
-      : "● Simulation replay · Imported run";
+      : run.live ? "● Live campus · backend" : run.online ? "● Core campus replay · dữ liệu mô phỏng đã ghi" : "● Simulation replay · Imported run";
     tick();
   }
+  window.addEventListener("campus-update",()=>{if(view==="orders" || view==="missions" || view==="analytics")buildView();});
   function select(id) {
     const previous = view;
     selected = id;
@@ -179,7 +183,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   function highlight() {
     uavs.entities.forEach((e, i) => {
       const active = e.id === selected;
-      e.billboard.scale = active ? 1.12 : 0.85;
+      if(e.billboard)e.billboard.scale = active ? 1.12 : 0.85;
       e.label.backgroundColor = C.Color.fromCssColorString(
         active ? "#132e49" : routeColors[i % 4],
       ).withAlpha(0.94);
@@ -224,6 +228,11 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   });
   function tick() {
     const states = run.plans.map(state);
+    if(run.online) {
+      document.querySelectorAll("[data-order]").forEach(el=>{const o=run.online.snapshot.orders.find(o=>o.order_id===el.dataset.order);const a=run.online.assignments.find(a=>a.order_id===o.order_id && a.time_s<=currentTime);el.textContent=o.delivered_at!=null && o.delivered_at<=currentTime ? "Đã giao" : a ? "Đã phân công" : "Chờ";});
+      const v=run.online.vehicle_state.filter(v=>v.uav_id===selected && v.time_s<=currentTime).at(-1);
+      set('[data-detail="cargo"]',v ? `${v.cargo?.length ?? 0} kiện` : "—");
+    }
     set('[data-stat="total"]', run.plans.length);
     set('[data-stat="active"]', states.filter((s) => s.moving).length);
     set('[data-stat="idle"]', states.filter((s) => !s.moving).length);
@@ -253,7 +262,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       const s = state(run.plans.find((p) => p.uav_id === selected));
       for (const [key, value] of Object.entries({
         status: s.status,
-        remaining: s.complete
+        remaining: run.live ? "Live · không dự đoán" : s.complete
           ? "Delivered"
           : s.waiting
             ? "Awaiting dispatch"
@@ -297,7 +306,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   }
   viewer.clock.onTick.addEventListener((clock) => {
     currentTime = C.JulianDate.secondsDifference(clock.currentTime, start);
-    const stamp =
+    const stamp = run.live ? Math.floor(currentTime) :
       currentTime >= run.metrics.duration_s - 1e-6
         ? "ended"
         : Math.floor(currentTime);

@@ -101,3 +101,18 @@ test('thin source roofs are retained and approach shafts never cut diagonally th
     assert.equal(network.adj.get('pad:'+p.id)[0].kind,'approach');
   }
 });
+
+test('core artifact and dashboard replay share the exact campus graph', async () => {
+  const graph=read('web/assets/campus/network.json');
+  const replay=read('web/data/campus-example.json');
+  assert.equal(graph.sha256,replay.config.campus.sha256);
+  assert.equal(graph.edges.length,network.edges.length);
+  assert.equal(Object.keys(graph.nodes).length,network.nodes.size);
+  for(const [a,b] of graph.edges) assert.ok(Math.hypot(...graph.nodes[a].map((v,i)=>v-graph.nodes[b][i]))>0);
+  const {campusReplay}=await import('../../web/data/campusReplay.js');
+  const {flightState}=await import('../../web/data/demoPresentation.js');
+  const run=campusReplay(replay);
+  assert.equal(run.plans.length,4);
+  assert.equal(flightState(run,run.plans[0],0).progress,0);
+  assert.equal(flightState(run,run.plans[0],run.metrics.duration_s).progress,100);
+});

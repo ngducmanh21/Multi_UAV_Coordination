@@ -1,3 +1,4 @@
+import {addSharedCampus} from "../layers/campus/SharedCampus.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { validateOnlineReplay } from "../data/onlineContract.js";
@@ -22,6 +23,7 @@ let base = "",
   replay = null,
   lastSequence = -1,
   formRun = null;
+let sharedCampus = null, campusLoad = 0;
 $("backend").value = location.pathname.startsWith("/app/")
   ? location.origin
   : "";
@@ -68,11 +70,14 @@ function drawMap(state) {
   if (!viewer) viewer = createSceneViewer(C);
   if (mapRun !== state.run_id) {
     mapRun = state.run_id;
+    sharedCampus?.dispose(); sharedCampus=null;
+    const load = ++campusLoad;
     viewer.entities.removeAll();
     entities.clear();
     const frame = createLocalFrame(C, state.scenario.origin.lon_lat_height);
     world = frame.world;
-    for (const [id, pos] of Object.entries(state.scenario.nodes))
+    if(state.scenario.campus) addSharedCampus(C,viewer,state.scenario,world,{routes:false}).then(layer=>{if(load!==campusLoad)layer.dispose();else sharedCampus=layer;}).catch(e=>say(e.message));
+    for (const [id, pos] of Object.entries(state.scenario.nodes).filter(()=>!state.scenario.campus))
       viewer.entities.add({
         id: "node-" + id,
         position: world(pos),
@@ -91,13 +96,14 @@ function drawMap(state) {
             world(state.scenario.nodes[a]),
             world(state.scenario.nodes[b]),
           ],
-          width: 3,
+          arcType:C.ArcType.NONE,
+          width: state.scenario.campus ? 1 : 3,
           material: C.Color.fromCssColorString("#a4c8eb"),
         },
       });
     viewer.camera.lookAt(
-      world([60, 60, 20]),
-      new C.HeadingPitchRange(0, C.Math.toRadians(-55), 330),
+      world(state.scenario.campus ? [0,0,20] : [60, 60, 20]),
+      new C.HeadingPitchRange(0, C.Math.toRadians(-55), state.scenario.campus ? 1000 : 330),
     );
   }
   for (const [a, b] of state.scenario.edges) {
@@ -115,14 +121,14 @@ function drawMap(state) {
     if (!entity) {
       entity = viewer.entities.add({
         id: v.uav_id,
-        point: {
+        ...(state.scenario.campus ? {model:{uri:"assets/campus/uav.glb"},orientation:C.Transforms.headingPitchRollQuaternion(world([0,0,0]),new C.HeadingPitchRoll())} : {point: {
           pixelSize: 14,
           color: [C.Color.CYAN, C.Color.ORANGE, C.Color.LIME, C.Color.VIOLET][
             i % 4
           ],
           outlineWidth: 2,
           outlineColor: C.Color.WHITE,
-        },
+        }}),
         label: {
           text: v.uav_id,
           font: "12px sans-serif",
@@ -135,7 +141,7 @@ function drawMap(state) {
     const previous = entity.position?.getValue(C.JulianDate.now());
     const started = performance.now();
     entity.position =
-      !replay && state.control_state === "running" && previous
+      !state.scenario.campus && !replay && state.control_state === "running" && previous
         ? new C.CallbackPositionProperty(
             (_time, result) =>
               C.Cartesian3.lerp(
@@ -154,6 +160,7 @@ function render(state) {
     current = null;
     ((lastSequence = -1), (formRun = null));
     mapRun = null;
+    sharedCampus?.dispose(); sharedCampus=null; campusLoad++;
     viewer?.entities.removeAll();
     entities.clear();
     $("run-info").textContent = "Backend đã kết nối · chưa có phiên hoạt động";
@@ -178,10 +185,10 @@ function render(state) {
   current = state;
   if (formRun !== state.run_id) {
     formRun = state.run_id;
-    $("order-goal").innerHTML = Object.keys(state.scenario.nodes)
+    $("order-goal").innerHTML = (state.scenario.campus ? state.scenario.campus.pads.map(p=>p.node) : Object.keys(state.scenario.nodes))
       .filter((n) => !state.scenario.fleet.some((v) => v.home === n))
       .map(
-        (n) => `<option ${n === "6" ? "selected" : ""}>${escape(n)}</option>`,
+        (n) => `<option value="${escape(n)}" ${n === "6" ? "selected" : ""}>${escape(state.scenario.campus?.pads.find(p=>p.node===n)?.code ?? n)}</option>`,
       )
       .join("");
     $("event-edge").innerHTML = state.scenario.edges
@@ -205,7 +212,7 @@ function render(state) {
   $("order-rows").innerHTML = state.orders
     .map(
       (o) =>
-        `<tr><td>${escape(o.order_id)}</td><td>${escape(o.goal)}</td><td>${escape(o.mass_kg)} kg</td><td>${escape(o.deadline_s)}s</td><td>${escape(o.assigned_uav ?? "—")}</td><td>${escape(labels[o.state] ?? o.state)}</td></tr>`,
+        `<tr><td>${escape(o.order_id)}</td><td>${escape(state.scenario.campus?.pads.find(p=>p.node===o.goal)?.code ?? o.goal)}</td><td>${escape(o.mass_kg)} kg</td><td>${escape(o.deadline_s)}s</td><td>${escape(o.assigned_uav ?? "—")}</td><td>${escape(labels[o.state] ?? o.state)}</td></tr>`,
     )
     .join("");
   $("order-summary").textContent =
@@ -237,7 +244,7 @@ function render(state) {
       .map((e) => `T+${e.time_s}s · ${e.event_type}: ${e.message}`)
       .join("\n") || "Chưa có sự kiện.";
   $("decision-note").textContent =
-    "Hành động 0 = WAIT; 1–4 là slot cạnh kề theo ID node tăng dần. Policy học là checkpoint thử nghiệm, chưa chứng minh tốt hơn heuristic.";
+    `Hành động 0 = WAIT; 1–${(state.scenario.action_size ?? 5)-1} là slot cạnh kề theo ID node tăng dần. ${state.scenario.campus ? "Campus dùng heuristic đặt chỗ; checkpoint grid không tương thích." : "Policy học là checkpoint thử nghiệm."}`;
   drawMap(state);
   controls(Boolean(socket && socket.readyState === WebSocket.OPEN));
 }
@@ -265,7 +272,8 @@ function connectStream(myGeneration) {
     setTimeout(async () => {
       if (myGeneration !== generation) return;
       try {
-        render(await request("/api/snapshot"));
+        restrictCampusPolicy();
+    render(await request("/api/snapshot"));
         connectStream(myGeneration);
       } catch (error) {
         say(error.message + " · Bấm Kết nối để thử lại.");
@@ -304,6 +312,7 @@ $("connect").onclick = async () => {
             : " · thử nghiệm"
           : " · chưa có checkpoint");
     }
+    restrictCampusPolicy();
     render(await request("/api/snapshot"));
     connectStream(generation);
     say("Đã lấy trạng thái backend. Tải lại trang không tạo phiên mới.");
@@ -322,6 +331,7 @@ $("create").onclick = async () => {
         orders: Number($("orders").value),
         uavs: Number($("uavs").value),
         map_id: $("map-id").value,
+        horizon_s: $("map-id").value === "utc-campus" ? 1200 : 240,
         dispatcher: $("dispatcher").value,
         policy: $("policy").value,
       }),
@@ -424,7 +434,7 @@ function openReplay(data) {
   controls(false);
 }
 for (const [id, file] of [
-  ["example-replay", "online-example.json"],
+  ["example-replay", "campus-example.json"],
   ["learned-replay", "learned-example.json"],
 ]) {
   $(id).onclick = async () => {
@@ -534,3 +544,16 @@ $("restore-run").onclick = async () => {
     say(error.message);
   }
 };
+
+function restrictCampusPolicy() {
+  const campus = $("map-id").value === "utc-campus";
+  for (const option of $("policy").options) {
+    if (option.value !== "heuristic") {
+      option.dataset.unavailable ??= String(option.disabled);
+      option.disabled = campus || option.dataset.unavailable === "true";
+    }
+  }
+  if (campus) $("policy").value = "heuristic";
+}
+$("map-id").addEventListener("change", restrictCampusPolicy);
+restrictCampusPolicy();
