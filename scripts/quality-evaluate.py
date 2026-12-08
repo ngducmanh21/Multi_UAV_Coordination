@@ -35,14 +35,31 @@ def main():
     p.add_argument("--seed-count", type=int, default=50)
     p.add_argument("--uavs", type=int, default=4)
     p.add_argument("--map-id", default="grid", choices=["grid", "detour"])
+    p.add_argument("--history-features", action="store_true")
     args = p.parse_args()
     if args.seed_count < 1 or args.output.exists():
         raise ValueError("Use positive seed count and a new report path")
     torch.set_num_threads(1)
-    model, checkpoint = load_policy(args.checkpoint)
+    env_options = {}
+    if args.history_features:
+        from core.online.learning import Policy
+        from core.online.history_features import HistoryEnv, HISTORY_VERSION
+        from core.online.environment import ENGINE_VERSION
+
+        checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+        if (
+            checkpoint["observation_version"] != HISTORY_VERSION
+            or checkpoint["training_config"]["engine_version"] != ENGINE_VERSION
+        ):
+            raise ValueError("Experimental checkpoint version mismatch")
+        model = Policy(**checkpoint["spec"]).eval()
+        model.load_state_dict(checkpoint["state_dict"])
+        env_options["env_factory"] = HistoryEnv
+    else:
+        model, checkpoint = load_policy(args.checkpoint)
     report = {
         "checkpoint_sha256": hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
-        "update": checkpoint["update"],
+        "update": checkpoint.get("update"),
         "config": {
             k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
         },
@@ -57,6 +74,7 @@ def main():
             dynamic=dynamic,
             uavs=args.uavs,
             map_id=args.map_id,
+            **env_options,
         )
         summary = summarize(rows)
         summary["target_met"] = (

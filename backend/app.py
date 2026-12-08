@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from core.online.environment import CorridorEnv, scenario, OBS_VERSION, ENGINE_VERSION
 from backend.storage import FileStore, PostgresStore
+from core.online.history_features import environment_for_observation
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path(os.environ.get("UAV_STORE", ROOT / "runs/service"))
@@ -136,7 +137,9 @@ def export_run():
         policy_decisions=[
             dict(
                 d,
-                observation_version=OBS_VERSION,
+                observation_version=session["policy_info"].get(
+                    "observation_version", OBS_VERSION
+                ),
                 policy_version=session["policy_info"]["checkpoint_sha256"]
                 or "reservation-beam-v1",
             )
@@ -176,7 +179,10 @@ def restore_data(data):
         raise ValueError(
             "Engine version changed; keep this run as replay and create a new run"
         )
-    env = CorridorEnv(data["config"])
+    env = environment_for_observation(
+        data["config"],
+        data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
+    )
     env.__dict__.update(data["engine"])
     env.closed = {tuple(edge) for edge in env.closed}
     orders = {o["order_id"]: o for o in env.orders}
@@ -191,9 +197,11 @@ def restore_data(data):
         env=env,
         model=model,
         policy_info=metadata,
-        control="ended"
-        if env.status in ("completed", "failed", "truncated", "stopped")
-        else "paused",
+        control=(
+            "ended"
+            if env.status in ("completed", "failed", "truncated", "stopped")
+            else "paused"
+        ),
         metadata=data.get("run_metadata", {}),
     )
     env._event(
@@ -277,9 +285,11 @@ async def lifespan(app):
         print("Restore unavailable:", error, flush=True)
     task = asyncio.create_task(worker())
     print(
-        "API token configured via environment"
-        if os.environ.get("UAV_API_TOKEN")
-        else f"Local API token file: {token_path}",
+        (
+            "API token configured via environment"
+            if os.environ.get("UAV_API_TOKEN")
+            else f"Local API token file: {token_path}"
+        ),
         flush=True,
     )
     yield
@@ -403,7 +413,8 @@ async def create_run(request: CreateRun):
                 409, "Stop the existing session before creating a new one"
             )
         try:
-            env = CorridorEnv(
+            model, metadata = await asyncio.to_thread(bind_policy, request.policy)
+            env = environment_for_observation(
                 scenario(
                     request.seed,
                     request.uavs,
@@ -411,9 +422,9 @@ async def create_run(request: CreateRun):
                     request.horizon_s,
                     request.map_id,
                     request.dispatcher,
-                )
+                ),
+                metadata.get("observation_version", OBS_VERSION),
             )
-            model, metadata = await asyncio.to_thread(bind_policy, request.policy)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         session = dict(
@@ -425,7 +436,7 @@ async def create_run(request: CreateRun):
             metadata={
                 "code_revision": CODE_REVISION,
                 "engine_version": ENGINE_VERSION,
-                "observation_version": OBS_VERSION,
+                "observation_version": metadata.get("observation_version", OBS_VERSION),
                 "seed": request.seed,
             },
         )

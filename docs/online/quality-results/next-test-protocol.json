@@ -1,0 +1,12 @@
+{
+  "purpose": "Independent confirmation after robust-v2; prior 60001-60050 results retained as round-one audit, not reused for acceptance",
+  "seed_start": 80001,
+  "seed_count": 100,
+  "conditions": [
+    "static",
+    "dynamic"
+  ],
+  "fixed_before_training_results": true,
+  "target_on_time_rate": 0.98,
+  "target_completed_run_rate": 0.95
+}

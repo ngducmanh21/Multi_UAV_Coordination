@@ -84,7 +84,13 @@ def tensors(observation, device="cpu"):
 
 def load_policy(path, device="cpu"):
     checkpoint = torch.load(path, map_location=device, weights_only=True)
-    if checkpoint["observation_version"] not in (OBS_VERSION, "corridor-local-v1"):
+    from .history_features import HISTORY_VERSION
+
+    if checkpoint["observation_version"] not in (
+        OBS_VERSION,
+        "corridor-local-v1",
+        HISTORY_VERSION,
+    ):
         raise ValueError("Checkpoint observation version mismatch")
     if checkpoint.get("training_config", {}).get("engine_version") != ENGINE_VERSION:
         raise ValueError(
@@ -95,14 +101,27 @@ def load_policy(path, device="cpu"):
         "obs_size",
         36 if checkpoint["observation_version"] == "corridor-local-v1" else OBS_SIZE,
     )
+    expected_size = {
+        OBS_VERSION: OBS_SIZE,
+        "corridor-local-v1": 36,
+        HISTORY_VERSION: 45,
+    }[checkpoint["observation_version"]]
+    if spec["obs_size"] != expected_size:
+        raise ValueError("Checkpoint observation size mismatch")
     model = Policy(**spec).to(device)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
+    model.observation_version = checkpoint["observation_version"]
     return model, checkpoint
 
 
 @torch.no_grad()
 def infer(model, observation, device="cpu", deterministic=True):
+    if (
+        model.spec["obs_size"] != 36
+        and len(observation["observation"][0]) != model.spec["obs_size"]
+    ):
+        raise ValueError("Policy and environment observation size mismatch")
     obs, masks, neighbors = tensors(observation, device)
     distribution, _ = model(obs[..., : model.spec["obs_size"]], masks, neighbors)
     action = distribution.logits.argmax(-1) if deterministic else distribution.sample()
@@ -119,10 +138,11 @@ def evaluate(
     map_id="grid",
     dispatcher="greedy",
     horizon=240,
+    env_factory=CorridorEnv,
 ):
     rows = []
     for seed in seeds:
-        env = CorridorEnv(
+        env = env_factory(
             scenario(
                 seed=seed,
                 orders=orders,
