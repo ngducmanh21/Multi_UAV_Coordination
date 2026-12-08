@@ -27,7 +27,10 @@ Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải
   phiên v1 trước vẫn paused; không có backend public.
 - Báo cáo và giới hạn: `docs/online/CAMPUS_STABILITY.md`, JSON trong
   `docs/online/campus-stability-results/`. Kiểm thử52 Python (có DB riêng),
-  21 JS, syntax/build/diff đạt. Phát hành được kiểm tra riêng sau commit.
+  21 JS, syntax/build/diff đạt. Code49707bb đã push main; CI48172264756
+  cả4 jobs success. Vercel `dpl_2erjSFe2wzmwTXAuMYhpmTFsPs9V` READY;
+  public replay checksum khớp, browser đã phát/dừng và hiển thị campus.
+  Backend restart revision49707bb, phiên v1 cũ vẫn paused.
 
 ## Policy học campus (2026-12-08)
 
