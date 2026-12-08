@@ -1,8 +1,22 @@
 # Trạng thái bàn giao
 
-Cập nhật: 2026-12-07. Đây là ghi nhận có thời điểm, không phải health check live.
+Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải health check live.
 
 ## Mốc code đã kiểm tra
+
+### Training nâng chất lượng (2026-12-08)
+
+- Người dùng yêu cầu tiếp tục train để đạt chất lượng cao. Đích thử nghiệm đăng ký:
+  >=98% đơn đúng hạn, >=95% phiên completed, không vi phạm khoảng cách.
+- Đang chạy Graph-MAPPO CPU, resume update 24 tới tối đa 600, 4 env × 128 rollout;
+  validation 10 seeds × tĩnh/động, giữ test cuối 60001–60050 độc lập.
+- Trạng thái có thời điểm: update 111; best validation giao 91.4%, đúng hạn 91.0%,
+  9/20 phiên completed. Chưa đạt mục tiêu, chưa thay model production.
+- Xem `docs/online/QUALITY_TRAINING.md`, log `runs/quality-20261208-training.log`;
+  artifact `runs/quality-20261208/gnn-seed1/`. Đọc log/process để xác minh còn chạy.
+- Training bổ sung chọn best trên validation tĩnh+động; `--skip-test` ngăn dùng
+  test trong quá trình điều chỉnh; `scripts/quality-evaluate.py` đánh giá model chốt.
+- 40 tests Python đã chạy: 39 đạt, 1 PostgreSQL skip do chưa đặt URL test lần này.
 
 ### Hoàn thiện local theo DOCX, corridor-4 (2026-12-07)
 

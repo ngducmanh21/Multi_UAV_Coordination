@@ -201,6 +201,9 @@ if __name__ == "__main__":
     p.add_argument("--reward-json")
     p.add_argument("--resume")
     p.add_argument("--warmstart-episodes", type=int, default=0)
+    p.add_argument("--validation-seed-count", type=int, default=3)
+    p.add_argument("--validation-dynamic", action="store_true")
+    p.add_argument("--skip-test", action="store_true")
     p.add_argument(
         "--dynamic-training", action=argparse.BooleanOptionalAction, default=True
     )

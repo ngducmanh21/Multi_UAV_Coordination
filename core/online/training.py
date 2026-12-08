@@ -86,6 +86,11 @@ def train(args):
         for v in reward.values()
     ):
         raise ValueError("Invalid reward weights")
+    validation_seeds = list(
+        range(10001, 10001 + getattr(args, "validation_seed_count", 3))
+    )
+    if not validation_seeds:
+        raise ValueError("Validation requires at least one seed")
     metadata = dict(
         vars(args),
         commit=commit,
@@ -94,7 +99,7 @@ def train(args):
         reward_version="delivery-progress-deadlock-v2",
         reward=reward,
         torch_version=str(torch.__version__),
-        validation_seeds=[10001, 10002, 10003],
+        validation_seeds=validation_seeds,
         test_seeds=[40001, 40002, 40003],
         development_seeds=[20001, 20002, 20003],
         source_sha256={
@@ -139,6 +144,35 @@ def train(args):
             json.dumps(metadata, indent=2), encoding="utf-8"
         )
         print(json.dumps({"warmstart": warmstart}), flush=True)
+
+    def validate(policy):
+        rows = []
+        for dynamic in (
+            (False, True) if getattr(args, "validation_dynamic", False) else (False,)
+        ):
+            rows.extend(
+                evaluate(
+                    policy,
+                    validation_seeds,
+                    args.orders,
+                    dynamic=dynamic,
+                    device=args.device,
+                    uavs=args.uavs,
+                    map_id=args.map_id,
+                    dispatcher=args.dispatcher,
+                    horizon=args.horizon,
+                )
+            )
+        return rows
+
+    def validation_score(rows):
+        # Rank only on validation, reward completed missions as well as parcels.
+        return float(np.mean([r["completion_rate"] for r in rows])) + (
+            0.1 * float(np.mean([r["status"] == "completed" for r in rows]))
+            if getattr(args, "validation_dynamic", False)
+            else 0.0
+        )
+
     pool, stage = None, None
     start, best = time.perf_counter(), -float("inf")
     if args.resume:
@@ -151,19 +185,13 @@ def train(args):
         incumbent, incumbent_checkpoint = load_policy(incumbent_path, args.device)
         if incumbent.spec != model.spec:
             raise ValueError("Best checkpoint architecture mismatch")
-        incumbent_rows = evaluate(
-            incumbent,
-            [10001, 10002, 10003],
-            args.orders,
-            device=args.device,
-            uavs=args.uavs,
-            map_id=args.map_id,
-            dispatcher=args.dispatcher,
-            horizon=args.horizon,
-        )
-        best = float(np.mean([r["completion_rate"] for r in incumbent_rows]))
+        incumbent_rows = validate(incumbent)
+        best = validation_score(incumbent_rows)
         incumbent_checkpoint["validation_score"] = best
         atomic_checkpoint(incumbent_checkpoint, out / "best.pt")
+        (out / "best-validation.json").write_text(
+            json.dumps(incumbent_rows, indent=2), encoding="utf-8"
+        )
     starting_steps = steps
     event_count = previous.get("training_events_applied", 0) if args.resume else 0
     fields = [
@@ -318,24 +346,11 @@ def train(args):
                         nn.utils.clip_grad_norm_(model.parameters(), 0.5)
                         optimizer.step()
                 validation = (
-                    evaluate(
-                        model,
-                        [10001, 10002, 10003],
-                        args.orders,
-                        device=args.device,
-                        uavs=args.uavs,
-                        map_id=args.map_id,
-                        dispatcher=args.dispatcher,
-                        horizon=args.horizon,
-                    )
+                    validate(model)
                     if (update + 1) % args.eval_every == 0 or update == args.updates - 1
                     else []
                 )
-                score = (
-                    float(np.mean([r["completion_rate"] for r in validation]))
-                    if validation
-                    else None
-                )
+                score = validation_score(validation) if validation else None
                 checkpoint = dict(
                     state_dict=model.state_dict(),
                     optimizer=optimizer.state_dict(),
@@ -355,6 +370,9 @@ def train(args):
                 if score is not None and score > best:
                     best = score
                     atomic_checkpoint(checkpoint, out / "best.pt")
+                    (out / "best-validation.json").write_text(
+                        json.dumps(validation, indent=2), encoding="utf-8"
+                    )
                 row = dict(
                     update=update + 1,
                     env_steps=steps,
@@ -371,7 +389,11 @@ def train(args):
                         if str(args.device).startswith("cuda")
                         else 0
                     ),
-                    validation_completion=score,
+                    validation_completion=(
+                        float(np.mean([r["completion_rate"] for r in validation]))
+                        if validation
+                        else None
+                    ),
                     training_events_applied=event_count,
                     validation_intervention=(
                         float(np.mean([r["intervention_rate"] for r in validation]))
@@ -385,6 +407,8 @@ def train(args):
     finally:
         if pool:
             pool.close()
+    if getattr(args, "skip_test", False):
+        return
     selected, _ = load_policy(out / "best.pt", args.device)
     report = {
         "checkpoint_sha256": hashlib.sha256((out / "best.pt").read_bytes()).hexdigest(),
