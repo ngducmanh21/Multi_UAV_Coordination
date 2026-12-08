@@ -11,7 +11,7 @@ Không gán các công trình mới hoặc vùng cấm bay thành dữ liệu th
   kho vận, ký túc xá, thư viện, nhà thi đấu, xưởng và trạm năng lượng.
 - 78 vật cản bổ sung: 72 cây, 2 cột, 2 cần cẩu, 2 bồn kỹ thuật.
 - 400 hộp bao geometry nguồn được trích từ Blender; 3 vùng cấm bay giả lập.
-- 15 điểm tiếp cận giao nhận, gồm một trung tâm điều phối.
+- 23 bãi đỗ cố định dưới đất, gồm một trung tâm điều phối.
 
 Chiều cao H là `max.z - min.z`; cao độ mái Z là `max.z` so với gốc model.
 Ví dụ A1 H=18.7 m, A8 H=42.0 m, Giảng đường H=81.1 m / mái Z=83.6 m.
@@ -20,7 +20,7 @@ Một đơn vị model được dùng như một mét mô phỏng, chưa đối 
 
 ## Mạng hành lang
 
-2.031 nút, 3.959 cạnh hai chiều; ba tầng 35/65/105 m và các đoạn đổi tầng.
+2.047 nút, 3.999 cạnh hai chiều; ba tầng 35/65/105 m và các đoạn đổi tầng.
 Hành lang rộng 6 m. Kiểm tra đường tâm liên tục với hộp bao mở rộng 6 m
 (3 m nửa bề rộng + 3 m đệm). Bao công trình mới gồm cả thiết bị trên mái.
 Các proxy nguồn là hộp bảo thủ, không phải collision mesh tam giác chính xác.
@@ -30,10 +30,15 @@ Tìm đường Dijkstra theo thời gian, tốc độ quy ước ngang 8 m/s và
 3 m/s. Không quá cảnh qua điểm giao không liên quan. Đóng một cạnh sẽ tính
 lại tuyến; khi mất kết nối sẽ báo không có tuyến, không nối thẳng qua vật cản.
 
-Ví dụ mặc định: Trung tâm y tế → Tòa A / A1, khoảng 313 m, 18 chặng,
-cao độ tối đa 35 m, 41 s theo tốc độ quy ước. Tuyến tới Giảng đường dùng
-tầng 105 m. Điểm giao là điểm tiếp cận trên mái hoặc bên ngoài vùng cấm,
-chưa mô phỏng hạ cánh, trao hàng, pin, gió hay tương tác nhiều UAV.
+Ví dụ mặc định: Trung tâm y tế → Tòa A / A1, khoảng 326 m, 15 chặng,
+cao độ tối đa 35 m, 54 s theo tốc độ quy ước. Các điểm giao đều ở dưới đất, kể cả tòa cao. Bãi 8 × 8 m có chữ H,
+mã P và quan hệ building_id; vị trí cố định trong airspace.json, không đổi
+khi chọn tuyến hoặc tải lại. Cao độ nền đo bằng raycast xuống geometry GLB
+ở tâm và tám điểm trên footprint; mặt bãi cao hơn nền tối đa 0.12 m.
+Tâm UAV khi đậu = mặt bãi + 0.55 m, đáy thân hàng tiếp xúc nền bãi.
+Ngoại lệ tiếp xúc nền chỉ áp dụng cho Plane mặt đất nguồn tại đúng trục bãi;
+công trình, vật cản, vùng cấm vẫn bắt buộc tránh. Chưa mô phỏng trao hàng,
+pin, gió hoặc quản lý chiếm chỗ đa UAV.
 Đây là thiết kế không phận và chuyến minh họa, chưa nối mạng này vào engine
 Graph-MAPPO/corridor-4 và không phải kết quả policy học hoặc chứng nhận bay.
 
@@ -89,3 +94,15 @@ Kiểm tra độc lập import chính hai GLB phát hành, dựng BVH 1.001.310 
 hoặc chứng nhận an toàn. Báo cáo: `docs/data/campus-geometry-audit.json`.
 Tái tạo: `node scripts/check-campus-network.mjs --export`, sau đó Blender
 `--background --disable-autoexec --python-exit-code 1 --python scripts/audit-campus-geometry.py`.
+
+## Bãi đỗ dưới đất, v3
+
+Chạy `build-campus-airspace.py` rồi Blender `--python scripts/build-campus-stands.py`
+để đo nền và xuất `stands.glb`. Luôn chạy bước đo nền sau khi sinh layout.
+Tab Khu vực → chọn tòa → Xem bãi đỗ; tên điểm lấy/giao gồm mã P.
+Bản v3 có 23 bãi, toàn bộ 506 cặp giao nhận có tuyến; kiểm tra chặng cuối
+thẳng đứng, đúng XY bãi và đúng cao độ thân khi đậu. BVH của cả ba GLB:
+1.010.532 tam giác, 107.505 tia, 0 giao cắt. Với trục hạ cánh dùng chín tia
+lệch ngang, không dùng offset âm theo Z xuyên nền có chủ đích. Các đoạn
+bay còn lại kiểm tra 27 tia như v2. Báo cáo JSON đã cập nhật cho v3.
+Số liệu v2 ở mục lịch sử phía trên không phải báo cáo v3.

@@ -1,5 +1,5 @@
 {
-  "version": "campus-airspace-2",
+  "version": "campus-airspace-3",
   "name": "UTC · Không phận giao hàng mở rộng",
   "units": "simulation metres",
   "georeferenced": false,
@@ -17,6 +17,9 @@
       135
     ]
   },
+  "ground_support_ids": [
+    "source-222"
+  ],
   "clearance_m": 6,
   "corridor_width_m": 6,
   "levels": [
@@ -1772,183 +1775,417 @@
   "pads": [
     {
       "id": "hub",
+      "code": "P-HUB",
       "name": "Trung tâm điều phối",
       "position": [
-        -165.0,
-        0.0,
-        26
+        -165,
+        25,
+        0.17000000000000004
       ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
       "building_id": "hub",
       "role": "center",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
     },
     {
       "id": "medical",
+      "code": "P-MEDICAL",
       "name": "Trung tâm y tế",
       "position": [
-        -185.0,
-        -110.0,
-        32
+        -185,
+        -85,
+        0.17000000000000004
       ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
       "building_id": "medical",
       "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "a1",
-      "name": "Tòa A · Nhà A1",
-      "position": [
-        -37.4362096786499,
-        59.0394287109375,
-        27.798534393310547
-      ],
-      "building_id": "a1",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "a4",
-      "name": "Nhà A4",
-      "position": [
-        62.431549072265625,
-        -15.540252923965454,
-        31.19577980041504
-      ],
-      "building_id": "a4",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "a8",
-      "name": "Nhà A8",
-      "position": [
-        -67.56113052368164,
-        61.65439796447754,
-        52.61640548706055
-      ],
-      "building_id": "a8",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "giang_duong",
-      "name": "Giảng đường",
-      "position": [
-        71.7148208618164,
-        25.019160270690918,
-        91.63817596435547
-      ],
-      "building_id": "giang_duong",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "toa15tang_2",
-      "name": "Tòa 15 tầng",
-      "position": [
-        -6.040333032608032,
-        50.948158264160156,
-        69.41690826416016
-      ],
-      "building_id": "toa15tang_2",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
     },
     {
       "id": "b",
+      "code": "P-B",
       "name": "Tòa B · Công nghệ",
       "position": [
-        175.0,
-        -105.0,
-        68
+        175,
+        -80,
+        0.17000000000000004
       ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
       "building_id": "b",
       "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "c",
-      "name": "Tòa C · Đào tạo",
-      "position": [
-        175.0,
-        -195.0,
-        82
-      ],
-      "building_id": "c",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "logistics",
-      "name": "Kho vận phía bắc",
-      "position": [
-        -180.0,
-        120.0,
-        22
-      ],
-      "building_id": "logistics",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "dorm",
-      "name": "Ký túc xá phía đông",
-      "position": [
-        165.0,
-        130.0,
-        54
-      ],
-      "building_id": "dorm",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "library",
-      "name": "Thư viện mở rộng",
-      "position": [
-        -45.0,
-        -195.0,
-        28
-      ],
-      "building_id": "library",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "sports",
-      "name": "Nhà thi đấu",
-      "position": [
-        65.0,
-        -195.0,
-        20
-      ],
-      "building_id": "sports",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
-    },
-    {
-      "id": "tech",
-      "name": "Xưởng kỹ thuật",
-      "position": [
-        -180.0,
-        -200.0,
-        46
-      ],
-      "building_id": "tech",
-      "role": "delivery",
-      "description": "Điểm tiếp cận giao nhận, cách mái 8–10 m mô phỏng."
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
     },
     {
       "id": "research",
+      "code": "P-RESEARCH",
       "name": "Khu nghiên cứu",
       "position": [
-        135,
-        15,
-        12
+        185,
+        50,
+        0.17000000000000004
       ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
       "building_id": "research",
       "role": "delivery",
-      "description": "Trạm nhận hàng bên ngoài vùng cấm bay."
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "logistics",
+      "code": "P-LOGISTICS",
+      "name": "Kho vận phía bắc",
+      "position": [
+        -180,
+        145,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "logistics",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "dorm",
+      "code": "P-DORM",
+      "name": "Ký túc xá phía đông",
+      "position": [
+        135,
+        130,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "dorm",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "library",
+      "code": "P-LIBRARY",
+      "name": "Thư viện mở rộng",
+      "position": [
+        -45,
+        -170,
+        0.7200030517578125
+      ],
+      "surface_z": 0.1700030517578125,
+      "ground_z": 0.0500030517578125,
+      "building_id": "library",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "sports",
+      "code": "P-SPORTS",
+      "name": "Nhà thi đấu",
+      "position": [
+        65,
+        -170,
+        0.7200030517578125
+      ],
+      "surface_z": 0.1700030517578125,
+      "ground_z": 0.0500030517578125,
+      "building_id": "sports",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "tech",
+      "code": "P-TECH",
+      "name": "Xưởng kỹ thuật",
+      "position": [
+        -180,
+        -175,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "tech",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "energy",
+      "code": "P-ENERGY",
+      "name": "Trạm năng lượng",
+      "position": [
+        250,
+        95,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "energy",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "c",
+      "code": "P-C",
+      "name": "Tòa C · Đào tạo",
+      "position": [
+        175,
+        -170,
+        0.7200030517578125
+      ],
+      "surface_z": 0.1700030517578125,
+      "ground_z": 0.0500030517578125,
+      "building_id": "c",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "nha_de_xe",
+      "code": "P-NHA-DE-XE",
+      "name": "Nhà để xe",
+      "position": [
+        25,
+        140,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "nha_de_xe",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "a9",
+      "code": "P-A9",
+      "name": "Nhà A9",
+      "position": [
+        -60,
+        -30,
+        0.6700152587890625
+      ],
+      "surface_z": 0.1200152587890625,
+      "ground_z": 1.52587890625e-05,
+      "building_id": "a9",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -1.52587890625e-05
+    },
+    {
+      "id": "giang_duong",
+      "code": "P-GIANG-DUONG",
+      "name": "Giảng đường",
+      "position": [
+        45,
+        25,
+        0.6700152587890625
+      ],
+      "surface_z": 0.1200152587890625,
+      "ground_z": 1.52587890625e-05,
+      "building_id": "giang_duong",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "a4",
+      "code": "P-A4",
+      "name": "Nhà A4",
+      "position": [
+        45,
+        5,
+        0.6700152587890625
+      ],
+      "surface_z": 0.1200152587890625,
+      "ground_z": 1.52587890625e-05,
+      "building_id": "a4",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "hoi_truong",
+      "code": "P-HOI-TRUONG",
+      "name": "Hội trường",
+      "position": [
+        -20,
+        -5,
+        4.6811083984375
+      ],
+      "surface_z": 4.1311083984375,
+      "ground_z": 4.0111083984375,
+      "building_id": "hoi_truong",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "a10",
+      "code": "P-A10",
+      "name": "Nhà A10",
+      "position": [
+        35,
+        -40,
+        4.681093139648437
+      ],
+      "surface_z": 4.131093139648438,
+      "ground_z": 4.0110931396484375,
+      "building_id": "a10",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "tennis_volley",
+      "code": "P-TENNIS-VOLLEY",
+      "name": "Sân thể thao",
+      "position": [
+        -45,
+        -110,
+        0.6700152587890625
+      ],
+      "surface_z": 0.1200152587890625,
+      "ground_z": 1.52587890625e-05,
+      "building_id": "tennis_volley",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "toa15tang_2",
+      "code": "P-TOA15TANG-2",
+      "name": "Tòa 15 tầng",
+      "position": [
+        15,
+        50,
+        4.681093139648437
+      ],
+      "surface_z": 4.131093139648438,
+      "ground_z": 4.0110931396484375,
+      "building_id": "toa15tang_2",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "gate",
+      "code": "P-GATE",
+      "name": "Cổng trường",
+      "position": [
+        -20,
+        140,
+        0.17000000000000004
+      ],
+      "surface_z": -0.38,
+      "ground_z": -0.5,
+      "building_id": "gate",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -0.5
+    },
+    {
+      "id": "a8",
+      "code": "P-A8",
+      "name": "Nhà A8",
+      "position": [
+        -70,
+        35,
+        0.6700152587890625
+      ],
+      "surface_z": 0.1200152587890625,
+      "ground_z": 1.52587890625e-05,
+      "building_id": "a8",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -1.52587890625e-05
+    },
+    {
+      "id": "a1",
+      "code": "P-A1",
+      "name": "Tòa A · Nhà A1",
+      "position": [
+        -20,
+        15,
+        4.6811083984375
+      ],
+      "surface_z": 4.1311083984375,
+      "ground_z": 4.0111083984375,
+      "building_id": "a1",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": 0.0
+    },
+    {
+      "id": "nha_de_xe_2",
+      "code": "P-NHA-DE-XE-2",
+      "name": "Nhà để xe 2",
+      "position": [
+        -65,
+        110,
+        4.6811083984375
+      ],
+      "surface_z": 4.1311083984375,
+      "ground_z": 4.0111083984375,
+      "building_id": "nha_de_xe_2",
+      "role": "delivery",
+      "stand_size_m": 8,
+      "uav_center_offset_m": 0.55,
+      "description": "Bãi đỗ cố định dưới đất; tiếp cận và hạ cánh theo trục đứng.",
+      "ground_min_z": -1.52587890625e-05
     }
   ],
   "grid": {

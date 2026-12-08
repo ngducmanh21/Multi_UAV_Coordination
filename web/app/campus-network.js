@@ -30,10 +30,14 @@ export function buildNetwork(layout, source) {
     ...layout.obstacles,
   ];
   const restrictions = [...solids, ...layout.no_fly_zones];
-  const clear = (a, b) =>
-    !restrictions.some((box) =>
-      segmentIntersectsBox(a, b, box, layout.clearance_m),
-    );
+  const clear = (a, b) => {
+    // Contact with model ground is allowed only along a stand's own vertical shaft.
+    const landing = layout.pads.find(p => Math.abs(a[0]-p.position[0])<1e-6 && Math.abs(b[0]-p.position[0])<1e-6 && Math.abs(a[1]-p.position[1])<1e-6 && Math.abs(b[1]-p.position[1])<1e-6 && Math.min(a[2],b[2])>=p.position[2]-1e-6);
+    return !restrictions.some(box => {
+      if (landing && layout.ground_support_ids?.includes(box.id)) return false;
+      return segmentIntersectsBox(a,b,box,layout.clearance_m);
+    });
+  };
   const nodes = new Map(),
     edges = [],
     adj = new Map();

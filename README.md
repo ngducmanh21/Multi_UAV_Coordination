@@ -5,7 +5,7 @@
 **Campus 3D từ model nguồn của trường:** mở `/campus.html` hoặc mục Campus 3D
 trên dashboard. [Nguồn dữ liệu và cách build model](docs/data/CAMPUS_3D.md).
 [Bản mở rộng và mạng hành lang](docs/data/CAMPUS_AIRSPACE.md): 23 khối chức năng,
-15 điểm giao, 78 vật cản mới, 3 vùng cấm, các tầng bay 35/65/105 m mô phỏng.
+23 bãi đỗ dưới đất, 78 vật cản mới, 3 vùng cấm, các tầng bay 35/65/105 m mô phỏng.
 
 **Dành cho phiên làm việc mới:** đọc [AGENTS.md](AGENTS.md),
 [instructions](docs/project/INSTRUCTIONS.md), [rules](docs/project/RULES.md)

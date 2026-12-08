@@ -110,7 +110,7 @@ async function start() {
   $("load-detail").textContent =
     `Mô hình nguồn ${(metadata.glb_bytes / 1048576).toFixed(1)} MB + khu mở rộng`;
   const models = await Promise.all(
-    ["utc-campus.glb", "extension.glb"].map((url) =>
+    ["utc-campus.glb", "extension.glb", "stands.glb"].map((url) =>
       C.Model.fromGltfAsync({
         ...campusModelAxes(C),
         url: "assets/campus/" + url,
@@ -193,7 +193,8 @@ async function start() {
     title.textContent = b.name;
     detail.append(title);
     const body = document.createElement("div");
-    body.textContent = `${b.height.toFixed(1)} m chiều cao · đỉnh mái Z=${b.max[2].toFixed(1)} m. ${b.provenance === "source-geometry" ? "Đo từ geometry nguồn, chưa khảo sát." : `Khu bổ sung giả lập · ${b.floors} tầng thiết kế.`}`;
+    const stand = layout.pads.find(p=>p.building_id===b.id);
+    body.textContent = `${stand ? `Bãi đỗ ${stand.code} · dưới đất · X=${stand.position[0]}, Y=${stand.position[1]}, mặt bãi Z=${stand.surface_z.toFixed(2)} m. ` : ""}${b.height.toFixed(1)} m chiều cao · đỉnh mái Z=${b.max[2].toFixed(1)} m. ${b.provenance === "source-geometry" ? "Đo từ geometry nguồn, chưa khảo sát." : `Khu bổ sung giả lập · ${b.floors} tầng thiết kế.`}`;
     detail.append(body);
     const pad = layout.pads.find((p) => p.building_id === b.id);
     if (pad) {
@@ -207,6 +208,11 @@ async function start() {
         updateRoute();
       };
       detail.append(action);
+      const viewStand = document.createElement("button");
+      viewStand.className = "text-button";
+      viewStand.textContent = `Xem bãi đỗ ${pad.code} ↗`;
+      viewStand.onclick = () => { focus(pad.position,35); pitch=-65; fly(); };
+      detail.append(viewStand);
     }
     selectedBox.position = world(b.min.map((v, i) => (v + b.max[i]) / 2));
     selectedBox.orientation = C.Transforms.headingPitchRollQuaternion(
@@ -318,7 +324,8 @@ async function start() {
   for (const p of layout.pads) {
     const isHub = p.id === "hub";
     viewer.entities.add({
-      position: world(p.position),
+      position: world([p.position[0],p.position[1],p.surface_z]),
+      buildingId: p.building_id,
       point: {
         pixelSize: isHub ? 12 : 7,
         color: color(isHub ? "#e8bb63" : "#edf7d8"),
@@ -326,13 +333,14 @@ async function start() {
         outlineWidth: 2,
       },
       label: {
-        text: "",
+        text: p.code,
         font: "11px sans-serif",
         fillColor: color("#345f49"),
         showBackground: true,
         backgroundColor: C.Color.WHITE.withAlpha(0.9),
         pixelOffset: new C.Cartesian2(0, 18),
-        disableDepthTestDistance: Infinity,
+        disableDepthTestDistance: 0,
+        distanceDisplayCondition: new C.DistanceDisplayCondition(0, 220),
       },
     });
   }
@@ -444,7 +452,7 @@ async function start() {
     for (const p of layout.pads) {
       const option = document.createElement("option");
       option.value = p.id;
-      option.textContent = p.name;
+      option.textContent = `${p.name} · ${p.code}`;
       $(id).append(option);
     }
   $("origin").value = "medical";
@@ -484,8 +492,8 @@ async function start() {
       `${flightTime.toFixed(0)} / ${route.duration.toFixed(0)} s`;
     $("flight-state").textContent =
       flightTime >= route.duration
-        ? "Đã đến điểm tiếp cận giao hàng · kết thúc minh họa."
-        : `Minh họa 4× · Chặng ${state.leg + 1}/${route.legs.length} · Z=${state.point[2].toFixed(1)} m. Không phải kết quả model học.`;
+        ? `Đã hạ cánh tại ${layout.pads.find(p=>p.id === $("destination").value).code} · UAV đậu dưới đất.`
+        : `${flightTime === 0 ? "Đang đậu tại bãi xuất phát" : state.leg === 0 ? "Đang cất cánh thẳng đứng" : state.leg === route.legs.length-1 ? "Đang hạ cánh xuống bãi đỗ" : "Đang bay trong hành lang"} · Chặng ${state.leg + 1}/${route.legs.length} · Z=${state.point[2].toFixed(1)} m. Minh họa 4×.`;
     viewer.scene.requestRender();
   }
   $("follow-uav").onclick = () => {

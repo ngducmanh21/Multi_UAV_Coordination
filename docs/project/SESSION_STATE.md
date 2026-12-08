@@ -4,6 +4,20 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
+### Bãi đỗ mặt đất v3 (2026-12-08)
+
+- Người dùng yêu cầu hạ cánh dưới đất, mỗi tòa có điểm đậu cố định.
+- 23 bãi 8 × 8 m, mã P, chữ H, building_id và tọa độ lưu airspace.json.
+- stands.glb được dựng từ cao độ raycast geometry nguồn và extension;
+  mặt bãi = nền + 0.12 m, tâm UAV đậu cao hơn mặt bãi 0.55 m.
+- Trục cất/hạ thẳng đứng; 2047 nút / 3999 cạnh; 506 cặp điểm đều có tuyến.
+- Y tế→A1 326 m / 15 chặng / 54 s. Các tòa cao cũng giao tại bãi dưới đất.
+- Browser đã xem P-MEDICAL, chọn Xem bãi đỗ, xác nhận UAV dừng giữa H tại
+  P-A1 và thông báo đã hạ cánh. Không console error.
+- GLB audit 1,010,532 triangles / 107,505 rays / 0 hits; trục đáp chỉ offset
+  ngang để không coi tiếp xúc nền là giao cắt. Xem CAMPUS_AIRSPACE.md.
+- Chưa có quản lý chiếm chỗ bãi đa UAV; đây là tuyến minh họa đơn UAV.
+
 ### Sửa hành lang xuyên công trình (2026-12-08)
 
 - Code 6f88617 đã push main; 18 JS tests, syntax/build đều đạt.

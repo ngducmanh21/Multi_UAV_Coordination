@@ -5,7 +5,7 @@ const read = (p) =>
 const a = read("web/assets/campus/airspace.json"),
   s = read("web/assets/campus/collision-source.json");
 const n = buildNetwork(a, s);
-if (process.argv.includes('--export')) fs.writeFileSync('runs/campus-network-audit.json', JSON.stringify({edges:n.edges.map(e=>({id:e.id,a:n.nodes.get(e.a).p,b:n.nodes.get(e.b).p}))}));
+if (process.argv.includes('--export')) fs.writeFileSync('runs/campus-network-audit.json', JSON.stringify({edges:n.edges.map(e=>({id:e.id,kind:e.kind,a:n.nodes.get(e.a).p,b:n.nodes.get(e.b).p}))}));
 console.log("network", n.nodes.size, n.edges.length);
 for (const p of a.pads.filter((p) => p.id !== "hub"))
   console.log(
