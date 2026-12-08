@@ -1,5 +1,5 @@
 {
-  "version": "campus-airspace-1",
+  "version": "campus-airspace-2",
   "name": "UTC · Không phận giao hàng mở rộng",
   "units": "simulation metres",
   "georeferenced": false,
@@ -53,7 +53,7 @@
       "height": 16,
       "collision_min": [
         -183.5,
-        -15.5,
+        -19.5,
         0
       ],
       "collision_max": [
@@ -81,7 +81,7 @@
       "height": 22,
       "collision_min": [
         -208.5,
-        -124.5,
+        -128.5,
         0
       ],
       "collision_max": [
@@ -109,7 +109,7 @@
       "height": 58,
       "collision_min": [
         152.5,
-        -121.5,
+        -125.5,
         0
       ],
       "collision_max": [
@@ -137,7 +137,7 @@
       "height": 32,
       "collision_min": [
         161.5,
-        -3.5,
+        -7.5,
         0
       ],
       "collision_max": [
@@ -165,7 +165,7 @@
       "height": 12,
       "collision_min": [
         -204.5,
-        103.5,
+        99.5,
         0
       ],
       "collision_max": [
@@ -193,7 +193,7 @@
       "height": 44,
       "collision_min": [
         144.5,
-        111.5,
+        107.5,
         0
       ],
       "collision_max": [
@@ -221,7 +221,7 @@
       "height": 18,
       "collision_min": [
         -73.5,
-        -210.5,
+        -214.5,
         0
       ],
       "collision_max": [
@@ -249,7 +249,7 @@
       "height": 10,
       "collision_min": [
         37.5,
-        -210.5,
+        -214.5,
         0
       ],
       "collision_max": [
@@ -277,7 +277,7 @@
       "height": 36,
       "collision_min": [
         -197.5,
-        -213.5,
+        -217.5,
         0
       ],
       "collision_max": [
@@ -305,7 +305,7 @@
       "height": 20,
       "collision_min": [
         237.5,
-        112.5,
+        108.5,
         0
       ],
       "collision_max": [
@@ -333,7 +333,7 @@
       "height": 72,
       "collision_min": [
         158.5,
-        -210.5,
+        -214.5,
         0
       ],
       "collision_max": [
@@ -1954,29 +1954,61 @@
   "grid": {
     "x": [
       -280,
-      -225,
-      -135,
-      -90,
-      -45,
+      -260,
+      -240,
+      -220,
+      -200,
+      -180,
+      -160,
+      -140,
+      -120,
+      -100,
+      -80,
+      -60,
+      -40,
+      -20,
       0,
-      45,
-      90,
-      135,
-      225,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120,
+      140,
+      160,
+      180,
+      200,
+      220,
+      240,
+      260,
       280
     ],
     "y": [
       -245,
+      -225,
+      -205,
+      -185,
       -165,
-      -120,
-      -75,
-      -30,
+      -145,
+      -125,
+      -105,
+      -85,
+      -65,
+      -45,
+      -25,
+      -5,
       15,
-      60,
-      105,
-      150,
-      210,
-      245
+      35,
+      55,
+      75,
+      95,
+      115,
+      135,
+      155,
+      175,
+      195,
+      215,
+      235
     ]
   },
   "provenance": "Original source geometry retained. Added districts, obstacles, no-fly zones and operational routes are designed simulation content, not surveyed campus facts."

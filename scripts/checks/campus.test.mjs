@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Axis, Matrix4, Cartesian3 } from "cesium";
+import ModelUtility from "../../node_modules/@cesium/engine/Source/Scene/Model/ModelUtility.js";
+import { campusModelAxes } from "../../web/app/campus-frame.js";
 import {
   buildNetwork,
   planRoute,
@@ -11,6 +14,19 @@ const read = (p) => JSON.parse(readFileSync(p, "utf8").replace(/^\uFEFF/, ""));
 const layout = read("web/assets/campus/airspace.json"),
   source = read("web/assets/campus/collision-source.json"),
   network = buildNetwork(layout, source);
+
+test('actual Cesium axis correction aligns rendered GLB with every obstacle and pad', () => {
+  const axes=campusModelAxes({Axis});
+  const correction=ModelUtility.getAxisCorrectionMatrix(axes.upAxis,axes.forwardAxis,new Matrix4());
+  for(const p of [...layout.pads.map(p=>p.position),...source.obstacles.flatMap(b=>[b.min,b.max])]) {
+    const gltf=new Cartesian3(p[0],p[2],-p[1]);
+    const rendered=Matrix4.multiplyByPoint(correction,gltf,new Cartesian3());
+    assert.ok(Cartesian3.distance(rendered,Cartesian3.fromArray(p))<1e-8);
+  }
+  // Reproduce the original defect: the default Z-forward rotates the campus 90 degrees.
+  const old=ModelUtility.getAxisCorrectionMatrix(Axis.Y,Axis.Z,new Matrix4());
+  assert.deepEqual(Matrix4.multiplyByPoint(old,new Cartesian3(10,30,-20),new Cartesian3()),new Cartesian3(-20,10,30));
+});
 test("continuous segment collision catches crossing, tangency and clearance, not just endpoints", () => {
   const box = { min: [0, 0, 0], max: [10, 10, 10] };
   assert.equal(segmentIntersectsBox([-5, 5, 5], [15, 5, 5], box), true);
@@ -63,4 +79,19 @@ test("closing corridors reroutes or reports disconnected, never fabricates a str
     source,
   );
   assert.equal(planRoute(blocked, "medical", "a1"), null);
+});
+
+test('thin source roofs are retained and approach shafts never cut diagonally through buildings', () => {
+  const roof=source.obstacles.find(b=>b.name.includes('Plane.004_L_a8'));
+  assert.ok(roof, 'previous extractor dropped the zero-thickness A8 roof');
+  assert.equal(network.clear([roof.min[0]+10,roof.min[1]+10,40],[roof.min[0]+10,roof.min[1]+10,50]), false);
+  for(const e of network.edges) {
+    const a=network.nodes.get(e.a).p,b=network.nodes.get(e.b).p;
+    if(Math.abs(a[2]-b[2])>1e-6) assert.ok(Math.abs(a[0]-b[0])<1e-6 && Math.abs(a[1]-b[1])<1e-6,e.id);
+    if(e.kind==='corridor') assert.ok(e.length<=20.001);
+  }
+  for(const p of layout.pads) {
+    assert.equal(network.adj.get('pad:'+p.id).length,1);
+    assert.equal(network.adj.get('pad:'+p.id)[0].kind,'approach');
+  }
 });

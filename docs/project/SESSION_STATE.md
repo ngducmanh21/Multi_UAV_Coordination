@@ -4,6 +4,20 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
+### Sửa hành lang xuyên công trình (2026-12-08)
+
+- Nguyên nhân chính: Cesium Z-forward mặc định xoay GLB 90° so với planner.
+  Explicit axes Y-up/X-forward sửa cả hai model; regression dùng ma trận Cesium thật.
+- Giữ 400 mesh bao gồm mái mỏng + khối công trình nguồn; mở rộng bao mái hiên.
+- Lưới 20 m, 2031 nút / 3959 cạnh, trục đứng riêng tới từng pad. Medical→A1
+  313 m / 18 chặng / 41 s; trục tới Giảng đường lên tầng 105 m.
+- UAV 3D có depth test và camera Theo UAV; ống hành lang local thẳng.
+- GLB triangle audit: 1,001,310 triangles / 106,893 rays / 0 hits.
+  Báo cáo docs/data/campus-geometry-audit.json. Không phải swept-volume proof.
+- Browser desktop/mobile: bao vật cản trùng geometry, UAV trên mái A1,
+  tiếp cận Giảng đường, tua cuối, không overflow ngang/console error.
+- Các số liệu/bản phát hành bên dưới là lịch sử v1.
+
 ### Campus mở rộng (2026-12-08, ưu tiên hiện tại)
 
 - Đã push main commit 6760136; CI run 48077386972: cả 4 jobs success.

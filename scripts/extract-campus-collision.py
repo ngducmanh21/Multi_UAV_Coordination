@@ -12,7 +12,8 @@ for o in bpy.context.scene.objects:
  a=[min(p[i] for p in pts) for i in range(3)];b=[max(p[i] for p in pts) for i in range(3)]
  m=re.search(r'_L_(.*?)\.blend',o.name);key=m[1] if m else None
  if key in names:groups.setdefault(key,[]).append((a,b))
- if b[2]-a[2]>2 and b[0]-a[0]<180 and b[1]-a[1]<240:
+ # Keep thin roofs, signs and large elevated meshes; only ground-level geometry is excluded.
+ if b[2]>2:
   boxes.append({'id':'source-'+str(len(boxes)+1),'name':o.name,'min':a,'max':b,'group':key})
 buildings=[]
 for key,parts in groups.items():

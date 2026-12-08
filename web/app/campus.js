@@ -1,4 +1,5 @@
 import { buildNetwork, planRoute, routePosition } from "./campus-network.js";
+import { campusModelAxes } from "./campus-frame.js";
 const $ = (id) => document.getElementById(id);
 let viewer;
 async function start() {
@@ -53,6 +54,7 @@ async function start() {
       new C.Cartesian3(),
     );
   const color = (s) => C.Color.fromCssColorString(s);
+  let followUav = false;
   let target = [0, 0, 22],
     range = 1000,
     heading = 135,
@@ -69,12 +71,14 @@ async function start() {
     viewer.scene.requestRender();
   };
   const focus = (p, r = 180) => {
+    followUav = false;
     target = p;
     range = r;
     pitch = -45;
     fly();
   };
   $("overview").onclick = () => {
+    followUav = false;
     target = [0, 0, 22];
     range = 1000;
     pitch = -48;
@@ -83,6 +87,7 @@ async function start() {
     document.querySelector(".scene-title").hidden = false;
   };
   $("top-view").onclick = () => {
+    followUav = false;
     target = [0, 0, 0];
     range = 900;
     pitch = -89;
@@ -107,6 +112,7 @@ async function start() {
   const models = await Promise.all(
     ["utc-campus.glb", "extension.glb"].map((url) =>
       C.Model.fromGltfAsync({
+        ...campusModelAxes(C),
         url: "assets/campus/" + url,
         modelMatrix: frame,
         imageBasedLighting: new C.ImageBasedLighting({
@@ -395,6 +401,7 @@ async function start() {
       );
       let show =
         labelsEnabled &&
+        !(followUav && Math.hypot(...entity.localPoint.map((v,i)=>v-target[i])) < 20) &&
         !!screen &&
         C.Cartesian3.distance(
           world(entity.localPoint),
@@ -452,21 +459,9 @@ async function start() {
   const drone = viewer.entities.add({
     show: false,
     position: world([0, 0, 0]),
-    billboard: {
-      image: "assets/campus/drone.svg",
-      width: 34,
-      height: 34,
-      disableDepthTestDistance: Infinity,
-    },
-    label: {
-      text: "UAV · DEMO",
-      font: "10px sans-serif",
-      pixelOffset: new C.Cartesian2(0, -27),
-      fillColor: color("#2b5b46"),
-      showBackground: true,
-      backgroundColor: C.Color.WHITE.withAlpha(0.9),
-      disableDepthTestDistance: Infinity,
-    },
+    orientation: C.Transforms.headingPitchRollQuaternion(world([0,0,0]), new C.HeadingPitchRoll()),
+    model: { uri: 'assets/campus/uav.glb', scale: 1 },
+
   });
   function stopPlayback() {
     playing = false;
@@ -478,6 +473,12 @@ async function start() {
     const state = routePosition(route, flightTime);
     drone.position = world(state.point);
     drone.show = true;
+    if (followUav) {
+      target = state.point;
+      range = 70;
+      pitch = -65;
+      fly();
+    }
     $("flight-slider").value = flightTime;
     $("flight-time").value =
       `${flightTime.toFixed(0)} / ${route.duration.toFixed(0)} s`;
@@ -487,6 +488,11 @@ async function start() {
         : `Minh họa 4× · Chặng ${state.leg + 1}/${route.legs.length} · Z=${state.point[2].toFixed(1)} m. Không phải kết quả model học.`;
     viewer.scene.requestRender();
   }
+  $("follow-uav").onclick = () => {
+    followUav = true;
+    document.querySelector(".scene-title").hidden = true;
+    flight();
+  };
   function tick(now) {
     if (playing && route) {
       flightTime = Math.min(
@@ -605,23 +611,20 @@ async function start() {
         },
       }),
     );
-    const shape = Array.from(
-      { length: 8 },
-      (_, i) =>
-        new C.Cartesian2(
-          3 * Math.cos((i * Math.PI) / 4),
-          3 * Math.sin((i * Math.PI) / 4),
-        ),
-    );
-    routeEntities.push(
-      viewer.entities.add({
-        polylineVolume: {
-          positions,
-          shape,
-          material: color("#e9bb6d").withAlpha(0.15),
-        },
-      }),
-    );
+    // Straight local-frame cylinders, never geodesic/extruded bends that depart from the validated segments.
+    route.legs.forEach((leg, i) => {
+      const a = positions[i], b = positions[i + 1];
+      const delta = C.Cartesian3.normalize(C.Cartesian3.subtract(b,a,new C.Cartesian3()), new C.Cartesian3());
+      const axis = C.Cartesian3.cross(C.Cartesian3.UNIT_Z, delta, new C.Cartesian3());
+      const q = delta.z < -0.999999
+        ? C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X, Math.PI)
+        : C.Quaternion.normalize(new C.Quaternion(axis.x,axis.y,axis.z,1+delta.z),new C.Quaternion());
+      routeEntities.push(viewer.entities.add({
+        position: C.Cartesian3.midpoint(a,b,new C.Cartesian3()), orientation:q,
+        cylinder:{length:leg.length,topRadius:leg.width/2,bottomRadius:leg.width/2,
+          material:color(leg.kind==='approach'||leg.kind==='vertical'?'#67c5c1':'#e9bb6d').withAlpha(.17),slices:12},
+      }));
+    });
     route.points.forEach((p, i) =>
       routeEntities.push(
         viewer.entities.add({
@@ -634,7 +637,7 @@ async function start() {
           },
           label: {
             distanceDisplayCondition: new C.DistanceDisplayCondition(0, 550),
-            text: String(i + 1).padStart(2, "0"),
+            text: i === 0 || i === route.points.length - 1 ? "" : String(i + 1).padStart(2, "0"),
             font: "9px sans-serif",
             fillColor: color("#73552b"),
             showBackground: true,
@@ -675,7 +678,7 @@ async function start() {
         button = document.createElement("button"),
         close = document.createElement("button");
       button.className = "leg-focus";
-      button.textContent = `${i + 1}. Z ${route.points[i][2].toFixed(0)} → ${route.points[i + 1][2].toFixed(0)} m · ${e.length.toFixed(0)} m · rộng ${e.width} m`;
+      button.textContent = `${i + 1}. ${e.kind === 'approach' ? 'Trục tiếp cận' : e.kind === 'vertical' ? 'Đổi tầng' : 'Bay ngang'} · Z ${route.points[i][2].toFixed(0)} → ${route.points[i + 1][2].toFixed(0)} m · ${e.length.toFixed(0)} m · rộng ${e.width} m`;
       button.onclick = () =>
         focus(
           route.points[i].map((v, j) => (v + route.points[i + 1][j]) / 2),

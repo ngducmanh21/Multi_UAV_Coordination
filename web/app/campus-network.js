@@ -22,6 +22,8 @@ export function segmentIntersectsBox(a, b, box, margin = 0) {
 export function buildNetwork(layout, source) {
   const solids = [
     ...source.obstacles,
+    // Treat complete functional blocks as solids, including hollow facades and roofs.
+    ...source.buildings,
     ...layout.buildings
       .filter((b) => b.provenance === "simulation-extension")
       .map((b) => ({ ...b, min: b.collision_min, max: b.collision_max })),
@@ -74,7 +76,7 @@ export function buildNetwork(layout, source) {
         const id = `${k}:${i}:${j}`;
         link(id, `${k}:${i + 1}:${j}`);
         link(id, `${k}:${i}:${j + 1}`);
-        if (Math.abs(x) >= 135 || Math.abs(y) >= 165)
+        if (i % 3 === 0 && j % 3 === 0)
           link(id, `${k + 1}:${i}:${j}`, "vertical");
       }),
     ),
@@ -82,15 +84,25 @@ export function buildNetwork(layout, source) {
   const gridNodes = [...nodes.values()];
   for (const pad of layout.pads) {
     addNode(`pad:${pad.id}`, pad.position, -1);
-    const candidates = gridNodes
-      .filter((n) => n.p[2] >= pad.position[2] && clear(pad.position, n.p))
+    for (let k = 0; k < layout.levels.length; k++) {
+      const z = layout.levels[k].z;
+      if (z < pad.position[2]) continue;
+      const gate = [pad.position[0], pad.position[1], z];
+      if (!clear(pad.position, gate)) continue;
+      const candidates = gridNodes
+      .filter((n) => n.level === k && clear(gate, n.p))
       .sort(
         (a, b) =>
-          Math.hypot(...a.p.map((v, i) => v - pad.position[i])) -
-          Math.hypot(...b.p.map((v, i) => v - pad.position[i])),
+          Math.hypot(...a.p.map((v, i) => v - gate[i])) -
+          Math.hypot(...b.p.map((v, i) => v - gate[i])),
       );
-    for (const n of candidates.slice(0, 3))
-      link(`pad:${pad.id}`, n.id, "access");
+      if (!candidates.length) continue;
+      const id = `gate:${pad.id}:${k}`;
+      addNode(id, gate, k);
+      link(`pad:${pad.id}`, id, "approach");
+      for (const n of candidates.slice(0, 4)) link(id, n.id, "access");
+      break; // one dedicated approach shaft; upper levels use network interchanges
+    }
   }
   return { nodes, edges, adj, clear, restrictions };
 }

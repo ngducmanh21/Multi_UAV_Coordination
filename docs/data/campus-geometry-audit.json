@@ -1,0 +1,10 @@
+{
+  "glbs": [
+    "utc-campus.glb",
+    "extension.glb"
+  ],
+  "triangles": 1001310,
+  "edges": 3959,
+  "rays": 106893,
+  "hits": []
+}
