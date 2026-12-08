@@ -25,7 +25,10 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
   vẫn giữ PostgreSQL và token hiện hành. Không công khai backend/database.
 - Chi tiết và giới hạn: `docs/online/CAMPUS_INTEGRATION.md`.
 - Nghiệm thu: 45 Python tests đạt (gồm PostgreSQL DB test riêng), 19 JS tests đạt,
-  syntax/build/diff check đạt. Phát hành Git/Vercel đang thực hiện; xem mốc xác nhận bổ sung.
+  syntax/build/diff check đạt. Code 244a961 đã push main; Vercel
+  dpl_Cxk8tqEprVzpuygiKK22f4tXXn5m READY. Bổ sung giảm độ đậm mạng hành lang
+  trong Lab và kiểm tra phát hành cuối bên dưới. Desktop 1440 và mobile 390
+  không tràn ngang. Lab xác nhận WebSocket live với cùng campus, không console error.
 
 ## Mốc code đã kiểm tra
 

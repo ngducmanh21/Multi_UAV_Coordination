@@ -98,7 +98,7 @@ function drawMap(state) {
           ],
           arcType:C.ArcType.NONE,
           width: state.scenario.campus ? 1 : 3,
-          material: C.Color.fromCssColorString("#a4c8eb"),
+          material: C.Color.fromCssColorString("#a4c8eb").withAlpha(state.scenario.campus ? 0.1 : 1),
         },
       });
     viewer.camera.lookAt(
@@ -114,7 +114,7 @@ function drawMap(state) {
       "edge-" + [a, b].sort().join("-"),
     ).polyline.material = closed
       ? C.Color.RED
-      : C.Color.fromCssColorString("#a4c8eb");
+      : C.Color.fromCssColorString("#a4c8eb").withAlpha(state.scenario.campus ? 0.1 : 1);
   }
   for (const [i, v] of state.vehicles.entries()) {
     let entity = entities.get(v.uav_id);
