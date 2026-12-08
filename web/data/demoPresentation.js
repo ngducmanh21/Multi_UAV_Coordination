@@ -54,7 +54,7 @@ export function flightState(run, plan, t) {
     return {meta:null,end:run.metrics.duration_s,moving,waiting:st?.state==='waiting',complete:!run.live && data.snapshot.status==='completed' && t>=run.metrics.duration_s,
       status:labels[st?.state ?? row?.status]??row?.status??'Chờ dữ liệu',progress:assigned.length?Math.round(delivered/assigned.length*100):0,
       position:row?[row.x,row.y,row.z]:run.scenario.nodes[v.home],speed:moving?Math.hypot(...segment[3].map((x,i)=>x-segment[2][i]))/(segment[1]-segment[0]):0,
-      battery:st?Math.round(st.energy_wh/v.battery_wh*100):null,remaining:Math.max(0,run.metrics.duration_s-t),stage:row?.status==='delivery'?2:moving?1:0};
+      battery:st?Math.round(st.energy_wh/v.battery_wh*100):null,remaining:Math.max(0,Math.ceil(run.metrics.duration_s-t)),stage:row?.status==='delivery'?2:moving?1:0};
   }
   const i = run.plans.indexOf(plan),
     meta = run.preview ? demoFleet[i % 4] : null;

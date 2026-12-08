@@ -84,7 +84,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       i = run.plans.indexOf(p);
     $("#details").innerHTML =
       `<div class="detail-title"><div><small class="overline">AIRCRAFT TELEMETRY</small><h3>${icon("drone")} ${esc(selected)}<span class="model">${run.preview ? " · M350 RTK" : run.live ? " · Live" : " · Replay"}</span></h3></div><span class="pill" data-detail="status"></span></div>
- <div class="drone-card"><div class="drone-art"><img src="${droneImage}" alt="Delivery quadcopter"><span class="aircraft-halo"></span></div><dl><div><dt>Mission</dt><dd class="accent">${run.online ? esc(selected) : s.meta ? esc(s.meta.order) : "MSN-" + String(i + 1).padStart(3, "0")}</dd></div><div><dt>Destination</dt><dd>${esc(m?.goal)}</dd></div><div><dt>Payload</dt><dd>${run.online ? '<span data-detail="cargo"></span>' : s.meta ? `1 parcel · ${esc(s.meta.weight)}` : "Not provided"}</dd></div><div><dt>${run.online ? "Replay còn" : "ETA"}</dt><dd data-detail="remaining"></dd></div></dl></div>
+ <div class="drone-card"><div class="drone-art"><img src="${droneImage}" alt="Delivery quadcopter"><span class="aircraft-halo"></span></div><dl><div><dt>Mission</dt><dd class="accent">${run.online ? esc(selected) : s.meta ? esc(s.meta.order) : "MSN-" + String(i + 1).padStart(3, "0")}</dd></div><div><dt>Destination</dt><dd data-detail="destination">${esc(m?.goal)}</dd></div><div><dt>Payload</dt><dd>${run.online ? '<span data-detail="cargo"></span>' : s.meta ? `1 parcel · ${esc(s.meta.weight)}` : "Not provided"}</dd></div><div><dt>${run.online ? "Replay còn" : "ETA"}</dt><dd data-detail="remaining"></dd></div></dl></div>
  <div class="telemetry"><div>${icon("battery")}<strong data-detail="battery"></strong><small>Battery</small></div><div>${icon("target")}<strong data-detail="speed"></strong><small>Ground speed</small></div><div>${icon("layers")}<strong data-detail="altitude"></strong><small>Altitude · ENU</small></div></div>
  <div class="progress-title"><span>Delivery progress</span><span data-detail="progress"></span></div><div class="progress-track"><div id="mission-progress"></div></div><div class="steps">${["Pickup", "In transit", "Arriving", "Delivered"].map((l, i) => `<div class="step" data-stage="${i}"><i>${icon("check")}</i>${l}</div>`).join("")}</div>
  <div class="route-strip">${icon("pin")}<span>${esc(m?.start)}<b>→</b>${esc(m?.goal)}</span><button id="locate-uav" aria-label="Locate selected UAV" title="Locate aircraft">${icon("target")}</button></div>
@@ -232,6 +232,8 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       document.querySelectorAll("[data-order]").forEach(el=>{const o=run.online.snapshot.orders.find(o=>o.order_id===el.dataset.order);const a=run.online.assignments.find(a=>a.order_id===o.order_id && a.time_s<=currentTime);el.textContent=o.delivered_at!=null && o.delivered_at<=currentTime ? "Đã giao" : a ? "Đã phân công" : "Chờ";});
       const v=run.online.vehicle_state.filter(v=>v.uav_id===selected && v.time_s<=currentTime).at(-1);
       set('[data-detail="cargo"]',v ? `${v.cargo?.length ?? 0} kiện` : "—");
+      const goal=run.online.snapshot.orders.find(o=>o.order_id===v?.cargo?.[0])?.goal ?? run.online.config.fleet.find(v=>v.uav_id===selected)?.home;
+      set('[data-detail="destination"]',padName(goal));
     }
     set('[data-stat="total"]', run.plans.length);
     set('[data-stat="active"]', states.filter((s) => s.moving).length);
