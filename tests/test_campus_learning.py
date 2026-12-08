@@ -51,10 +51,50 @@ class CampusLearningTests(unittest.TestCase):
         from core.online.vector import VectorEnv
         from core.online.environment import scenario
         from core.online.campus_learning import CAMPUS_OBS_VERSION
-        pool=VectorEnv([scenario(map_id='utc-campus',uavs=2,orders=1,horizon=4)],processes=True)
-        try:
-            obs=pool.prepare()[0]
-            self.assertEqual(obs['observation_version'],CAMPUS_OBS_VERSION)
-            self.assertEqual(len(obs['action_mask'][0]),7)
-            self.assertEqual(len(pool.step([[0,0]])[0][0]['observation'][0]),66)
-        finally:pool.close()
+        from core.online.campus_learning import CAMPUS_V2_VERSION
+        for version,size in ((CAMPUS_OBS_VERSION,66),(CAMPUS_V2_VERSION,88)):
+            with self.subTest(version=version):
+                pool=VectorEnv([scenario(map_id='utc-campus',uavs=2,orders=1,horizon=4)],processes=True,observation_version=version)
+                try:
+                    obs=pool.prepare()[0]
+                    self.assertEqual(obs['observation_version'],version)
+                    self.assertEqual(len(obs['action_mask'][0]),7)
+                    self.assertEqual(len(pool.step([[0,0]])[0][0]['observation'][0]),size)
+                    reset=pool.reset_one(0,scenario(map_id='utc-campus',uavs=2,orders=1,horizon=4))
+                    self.assertEqual(reset['observation_version'],version)
+                finally:pool.close()
+
+
+
+    def test_v2_migration_preserves_logits_and_exposes_pad_conflict(self):
+        import json, copy, torch
+        from unittest.mock import patch
+        from core.online.campus_learning import CampusEnv, CampusEnvV2, extend_campus_policy, CAMPUS_V2_VERSION
+        from core.online.learning import load_policy, tensors, infer
+        from core.online.history_features import environment_for_observation
+        torch.set_num_threads(1)
+        replay=json.loads(Path('web/data/campus-learned-example.json').read_text(encoding='utf-8'))
+        env=CampusEnvV2(replay['config'])
+        env.vehicles=copy.deepcopy(replay['snapshot']['vehicles'])
+        env.orders=copy.deepcopy(replay['snapshot']['orders']);env.time=521
+        old,_=load_policy('models/campus-gnn-mappo.pt');new=extend_campus_policy(old)
+        old.eval();new.eval()
+        with patch.object(env,'heuristic',side_effect=AssertionError('Teacher at inference')):
+            obs=env.observe();legacy=CampusEnv.observe(env)
+            self.assertEqual(len(obs['observation'][0]),88)
+            self.assertEqual(obs['observation_version'],CAMPUS_V2_VERSION)
+            with torch.no_grad():
+                before,_=old(*tensors(legacy));after,_=new(*tensors(obs))
+            torch.testing.assert_close(before.logits,after.logits)
+            self.assertEqual(infer(old,legacy),infer(new,obs))
+        # Incoming aircraft's descent and parked aircraft's ascent conflict.
+        self.assertEqual(obs['observation'][1][72+4],0)
+        self.assertEqual(obs['observation'][2][72+1],0)
+        self.assertIsInstance(environment_for_observation(replay['config'],CAMPUS_V2_VERSION),CampusEnvV2)
+        with self.assertRaisesRegex(ValueError,'observation size'):infer(new,legacy)
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'v2.pt'
+            from core.online.environment import ENGINE_VERSION
+            torch.save(dict(spec=new.spec,state_dict=new.state_dict(),observation_version=CAMPUS_V2_VERSION,training_config={'engine_version':ENGINE_VERSION,'campus_sha256':new.campus_sha256}),path)
+            restored,_=load_policy(path)
+            self.assertEqual(infer(new,obs),infer(restored,obs))

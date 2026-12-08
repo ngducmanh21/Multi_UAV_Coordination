@@ -1,0 +1,98 @@
+{
+  "test-static": {
+    "heuristic": {
+      "delivered": 40,
+      "total_orders": 40,
+      "wait_s": 195.0,
+      "energy_wh": 52.42549999999947,
+      "elapsed_s": 2025,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 5,
+      "episodes": 5
+    },
+    "campus-gnn-mappo-v2": {
+      "delivered": 40,
+      "total_orders": 40,
+      "wait_s": 195.0,
+      "energy_wh": 53.782166666666186,
+      "elapsed_s": 2025,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 5,
+      "episodes": 5
+    }
+  },
+  "test-dynamic": {
+    "heuristic": {
+      "delivered": 44,
+      "total_orders": 45,
+      "wait_s": 103.0,
+      "energy_wh": 67.4922256944435,
+      "elapsed_s": 3745,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 4,
+      "episodes": 5
+    },
+    "campus-gnn-mappo-v2": {
+      "delivered": 44,
+      "total_orders": 45,
+      "wait_s": 209.0,
+      "energy_wh": 67.99111458333243,
+      "elapsed_s": 3812,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 4,
+      "episodes": 5
+    }
+  },
+  "stress-static": {
+    "heuristic": {
+      "delivered": 48,
+      "total_orders": 48,
+      "wait_s": 600.0,
+      "energy_wh": 55.434666666666615,
+      "elapsed_s": 1362,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 3,
+      "episodes": 3
+    },
+    "campus-gnn-mappo-v2": {
+      "delivered": 48,
+      "total_orders": 48,
+      "wait_s": 642.0,
+      "energy_wh": 57.318,
+      "elapsed_s": 1404,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 3,
+      "episodes": 3
+    }
+  },
+  "stress-dynamic": {
+    "heuristic": {
+      "delivered": 51,
+      "total_orders": 51,
+      "wait_s": 406.0,
+      "energy_wh": 62.37606166666758,
+      "elapsed_s": 1874,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 3,
+      "episodes": 3
+    },
+    "campus-gnn-mappo-v2": {
+      "delivered": 51,
+      "total_orders": 51,
+      "wait_s": 667.0,
+      "energy_wh": 65.56531166666797,
+      "elapsed_s": 1983,
+      "deadlock_count": 0,
+      "separation_violation_steps": 0,
+      "completed": 3,
+      "episodes": 3
+    }
+  }
+}

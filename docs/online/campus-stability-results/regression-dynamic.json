@@ -1,0 +1,62 @@
+{
+  "checkpoint_sha256": "447a1cf0f92eaa2fc0c1931f29d34074ec2dc3fd93dc6612bd8b1354e4dcf07b",
+  "campus_sha256": "22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b",
+  "seeds": [
+    50002
+  ],
+  "rows": [
+    {
+      "policy": "heuristic",
+      "seed": 50002,
+      "status": "completed",
+      "failure_reason": null,
+      "dynamic": true,
+      "wall_s": 16.00249010000016,
+      "delivered": 9,
+      "total_orders": 9,
+      "completion_rate": 1.0,
+      "on_time_rate": 1.0,
+      "energy_wh": 13.147458333333105,
+      "wait_s": 159.0,
+      "elapsed_s": 478,
+      "makespan_s": 478,
+      "minimum_separation_m": 32.44358944383312,
+      "separation_violation_steps": 0,
+      "intervention_rate": 0.0,
+      "unserved": 0,
+      "deadlock_count": 0,
+      "replan_ms_mean": 508.76083333336436,
+      "replan_ms_max": 2749.0955999999187
+    },
+    {
+      "policy": "campus-gnn-mappo-v2",
+      "seed": 50002,
+      "status": "completed",
+      "failure_reason": null,
+      "dynamic": true,
+      "wall_s": 18.02263949999997,
+      "delivered": 9,
+      "total_orders": 9,
+      "completion_rate": 1.0,
+      "on_time_rate": 1.0,
+      "energy_wh": 13.06079166666644,
+      "wait_s": 159.0,
+      "elapsed_s": 478,
+      "makespan_s": 478,
+      "minimum_separation_m": 34.83,
+      "separation_violation_steps": 0,
+      "intervention_rate": 0.0,
+      "unserved": 0,
+      "deadlock_count": 0,
+      "replan_ms_mean": 463.34326666665976,
+      "replan_ms_max": 2505.0688999999693
+    }
+  ],
+  "note": "Development regression on retired test seed; NOT held-out performance evidence",
+  "evaluation_source_sha256": {
+    "environment.py": "263fbf4ffa99529d2056b97f75eb1d55dcad7bbfe711283f87c577d9860914a7",
+    "reservations.py": "2d7ada3a64c11abe140d31b461af5ff0fb45711e54002847be821109d5dbd81f",
+    "learning.py": "74caea94ea41f3518b3a51cdeb0b54214bae8d92200d38847b451358b00f483e",
+    "campus_learning.py": "99622deab91b3ef7d050be45826702f58bcda2176770825da1a964ef01ae8480"
+  }
+}

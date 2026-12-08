@@ -437,7 +437,7 @@ function openReplay(data) {
 for (const [id, file] of [
   ["example-replay", "campus-example.json"],
   ["learned-replay", "learned-example.json"],
-  ["campus-learned-replay", "campus-learned-example.json"],
+  ["campus-learned-replay", "campus-stable-example.json"],
 ]) {
   $(id).onclick = async () => {
     try {
@@ -551,7 +551,7 @@ function restrictCampusPolicy() {
   const campus = $("map-id").value === "utc-campus";
   for (const option of $("policy").options) {
     if (option.value !== "heuristic") {
-      option.disabled = option.dataset.available !== "true" || (campus !== (option.value === "campus-gnn-mappo"));
+      option.disabled = option.dataset.available !== "true" || (campus !== option.value.startsWith("campus-gnn-mappo"));
     }
   }
   if ($("policy").selectedOptions[0]?.disabled) $("policy").value = "heuristic";

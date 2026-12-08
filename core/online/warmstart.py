@@ -26,7 +26,8 @@ def initialize_actor(model, args, episodes, epochs=30):
                 horizon=args.horizon,
                 map_id=args.map_id,
                 dispatcher=args.dispatcher,
-            )
+            ),
+            "utc-campus-local-v2" if args.map_id=="utc-campus" and getattr(args,"campus_policy_version","v1")=="v2" else None
         )
         events = dict(training_events(env.config)) if getattr(args,"dynamic_training",True) else {}
         while env.status not in ("completed", "failed", "truncated"):

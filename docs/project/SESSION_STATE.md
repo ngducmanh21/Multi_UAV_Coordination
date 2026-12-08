@@ -1,6 +1,33 @@
 # Trạng thái bàn giao
 
-Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải health check live.
+Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
+
+## Sửa bế tắc policy campus v2 (2026-12-09)
+
+- Observation88/action7, edge actor v2; thêm tiến độ cạnh, clearance dự báo,
+  committed-plan advice và thứ tự shield. Không gọi teacher ở inference;
+  vẫn là hybrid với phân đơn Greedy/ALNS, planner/reservations/shield chung.
+- Giữ model v1 và phiên paused cũ. Model mới `models/campus-gnn-mappo-v2.pt`,
+  SHA `447a1cf0f92eaa2fc0c1931f29d34074ec2dc3fd93dc6612bd8b1354e4dcf07b`.
+  Backend create/restore, worker, trainer và UI chọn policy theo version.
+- CPU DAgger2 vòng/12 episodes/25 epochs mỗi vòng:5.836 steps,1.911 frames.
+  PPO thêm768 steps, tổng2.944, chọn update16 theo validation8/8 completed;
+  wait717 s. Nguồn chạy/config/checksum lưu riêng, không giả định CUDA.
+- Test mới khóa trước chạy: static61001–61005/dynamic62001–62005 (4 UAV),
+  static63001–63003/dynamic64001–64003 (8 UAV). Cả model và heuristic15/16
+  completed,183/184 đơn,0 deadlock,0 separation violation steps.
+  Seed62004 có đơn động pending quá deadline, cả hai truncated8/9.
+  Model wait1.713 s so với heuristic1.304 s; chưa tốt hơn heuristic.
+- Regression40001/50002 đều completed với v2; đây là seed phát triển,
+  không dùng để tuyên bố held-out. Tình huống trục A1 cũ có action nhường đường.
+- Replay mới `web/data/campus-stable-example.json`, seed61001 cố định,
+  audit952 đoạn không cắt geometry. URL `?policy=campus-gnn-mappo-v2`.
+  Browser local desktop/mobile390×844: phát/dừng/tua cuối/mở panel đạt,
+  không console error. Backend8000 + PostgreSQL local đã khởi động lại,
+  phiên v1 trước vẫn paused; không có backend public.
+- Báo cáo và giới hạn: `docs/online/CAMPUS_STABILITY.md`, JSON trong
+  `docs/online/campus-stability-results/`. Kiểm thử52 Python (có DB riêng),
+  21 JS, syntax/build/diff đạt. Phát hành được kiểm tra riêng sau commit.
 
 ## Policy học campus (2026-12-08)
 

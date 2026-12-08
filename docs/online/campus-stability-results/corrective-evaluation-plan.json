@@ -1,0 +1,38 @@
+{
+  "primary_static": [
+    61001,
+    61002,
+    61003,
+    61004,
+    61005
+  ],
+  "primary_dynamic": [
+    62001,
+    62002,
+    62003,
+    62004,
+    62005
+  ],
+  "stress_static": [
+    63001,
+    63002,
+    63003
+  ],
+  "stress_dynamic": [
+    64001,
+    64002,
+    64003
+  ],
+  "primary": {
+    "uavs": 4,
+    "orders": 8,
+    "horizon": 1200
+  },
+  "stress": {
+    "uavs": 8,
+    "orders": 16,
+    "horizon": 1800
+  },
+  "selection": "Validation 11001-11004 only; freeze before held-out tests. No picking successful seeds.",
+  "regression": "40001 and 50002 are retired test seeds, now development regression only."
+}

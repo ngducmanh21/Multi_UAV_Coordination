@@ -5,7 +5,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import torch
 from core.online.learning import load_policy,infer
 from core.online.environment import scenario
-from core.online.campus_learning import CampusEnv,CAMPUS_OBS_VERSION
+from core.online.campus_learning import CampusEnv,CAMPUS_OBS_VERSION,CAMPUS_V2_VERSION
+from core.online.history_features import environment_for_observation
 from core.online.contracts import validate_export
 from core.online.events import training_events
 p=argparse.ArgumentParser()
@@ -15,11 +16,12 @@ p.add_argument('--output',required=True);p.add_argument('--replay');p.add_argume
 a=p.parse_args();torch.set_num_threads(1)
 model,checkpoint=load_policy(a.checkpoint);sha=hashlib.sha256(Path(a.checkpoint).read_bytes()).hexdigest()
 seeds=[int(s) for s in a.seeds.split(',')]
+policy_name='campus-gnn-mappo-v2' if model.observation_version==CAMPUS_V2_VERSION else 'campus-gnn-mappo'
 report={'checkpoint_sha256':sha,'campus_sha256':model.campus_sha256,'seeds':seeds,'rows':[],'note':'Fixed held-out seeds; all outcomes retained. CPU evaluation.'}
 report['evaluation_source_sha256']={name:hashlib.sha256((Path('core/online')/name).read_bytes()).hexdigest() for name in ('environment.py','reservations.py','learning.py','campus_learning.py')}
 for seed in seeds:
-    for name in ('heuristic','campus-gnn-mappo'):
-        env=CampusEnv(scenario(seed=seed,uavs=a.uavs,orders=a.orders,horizon=a.horizon,map_id='utc-campus'))
+    for name in ('heuristic',policy_name):
+        env=environment_for_observation(scenario(seed=seed,uavs=a.uavs,orders=a.orders,horizon=a.horizon,map_id='utc-campus'),model.observation_version)
         events=dict(training_events(env.config)) if a.dynamic else {}
         started=time.perf_counter()
         while env.status not in ('completed','failed','truncated'):
@@ -30,12 +32,12 @@ for seed in seeds:
         row=dict(policy=name,seed=seed,status=env.status,failure_reason=env.failure_reason,dynamic=a.dynamic,wall_s=time.perf_counter()-started,**env.metrics())
         report['rows'].append(row);print(json.dumps(row),flush=True)
         Path(a.output).parent.mkdir(parents=True,exist_ok=True);Path(a.output).write_text(json.dumps(report,indent=2),encoding='utf-8')
-        if a.replay and seed==seeds[0] and name=='campus-gnn-mappo':
-            run_id=f'campus-learned-{seed}';policy={'name':name,'checkpoint_sha256':sha,'observation_version':CAMPUS_OBS_VERSION}
+        if a.replay and seed==seeds[0] and name==policy_name:
+            run_id=f'campus-learned-{seed}';policy={'name':name,'checkpoint_sha256':sha,'observation_version':model.observation_version}
             data=dict(schema_version='3.0',run_id=run_id,source='online_simulation',config=env.config,
               snapshot=dict(env.snapshot(),run_id=run_id,scenario=env.config,control_state='ended',policy=policy),
               telemetry=[dict(r,run_id=run_id) for r in env.telemetry],vehicle_state=env.states,
-              policy_decisions=[dict(r,observation_version=CAMPUS_OBS_VERSION,policy_version=sha) for r in env.decisions],
+              policy_decisions=[dict(r,observation_version=model.observation_version,policy_version=sha) for r in env.decisions],
               events=env.events,assignments=env.assignments,trips=env.trips,plan_versions=env.plan_versions,metrics=env.metrics(),
               run_metadata={'checkpoint_sha256':sha,'campus_sha256':model.campus_sha256,'training_env_steps':checkpoint['env_steps'],'evaluation_seed':seed})
             from core.online.campus import edge_clear

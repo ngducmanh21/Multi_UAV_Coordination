@@ -53,11 +53,12 @@ def train(args):
     random.seed(args.seed)
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
-    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE
+    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE, CAMPUS_V2_VERSION, CAMPUS_V2_SIZE
     campus = args.map_id == "utc-campus"
-    observation_version = CAMPUS_OBS_VERSION if campus else OBS_VERSION
+    v2 = campus and getattr(args,"campus_policy_version","v1")=="v2"
+    observation_version = (CAMPUS_V2_VERSION if v2 else CAMPUS_OBS_VERSION) if campus else OBS_VERSION
     campus_hash = scenario(map_id="utc-campus")["campus"]["sha256"] if campus else None
-    model = Policy(args.model, args.algorithm, **({"obs_size":CAMPUS_OBS_SIZE,"action_size":CAMPUS_ACTION_SIZE,"actor_layout":"campus-edge-v1"} if campus else {})).to(args.device)
+    model = Policy(args.model, args.algorithm, **({"obs_size":CAMPUS_V2_SIZE if v2 else CAMPUS_OBS_SIZE,"action_size":CAMPUS_ACTION_SIZE,"actor_layout":"campus-edge-v2" if v2 else "campus-edge-v1"} if campus else {})).to(args.device)
     model.observation_version=observation_version
     model.campus_sha256=campus_hash
     optimizer = torch.optim.Adam(model.parameters(), lr=getattr(args,"learning_rate",3e-4), eps=1e-5)
@@ -73,7 +74,11 @@ def train(args):
         ):
             raise ValueError("Resume architecture/observation mismatch")
         model.load_state_dict(previous["state_dict"])
-        optimizer.load_state_dict(previous["optimizer"])
+        if not previous.get("corrective_training"):
+            optimizer.load_state_dict(previous["optimizer"])
+        # Corrective imitation has a different optimizer and migrated tensors.
+        # Restart PPO moments explicitly, while keeping actor/critic weights.
+        for group in optimizer.param_groups:group["lr"]=getattr(args,"learning_rate",3e-4)
         steps, first_update = previous["env_steps"], previous["update"]
         torch.set_rng_state(previous["torch_rng"])
         random.setstate(previous["python_rng"])
@@ -96,7 +101,7 @@ def train(args):
     ):
         raise ValueError("Invalid reward weights")
     validation_seeds = list(
-        range(10001, 10001 + getattr(args, "validation_seed_count", 3))
+        range(getattr(args,"validation_seed_base",10001), getattr(args,"validation_seed_base",10001) + getattr(args, "validation_seed_count", 3))
     )
     if not validation_seeds:
         raise ValueError("Validation requires at least one seed")
@@ -110,7 +115,7 @@ def train(args):
         reward=reward,
         torch_version=str(torch.__version__),
         validation_seeds=validation_seeds,
-        test_seeds=[40001, 40002, 40003],
+        test_seeds=[] if getattr(args, "skip_test", False) else [40001, 40002, 40003],
         development_seeds=[20001, 20002, 20003],
         source_sha256={
             name: hashlib.sha256(
@@ -132,6 +137,11 @@ def train(args):
         resume_note="Optimizer/RNG restored; rollout environments start fresh. Not bitwise continuation.",
         note="Research checkpoint; no convergence or generalization claim.",
     )
+    if args.resume and previous.get("corrective_training"):
+        metadata["parent_corrective_training"] = previous["corrective_training"]
+        metadata["ppo_optimizer_reset"] = True
+    if args.resume and not previous.get("corrective_training") and previous.get("training_config",{}).get("parent_corrective_training"):
+        metadata["parent_corrective_training"] = previous["training_config"]["parent_corrective_training"]
     if args.resume and previous.get("training_config",{}).get("warmstart"):
         metadata["warmstart"]=previous["training_config"]["warmstart"]
     (out / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -180,6 +190,13 @@ def train(args):
         return rows
 
     def validation_score(rows):
+        if v2:
+            # Complete missions dominate parcel counts; waiting only breaks
+            # ties between otherwise equally successful campus policies.
+            return (10*float(np.mean([r["status"]=="completed" for r in rows]))
+                    +float(np.mean([r["completion_rate"] for r in rows]))
+                    +0.1*float(np.mean([r["on_time_rate"] for r in rows]))
+                    -0.01*float(np.mean([r["wait_s"] for r in rows]))/(args.horizon*args.uavs))
         # Rank only on validation, reward completed missions as well as parcels.
         return float(np.mean([r["completion_rate"] for r in rows])) + (
             0.1 * float(np.mean([r["status"] == "completed" for r in rows]))
@@ -258,7 +275,7 @@ def train(args):
                         config(100000 + args.seed * 1000000 + steps + i, agents)
                         for i in range(args.num_envs)
                     ]
-                    pool = VectorEnv(configs, args.processes)
+                    pool = VectorEnv(configs, args.processes, observation_version=observation_version if campus else None)
                     clocks = [0] * args.num_envs
                     schedules = [
                         (

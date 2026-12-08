@@ -1,0 +1,17 @@
+{
+  "seed": 62004,
+  "status": "truncated",
+  "unassigned": [
+    {
+      "order_id": "training-extra",
+      "goal": "2038",
+      "mass_kg": 0.5,
+      "deadline_s": 427,
+      "release_time_s": 56,
+      "state": "pending",
+      "assigned_uav": null,
+      "delivered_at": null
+    }
+  ],
+  "note": "Shared dispatcher left dynamic order pending with deadline427. Both policies end truncated at1200; no deadlock or separation violation. Post-test diagnosis only."
+}

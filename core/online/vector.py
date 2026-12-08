@@ -4,8 +4,8 @@ import multiprocessing as mp
 from .campus_learning import make_env
 
 
-def _serve(pipe, config):
-    env = make_env(config)
+def _serve(pipe, config, version=None):
+    env = make_env(config, version)
     try:
         while True:
             name, payload = pipe.recv()
@@ -13,7 +13,7 @@ def _serve(pipe, config):
                 break
             try:
                 if name == "reset":
-                    env = make_env(payload)
+                    env = make_env(payload, version)
                     result = env.observe()
                 else:
                     result = getattr(env, name)(*payload)
@@ -27,7 +27,8 @@ def _serve(pipe, config):
 
 
 class VectorEnv:
-    def __init__(self, configs, processes=False):
+    def __init__(self, configs, processes=False, observation_version=None):
+        self.observation_version = observation_version
         self.processes = processes
         self.connections, self.workers = [], []
         self.envs = []
@@ -35,13 +36,13 @@ class VectorEnv:
             ctx = mp.get_context("spawn")
             for config in configs:
                 parent, child = ctx.Pipe()
-                worker = ctx.Process(target=_serve, args=(child, config), daemon=True)
+                worker = ctx.Process(target=_serve, args=(child, config, observation_version), daemon=True)
                 worker.start()
                 child.close()
                 self.connections.append(parent)
                 self.workers.append(worker)
         else:
-            self.envs = [make_env(c) for c in configs]
+            self.envs = [make_env(c, observation_version) for c in configs]
 
     def call(self, name, payloads):
         if self.processes:
@@ -76,7 +77,7 @@ class VectorEnv:
             if not ok:
                 raise RuntimeError(value)
             return value
-        self.envs[index] = make_env(config)
+        self.envs[index] = make_env(config, self.observation_version)
         return self.envs[index].observe()
 
     def __len__(self):

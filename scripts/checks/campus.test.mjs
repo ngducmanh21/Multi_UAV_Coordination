@@ -134,3 +134,21 @@ test('learned campus replay identifies its packaged checkpoint and audited geome
   const run=campusReplay(replay);
   assert.equal(run.online.snapshot.policy.name,'campus-gnn-mappo');
 });
+
+test('v2 campus replay identifies its packaged checkpoint and audited geometry', async () => {
+  const replay=read('web/data/campus-stable-example.json');
+  const manifest=read('models/manifest.json')['campus-gnn-mappo-v2'];
+  assert.equal(replay.snapshot.policy.name,'campus-gnn-mappo-v2');
+  assert.equal(replay.snapshot.policy.checkpoint_sha256,manifest.sha256);
+  assert.equal(replay.config.campus.sha256,read('web/assets/campus/network.json').sha256);
+  assert.equal(replay.run_metadata.geometry_violations,0);
+  assert.ok(replay.run_metadata.geometry_checked_segments>0);
+  assert.ok(replay.policy_decisions.length>0);
+  for(const d of replay.policy_decisions) {
+    assert.equal(d.policy_version,manifest.sha256);
+    assert.equal(d.observation_version,'utc-campus-local-v2');
+  }
+  const {campusReplay}=await import('../../web/data/campusReplay.js');
+  const run=campusReplay(replay);
+  assert.equal(run.online.snapshot.policy.name,'campus-gnn-mappo-v2');
+});

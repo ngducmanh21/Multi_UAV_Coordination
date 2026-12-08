@@ -36,12 +36,14 @@ class Policy(nn.Module):
             if model == "gnn"
             else None
         )
-        if actor_layout not in ("flat","campus-edge-v1"):
+        if actor_layout not in ("flat","campus-edge-v1","campus-edge-v2"):
             raise ValueError("Unknown actor layout")
         if actor_layout=="campus-edge-v1" and (obs_size,action_size)!=(66,7):
             raise ValueError("Campus edge actor requires 66 features and 7 actions")
+        if actor_layout=="campus-edge-v2" and (obs_size,action_size)!=(88,7):
+            raise ValueError("Campus v2 actor requires 88 features and 7 actions")
         self.actor = nn.Linear(hidden, action_size if actor_layout=="flat" else 1)
-        self.edge_actor = nn.Sequential(nn.Linear(hidden+8,hidden),nn.Tanh(),nn.Linear(hidden,1)) if actor_layout=="campus-edge-v1" else None
+        self.edge_actor = nn.Sequential(nn.Linear(hidden+(11 if actor_layout=="campus-edge-v2" else 8),hidden),nn.Tanh(),nn.Linear(hidden,1)) if actor_layout.startswith("campus-edge-") else None
         critic_size = obs_size if algorithm == "ippo" else obs_size * 3
         self.critic = nn.Sequential(
             nn.Linear(critic_size, hidden),
@@ -62,6 +64,8 @@ class Policy(nn.Module):
         if self.edge_actor is not None:
             slots=torch.cat((obs[...,12:36],obs[...,40:52]),-1).reshape(*obs.shape[:-1],6,6)
             edges=torch.cat((slots,obs[...,52:58].unsqueeze(-1),obs[...,60:66].unsqueeze(-1)),-1)
+            if self.spec["actor_layout"]=="campus-edge-v2":
+                edges=torch.cat((edges, obs[...,66:72].unsqueeze(-1), obs[...,73:79].unsqueeze(-1), obs[...,80:86].unsqueeze(-1)), -1)
             context=x.unsqueeze(-2).expand(*x.shape[:-1],6,x.shape[-1])
             scores=self.edge_actor(torch.cat((context,edges),-1)).squeeze(-1)
             logits=torch.cat((logits,scores),-1)
@@ -97,13 +101,14 @@ def tensors(observation, device="cpu"):
 def load_policy(path, device="cpu"):
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     from .history_features import HISTORY_VERSION
-    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE
+    from .campus_learning import CAMPUS_OBS_VERSION, CAMPUS_OBS_SIZE, CAMPUS_ACTION_SIZE, CAMPUS_V2_VERSION, CAMPUS_V2_SIZE
 
     if checkpoint["observation_version"] not in (
         OBS_VERSION,
         "corridor-local-v1",
         HISTORY_VERSION,
         CAMPUS_OBS_VERSION,
+        CAMPUS_V2_VERSION,
     ):
         raise ValueError("Checkpoint observation version mismatch")
     if checkpoint.get("training_config", {}).get("engine_version") != ENGINE_VERSION:
@@ -120,13 +125,14 @@ def load_policy(path, device="cpu"):
         "corridor-local-v1": 36,
         HISTORY_VERSION: 45,
         CAMPUS_OBS_VERSION: CAMPUS_OBS_SIZE,
+        CAMPUS_V2_VERSION: CAMPUS_V2_SIZE,
     }[checkpoint["observation_version"]]
     if spec["obs_size"] != expected_size:
         raise ValueError("Checkpoint observation size mismatch")
-    expected_actions=CAMPUS_ACTION_SIZE if checkpoint["observation_version"]==CAMPUS_OBS_VERSION else ACTION_SIZE
+    expected_actions=CAMPUS_ACTION_SIZE if checkpoint["observation_version"] in (CAMPUS_OBS_VERSION,CAMPUS_V2_VERSION) else ACTION_SIZE
     if spec.get("action_size",ACTION_SIZE)!=expected_actions:
         raise ValueError("Checkpoint action layout mismatch")
-    if checkpoint["observation_version"]==CAMPUS_OBS_VERSION and not checkpoint.get("training_config",{}).get("campus_sha256"):
+    if checkpoint["observation_version"] in (CAMPUS_OBS_VERSION,CAMPUS_V2_VERSION) and not checkpoint.get("training_config",{}).get("campus_sha256"):
         raise ValueError("Campus checkpoint missing geometry hash")
     model = Policy(**spec).to(device)
     model.load_state_dict(checkpoint["state_dict"])
@@ -169,8 +175,8 @@ def evaluate(
 ):
     rows = []
     for seed in seeds:
-        from .campus_learning import CampusEnv
-        factory=CampusEnv if map_id=="utc-campus" else env_factory
+        from .campus_learning import CampusEnv, CampusEnvV2, CAMPUS_V2_VERSION
+        factory=(CampusEnvV2 if getattr(model,"observation_version",None)==CAMPUS_V2_VERSION else CampusEnv) if map_id=="utc-campus" else env_factory
         env = factory(
             scenario(
                 seed=seed,
@@ -250,6 +256,8 @@ if __name__ == "__main__":
     p.add_argument("--curriculum-updates", type=int, default=0)
     p.add_argument("--horizon", type=int, default=240)
     p.add_argument("--map-id", choices=["grid", "detour", "utc-campus"], default="grid")
+    p.add_argument("--campus-policy-version", choices=["v1","v2"], default="v1")
+    p.add_argument("--validation-seed-base", type=int, default=10001)
     p.add_argument("--dispatcher", choices=["greedy", "alns"], default="greedy")
     p.add_argument("--reward-json")
     p.add_argument("--resume")

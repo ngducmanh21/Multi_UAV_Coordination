@@ -48,7 +48,9 @@ def extend_policy(old):
 def environment_for_observation(config, version):
     from .environment import OBS_VERSION
 
-    from .campus_learning import CAMPUS_OBS_VERSION, CampusEnv
+    from .campus_learning import CAMPUS_OBS_VERSION, CampusEnv, CAMPUS_V2_VERSION, CampusEnvV2
+    if version == CAMPUS_V2_VERSION:
+        return CampusEnvV2(config)
     if version == CAMPUS_OBS_VERSION:
         return CampusEnv(config)
     if version == HISTORY_VERSION:

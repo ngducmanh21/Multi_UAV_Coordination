@@ -1,3 +1,6 @@
+> Bản mới ngày 2026-12-09: [policy v2 và sửa bế tắc](CAMPUS_STABILITY.md).
+> Nội dung v1 dưới đây giữ làm lịch sử. Script NVIDIA hiện mặc định train v2.
+
 # Graph-MAPPO trên campus UTC
 
 ## Phạm vi policy

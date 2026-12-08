@@ -70,6 +70,38 @@ class ApiTests(unittest.TestCase):
                 client.post("/api/control/stop",headers=headers)
             service.session=None
 
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "PyTorch optional")
+    def test_learned_campus_v2_uses_model_and_restores(self):
+        import torch, asyncio
+        from pathlib import Path
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from core.online.learning import Policy
+        from core.online.environment import scenario, ENGINE_VERSION
+        from core.online.campus_learning import CAMPUS_V2_VERSION, CampusEnvV2
+        from core.online.contracts import validate_export
+        with tempfile.TemporaryDirectory() as temporary:
+            from backend import app as service
+            model=Policy("gnn",obs_size=88,action_size=7,actor_layout="campus-edge-v2")
+            path=Path(temporary)/"test-only-random.pt"
+            torch.save(dict(spec=model.spec,state_dict=model.state_dict(),observation_version=CAMPUS_V2_VERSION,env_steps=0,seed=1,training_config={"engine_version":ENGINE_VERSION,"campus_sha256":scenario(map_id="utc-campus")["campus"]["sha256"]}),path)
+            service.session=None;service.repository=service.FileStore(temporary);service.lock=asyncio.Lock()
+            headers={"Authorization":"Bearer unit-test-only-token"}
+            with patch.object(service,"TOKEN","unit-test-only-token"), patch.dict(service.CHECKPOINTS,{"campus-gnn-mappo-v2":str(path)}), TestClient(service.app) as client:
+                rejected=client.post("/api/runs",headers=headers,json={"map_id":"grid","policy":"campus-gnn-mappo-v2"})
+                self.assertEqual(rejected.status_code,422)
+                response=client.post("/api/runs",headers=headers,json={"map_id":"utc-campus","policy":"campus-gnn-mappo-v2","horizon_s":900,"orders":2,"uavs":2})
+                self.assertEqual(response.status_code,200,response.text)
+                self.assertIsInstance(service.session["env"],CampusEnvV2)
+                with patch.object(CampusEnvV2,"heuristic",side_effect=AssertionError("No teacher at inference")):
+                    for _ in range(3):service.advance()
+                service.save();before=service.snapshot();service.session=None;service.restore()
+                self.assertEqual(before["vehicles"],service.snapshot()["vehicles"])
+                exported=service.export_run();validate_export(exported)
+                self.assertTrue(all(d["observation_version"]==CAMPUS_V2_VERSION for d in exported["policy_decisions"]))
+                client.post("/api/control/stop",headers=headers)
+            service.session=None
+
     def test_auth_export_restore_and_stream(self):
         from fastapi.testclient import TestClient
 

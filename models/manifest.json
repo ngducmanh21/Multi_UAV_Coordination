@@ -78,5 +78,89 @@
       "campus_learning.py": "3938c682dfd23f1c62caade9eaadb91a6d7c123d136ed5961136ab9d33f26a75",
       "campus.py": "7a7b0d5dac1df7a984b8d3f6cceabbb368f323d9e18c0d7b90b7b305ca9839fd"
     }
+  },
+  "campus-gnn-mappo-v2": {
+    "file": "campus-gnn-mappo-v2.pt",
+    "sha256": "447a1cf0f92eaa2fc0c1931f29d34074ec2dc3fd93dc6612bd8b1354e4dcf07b",
+    "seed": 3,
+    "env_steps": 2944,
+    "update": 16,
+    "experimental": true,
+    "engine_version": "corridor-4",
+    "observation_version": "utc-campus-local-v2",
+    "campus_sha256": "22ca80c09b81653c0266d5d5e968b7646700ed3058b077b7e93d9701a6e3651b",
+    "spec": {
+      "model": "gnn",
+      "algorithm": "mappo",
+      "hidden": 64,
+      "obs_size": 88,
+      "action_size": 7,
+      "actor_layout": "campus-edge-v2"
+    },
+    "corrective_training": {
+      "method": "DAgger corrective imitation after MAPPO",
+      "arguments": {
+        "checkpoint": "models/campus-gnn-mappo.pt",
+        "output": "runs/training/campus-stability-v2",
+        "rounds": 3,
+        "episodes": 6,
+        "epochs": 25,
+        "validation_count": 4,
+        "seed": 9100000,
+        "learning_rate": 0.0005
+      },
+      "parent_sha256": "434bc72b3912ef0f62a914061a051d61203abe97cd343e2196eeecbb09f84058",
+      "validation_seeds": [
+        11001,
+        11002,
+        11003,
+        11004
+      ],
+      "test_seeds": [
+        61001,
+        61002,
+        61003,
+        61004,
+        61005,
+        62001,
+        62002,
+        62003,
+        62004,
+        62005
+      ],
+      "retired_test_seeds": [
+        40001,
+        40002,
+        40003,
+        50001,
+        50002
+      ],
+      "source_sha256": {
+        "scripts/train-campus-stability.py": "f58f1bac3ad55b5bdbe398c7130739036848fffb6825ca9241a13a3bec188cfc",
+        "core/online/campus_learning.py": "91755ee81505fb9357b8d700697ce16e8c7511a4ecac7dadc1c414f7e8f7a1f1",
+        "core/online/learning.py": "e76f91a062c5d6791dd5e7776a7589cfe2436f2b99f159c4dba7f5ba7d1213c3",
+        "core/online/reservations.py": "2d7ada3a64c11abe140d31b461af5ff0fb45711e54002847be821109d5dbd81f",
+        "core/online/environment.py": "263fbf4ffa99529d2056b97f75eb1d55dcad7bbfe711283f87c577d9860914a7",
+        "core/online/events.py": "60d3e9da718b38cb8390e60b3c68d368eafb106c44b909977377ef9689ea4bd2"
+      },
+      "note": "Teacher labels and joint teacher mixture only during training; evaluation is pure neural actor + shared shield. No test-driven selection.",
+      "round": 2,
+      "env_steps": 5836,
+      "decision_frames": 1911,
+      "epochs_per_round": 25
+    },
+    "selection": "Validation-selected PPO update16 after corrective round2; 768 additional PPO environment steps",
+    "source_sha256": {
+      "environment.py": "263fbf4ffa99529d2056b97f75eb1d55dcad7bbfe711283f87c577d9860914a7",
+      "dispatch.py": "2e7a11cf3fb46b5ea4a510f83261404831a225bbf8b7b9331ac773adbbfb16c7",
+      "learning.py": "74caea94ea41f3518b3a51cdeb0b54214bae8d92200d38847b451358b00f483e",
+      "training.py": "d94574777b442a06843ac25b8ae2bdab090e911a7211c14884b0e72631a1122d",
+      "vector.py": "46de6b1c216aaafaf6db7afb989ad800b04e62214411f954100e238c6bd717a2",
+      "events.py": "60d3e9da718b38cb8390e60b3c68d368eafb106c44b909977377ef9689ea4bd2",
+      "reservations.py": "2d7ada3a64c11abe140d31b461af5ff0fb45711e54002847be821109d5dbd81f",
+      "warmstart.py": "23f8827d54e8f05b642253842e141f6f1c4614b19988fba58874bbb494099538",
+      "campus_learning.py": "99622deab91b3ef7d050be45826702f58bcda2176770825da1a964ef01ae8480",
+      "campus.py": "7a7b0d5dac1df7a984b8d3f6cceabbb368f323d9e18c0d7b90b7b305ca9839fd"
+    }
   }
 }

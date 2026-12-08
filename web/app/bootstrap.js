@@ -44,7 +44,9 @@ try {
     .querySelectorAll("[data-weather]")
     .forEach((el) => (el.innerHTML = icon(el.dataset.weather)));
   const connection = await chooseLiveCampus();
-  const run = connection?.run ?? await loadRun(new URLSearchParams(location.search).get("policy")==="campus-gnn-mappo" ? "./data/campus-learned-example.json" : undefined);
+  const policyQuery = new URLSearchParams(location.search).get("policy");
+  const replayFile = {"campus-gnn-mappo":"./data/campus-learned-example.json", "campus-gnn-mappo-v2":"./data/campus-stable-example.json"}[policyQuery];
+  const run = connection?.run ?? await loadRun(replayFile);
   if (!run.online && run.run_status && run.run_status !== "success")
     throw new Error(
       `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
@@ -77,7 +79,7 @@ try {
   bindDashboard(C, viewer, run, start, uavs);
   if(connection)followLiveCampus(connection,run,C,viewer,world,start,uavs);
   if(run.online) {
-    document.querySelector(".demo").textContent=run.live ? "LIVE · CORE CAMPUS" : (run.online.snapshot.policy.name==="campus-gnn-mappo" ? "GRAPH-MAPPO · REPLAY THỬ NGHIỆM" : "HEURISTIC CAMPUS · REPLAY");
+    document.querySelector(".demo").textContent=run.live ? "LIVE · CORE CAMPUS" : (run.online.snapshot.policy.name.startsWith("campus-gnn-mappo") ? "GRAPH-MAPPO · REPLAY THỬ NGHIỆM" : "HEURISTIC CAMPUS · REPLAY");
     document.querySelector(".live").textContent=run.live ? "Live backend" : "Replay";
     document.querySelector(".online").textContent="Campus mô phỏng · 23 bãi đỗ";
   }
