@@ -23,6 +23,9 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 - Browser local: main replay hiển thị campus/đơn thật; Live Map kết nối backend
   thử riêng và nhận thời gian mới. Backend chính local 8000 đã restart code mới,
   vẫn giữ PostgreSQL và token hiện hành. Không công khai backend/database.
+- Phát hành cuối: code 838f4d3 trên main; Vercel
+  `dpl_5DocfL6oEWp7bKDDEga36PFVCiLe` READY, alias production đã xác nhận.
+  Browser public thấy đúng bãi đích, đồng hồ nguyên giây, replay chạy và không lỗi console.
 - CI integration 48089855596 success. Public graph/replay hash khớp, 23 bãi,
   3.991 cạnh, 8/8 đơn, 0 vi phạm. Public browser phát replay và xem telemetry đạt.
 - Chi tiết và giới hạn: `docs/online/CAMPUS_INTEGRATION.md`.
