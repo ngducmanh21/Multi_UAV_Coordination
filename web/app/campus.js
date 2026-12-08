@@ -1,13 +1,21 @@
+import { buildNetwork, planRoute, routePosition } from "./campus-network.js";
 const $ = (id) => document.getElementById(id);
 let viewer;
 async function start() {
   const C = window.Cesium;
-  if (!C) throw new Error("Không tải được thư viện 3D. Hãy thử tải lại trang.");
-  const response = await fetch("assets/campus/metadata.json");
-  if (!response.ok) throw new Error("Chưa có metadata của mô hình.");
-  const metadata = await response.json();
-  $("load-detail").textContent =
-    `Đang tải ${(metadata.glb_bytes / 1048576).toFixed(1)} MB · vật liệu từ mô hình nguồn`;
+  if (!C) throw new Error("Không tải được thư viện 3D.");
+  const read = async (path) => {
+    const r = await fetch(path);
+    if (!r.ok) throw new Error(`Không tải được ${path}`);
+    return r.json();
+  };
+  const [metadata, layout, source] = await Promise.all(
+    ["metadata.json", "airspace.json", "collision-source.json"].map((f) =>
+      read("assets/campus/" + f),
+    ),
+  );
+  const network = buildNetwork(layout, source),
+    closed = new Set();
   viewer = new C.Viewer("campus-viewer", {
     baseLayer: false,
     globe: false,
@@ -28,13 +36,13 @@ async function start() {
   viewer.scene.backgroundColor = C.Color.fromCssColorString("#e8eee9");
   viewer.scene.fog.enabled = false;
   viewer.resolutionScale = Math.min(devicePixelRatio, 1.5);
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 5;
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance = 1500;
+  const control = viewer.scene.screenSpaceCameraController;
+  control.minimumZoomDistance = 8;
+  control.maximumZoomDistance = 2200;
   viewer.scene.light = new C.DirectionalLight({
     direction: new C.Cartesian3(-1, -0.6, -0.8),
     intensity: 2.2,
   });
-  // An arbitrary render anchor, not a geographic registration of the campus.
   const frame = C.Transforms.eastNorthUpToFixedFrame(
     C.Cartesian3.fromDegrees(0, 0, 0),
   );
@@ -44,24 +52,11 @@ async function start() {
       C.Cartesian3.fromArray(p),
       new C.Cartesian3(),
     );
-  const model = await C.Model.fromGltfAsync({
-    url: "assets/campus/utc-campus.glb",
-    modelMatrix: frame,
-    imageBasedLighting: new C.ImageBasedLighting({
-      imageBasedLightingFactor: new C.Cartesian2(1.2, 1),
-    }),
-  });
-  viewer.scene.primitives.add(model);
-  // Start rendering the model immediately; waiting for readiness without a
-  // camera near the model can leave a culled asset permanently loading.
-  const bounds = metadata.bounds;
-  const center = bounds.min.map((n, i) => (n + bounds.max[i]) / 2);
-  center[2] = bounds.min[2] + (bounds.max[2] - bounds.min[2]) * 0.2;
-  const radius = Math.hypot(...bounds.max.map((n, i) => n - bounds.min[i])) / 2;
-  let target = center,
-    range = radius * 2.7,
+  const color = (s) => C.Color.fromCssColorString(s);
+  let target = [0, 0, 22],
+    range = 1000,
     heading = 135,
-    pitch = -45;
+    pitch = -48;
   const fly = () => {
     viewer.camera.lookAt(
       world(target),
@@ -73,65 +68,267 @@ async function start() {
     );
     viewer.scene.requestRender();
   };
-  const title = document.querySelector(".scene-title");
-  const overview = () => {
-    title.hidden = false;
-    target = center;
-    range = radius * 3.2;
+  const focus = (p, r = 180) => {
+    target = p;
+    range = r;
     pitch = -45;
+    fly();
+  };
+  $("overview").onclick = () => {
+    target = [0, 0, 22];
+    range = 1000;
+    pitch = -48;
     heading = 135;
     fly();
-    document.querySelectorAll(".landmark").forEach((b) => {
-      b.classList.remove("active");
-      b.setAttribute("aria-pressed", "false");
+    document.querySelector(".scene-title").hidden = false;
+  };
+  $("top-view").onclick = () => {
+    target = [0, 0, 0];
+    range = 900;
+    pitch = -89;
+    heading = 0;
+    fly();
+  };
+  $("rotate-view").onclick = () => {
+    heading += 45;
+    fly();
+  };
+  $("zoom-in").onclick = () => {
+    viewer.camera.zoomIn(60);
+    viewer.scene.requestRender();
+  };
+  $("zoom-out").onclick = () => {
+    viewer.camera.zoomOut(60);
+    viewer.scene.requestRender();
+  };
+  fly();
+  $("load-detail").textContent =
+    `Mô hình nguồn ${(metadata.glb_bytes / 1048576).toFixed(1)} MB + khu mở rộng`;
+  const models = await Promise.all(
+    ["utc-campus.glb", "extension.glb"].map((url) =>
+      C.Model.fromGltfAsync({
+        url: "assets/campus/" + url,
+        modelMatrix: frame,
+        imageBasedLighting: new C.ImageBasedLighting({
+          imageBasedLightingFactor: new C.Cartesian2(1.2, 1),
+        }),
+      }),
+    ),
+  );
+  let readyCount = 0;
+  for (const model of models) {
+    viewer.scene.primitives.add(model);
+    model.errorEvent.addEventListener(showError);
+    const ready = () => {
+      readyCount++;
+      if (readyCount === models.length) $("loading").hidden = true;
+    };
+    if (model.ready) ready();
+    else model.readyEvent.addEventListener(ready);
+  }
+  const box = (b, fill, alpha, outline) => {
+    const p = b.min.map((v, i) => (v + b.max[i]) / 2);
+    return viewer.entities.add({
+      position: world(p),
+      orientation: C.Transforms.headingPitchRollQuaternion(
+        world(p),
+        new C.HeadingPitchRoll(),
+      ),
+      box: {
+        dimensions: new C.Cartesian3(...b.max.map((v, i) => v - b.min[i])),
+        material: color(fill).withAlpha(alpha),
+        outline: true,
+        outlineColor: color(outline || fill).withAlpha(0.65),
+      },
     });
   };
-  overview();
-  const labels = [];
-  for (const [index, point] of metadata.landmarks.entries()) {
+  const label = (p, text, fill, always = false) =>
+    viewer.entities.add({
+      position: world(p),
+      label: {
+        text,
+        font: "11px sans-serif",
+        fillColor: color(fill),
+        showBackground: true,
+        backgroundColor: C.Color.WHITE.withAlpha(0.92),
+        horizontalOrigin: C.HorizontalOrigin.CENTER,
+        verticalOrigin: C.VerticalOrigin.BOTTOM,
+        backgroundPadding: new C.Cartesian2(7, 5),
+        pixelOffset: new C.Cartesian2(0, -10),
+        distanceDisplayCondition: new C.DistanceDisplayCondition(
+          0,
+          always ? 10000 : 800,
+        ),
+        disableDepthTestDistance: Infinity,
+      },
+    });
+  const labels = [],
+    zones = [],
+    bounds = [],
+    junctions = [],
+    edgeEntities = new Map();
+  const selectedBox = box(
+    { min: [0, 0, 0], max: [1, 1, 1] },
+    "#d6efb5",
+    0.1,
+    "#5c9d54",
+  );
+  selectedBox.show = false;
+  function selectBuilding(b) {
+    document.querySelector(".scene-title").hidden = true;
+    focus(
+      b.min.map((v, i) => (v + b.max[i]) / 2),
+      Math.max(100, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1]) * 3),
+    );
+    const detail = $("place-detail");
+    detail.hidden = false;
+    detail.replaceChildren();
+    const title = document.createElement("strong");
+    title.textContent = b.name;
+    detail.append(title);
+    const body = document.createElement("div");
+    body.textContent = `${b.height.toFixed(1)} m chiều cao · đỉnh mái Z=${b.max[2].toFixed(1)} m. ${b.provenance === "source-geometry" ? "Đo từ geometry nguồn, chưa khảo sát." : `Khu bổ sung giả lập · ${b.floors} tầng thiết kế.`}`;
+    detail.append(body);
+    const pad = layout.pads.find((p) => p.building_id === b.id);
+    if (pad) {
+      const action = document.createElement("button");
+      action.className = "text-button";
+      action.textContent = "Chọn làm điểm giao →";
+      action.onclick = () => {
+        $("destination").value = pad.id;
+        if ($("origin").value === pad.id) $("origin").value = "hub";
+        selectTab("mission");
+        updateRoute();
+      };
+      detail.append(action);
+    }
+    selectedBox.position = world(b.min.map((v, i) => (v + b.max[i]) / 2));
+    selectedBox.orientation = C.Transforms.headingPitchRollQuaternion(
+      world(b.min.map((v, i) => (v + b.max[i]) / 2)),
+      new C.HeadingPitchRoll(),
+    );
+    selectedBox.box.dimensions = new C.Cartesian3(
+      ...b.max.map((v, i) => v - b.min[i] + 1),
+    );
+    selectedBox.show = true;
+    viewer.scene.requestRender();
+    document
+      .querySelectorAll(".landmark")
+      .forEach((e) => e.classList.toggle("active", e.dataset.id === b.id));
+  }
+  const sorted = [...layout.buildings].sort(
+    (a, b) =>
+      a.provenance.localeCompare(b.provenance) ||
+      a.name.localeCompare(b.name, "vi"),
+  );
+  for (const b of sorted) {
     const button = document.createElement("button");
     button.className = "landmark";
-    button.type = "button";
-    button.setAttribute("aria-pressed", "false");
-    const num = document.createElement("span");
-    num.className = "number";
-    num.textContent = String(index + 1).padStart(2, "0");
+    button.dataset.id = b.id;
     const name = document.createElement("strong");
-    name.textContent = point.name;
-    const arrow = document.createElement("span");
-    arrow.className = "arrow";
-    arrow.textContent = "↗";
-    arrow.setAttribute("aria-hidden", "true");
-    button.append(num, name, arrow);
+    name.textContent = b.id === "a1" ? "Tòa A · Nhà A1" : b.name;
+    const sub = document.createElement("small");
+    sub.textContent =
+      b.provenance === "source-geometry"
+        ? "Geometry nguồn"
+        : "Khu mở rộng giả lập";
+    name.append(sub);
+    const badge = document.createElement("span");
+    badge.className =
+      "height-chip " + (b.height > 50 ? "high" : b.height > 24 ? "mid" : "low");
+    badge.textContent = b.height.toFixed(1) + " m";
+    button.append(name, badge);
+    button.onclick = () => selectBuilding(b);
     $("landmarks").append(button);
-    button.onclick = () => {
-      title.hidden = true;
-      document.querySelectorAll(".landmark").forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-pressed", "false");
-      });
-      button.classList.add("active");
-      button.setAttribute("aria-pressed", "true");
-      target = point.center;
-      range = Math.max(65, point.radius * 3.2);
-      pitch = -35;
-      fly();
-    };
-    labels.push(
-      viewer.entities.add({
-        position: world(point.center),
-        show: false,
-        label: {
-          text: point.name,
-          font: "12px sans-serif",
-          fillColor: C.Color.fromCssColorString("#244735"),
-          showBackground: true,
-          backgroundColor: C.Color.WHITE.withAlpha(0.9),
-          pixelOffset: new C.Cartesian2(0, -20),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      }),
+    const p = [
+      (b.min[0] + b.max[0]) / 2,
+      (b.min[1] + b.max[1]) / 2,
+      b.max[2] + 5,
+    ];
+    const entity = label(
+      p,
+      `${b.id === "a1" ? "Tòa A · A1" : b.name}\n${b.height.toFixed(1)} m`,
+      b.height > 50 ? "#8360a6" : "#315746",
     );
+    entity.buildingId = b.id;
+    entity.localPoint = p;
+    entity.labelWidth = Math.min(175, Math.max(80, b.name.length * 6));
+    labels.push(entity);
+  }
+  for (const z of layout.no_fly_zones) {
+    zones.push(box(z, "#e76e62", 0.085));
+    zones.push(
+      label(
+        [(z.min[0] + z.max[0]) / 2, (z.min[1] + z.max[1]) / 2, z.max[2] + 3],
+        z.name + "\n0–" + z.max[2] + " m",
+        "#a8574c",
+      ),
+    );
+    const button = document.createElement("button");
+    button.className = "zone-card";
+    const title = document.createElement("strong");
+    title.textContent = z.name;
+    const text = document.createElement("span");
+    text.textContent = `0–${z.max[2]} m · ${z.reason}`;
+    button.append(title, text);
+    button.onclick = () =>
+      focus(
+        z.min.map((v, i) => (v + z.max[i]) / 2),
+        230,
+      );
+    $("zone-list").append(button);
+  }
+  for (const b of source.obstacles) {
+    const entity = box(b, "#e4b06e", 0.025);
+    entity.show = false;
+    bounds.push(entity);
+  }
+  for (const e of network.edges) {
+    const a = network.nodes.get(e.a),
+      b = network.nodes.get(e.b),
+      shade = layout.levels[Math.max(0, a.level)]?.color || "#77948b";
+    const entity = viewer.entities.add({
+      polyline: {
+        positions: [world(a.p), world(b.p)],
+        width: e.kind === "vertical" ? 1 : 1.4,
+        arcType: C.ArcType.NONE,
+        material: color(shade).withAlpha(e.kind === "access" ? 0.3 : 0.22),
+      },
+    });
+    edgeEntities.set(e.id, entity);
+  }
+  for (const n of network.nodes.values()) {
+    if (n.level < 0) continue;
+    const entity = viewer.entities.add({
+      position: world(n.p),
+      show: false,
+      point: {
+        pixelSize: 4,
+        color: color(layout.levels[n.level].color).withAlpha(0.7),
+      },
+    });
+    junctions.push(entity);
+  }
+  for (const p of layout.pads) {
+    const isHub = p.id === "hub";
+    viewer.entities.add({
+      position: world(p.position),
+      point: {
+        pixelSize: isHub ? 12 : 7,
+        color: color(isHub ? "#e8bb63" : "#edf7d8"),
+        outlineColor: color("#366f59"),
+        outlineWidth: 2,
+      },
+      label: {
+        text: "",
+        font: "11px sans-serif",
+        fillColor: color("#345f49"),
+        showBackground: true,
+        backgroundColor: C.Color.WHITE.withAlpha(0.9),
+        pixelOffset: new C.Cartesian2(0, 18),
+        disableDepthTestDistance: Infinity,
+      },
+    });
   }
   const normalize = (s) =>
     s
@@ -147,48 +344,409 @@ async function start() {
     });
     $("empty-search").hidden = visible > 0;
   };
+  function selectTab(name) {
+    for (const id of ["mission", "places", "airspace"]) {
+      $("tab-" + id).setAttribute("aria-selected", String(id === name));
+      $("tab-" + id).tabIndex = id === name ? 0 : -1;
+      $("panel-" + id).hidden = id !== name;
+    }
+  }
+  for (const id of ["mission", "places", "airspace"]) {
+    $("tab-" + id).onclick = () => selectTab(id);
+    $("tab-" + id).onkeydown = (e) => {
+      if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        const ids = ["mission", "places", "airspace"];
+        const next =
+          ids[(ids.indexOf(id) + (e.key === "ArrowRight" ? 1 : 2)) % 3];
+        selectTab(next);
+        $("tab-" + next).focus();
+        e.preventDefault();
+      }
+    };
+  }
+  selectTab("mission");
+  const toggle = (id, items) => {
+    $(id).onchange = (e) => {
+      for (const item of items) item.show = e.target.checked;
+      viewer.scene.requestRender();
+    };
+  };
+  toggle("show-network", [...edgeEntities.values()]);
+  toggle("show-zones", zones);
+  toggle("show-obstacles", bounds);
+  toggle("show-junctions", junctions);
+  let labelsEnabled = true;
   $("show-labels").onchange = (e) => {
-    labels.forEach((l) => (l.show = e.target.checked));
+    labelsEnabled = e.target.checked;
     viewer.scene.requestRender();
   };
-  $("overview").onclick = overview;
-  $("top-view").onclick = () => {
-    title.hidden = false;
-    target = center;
-    range = radius * 2.8;
-    pitch = -89;
-    heading = 0;
-    fly();
-  };
-  $("rotate-view").onclick = () => {
-    heading += 45;
-    fly();
-  };
-  $("zoom-in").onclick = () => {
-    viewer.camera.zoomIn(radius * 0.15);
+  viewer.scene.preRender.addEventListener(() => {
+    const occupied = [];
+    const priority = (e) =>
+      [$("origin").value, $("destination").value, "hub"].indexOf(e.buildingId);
+    for (const entity of [...labels].sort(
+      (a, b) =>
+        (priority(a) < 0 ? 99 : priority(a)) -
+        (priority(b) < 0 ? 99 : priority(b)),
+    )) {
+      const screen = C.SceneTransforms.worldToWindowCoordinates(
+        viewer.scene,
+        world(entity.localPoint),
+      );
+      let show =
+        labelsEnabled &&
+        !!screen &&
+        C.Cartesian3.distance(
+          world(entity.localPoint),
+          viewer.camera.positionWC,
+        ) < 900;
+      if (show) {
+        const w = entity.labelWidth;
+        const box = {
+          x: screen.x - w / 2 - 5,
+          y: screen.y - 48,
+          w: w + 10,
+          h: 42,
+        };
+        show =
+          box.x >= 0 &&
+          box.x + box.w < viewer.scene.canvas.clientWidth &&
+          box.y >= 10 &&
+          box.y + box.h < viewer.scene.canvas.clientHeight - 140 &&
+          !occupied.some(
+            (b) =>
+              box.x < b.x + b.w &&
+              box.x + box.w > b.x &&
+              box.y < b.y + b.h &&
+              box.y + box.h > b.y,
+          );
+        if (show) occupied.push(box);
+      }
+      entity.show = show;
+    }
+  });
+  const pick = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
+  pick.setInputAction((e) => {
+    const id = viewer.scene.pick(e.position)?.id?.buildingId;
+    if (id) {
+      selectTab("places");
+      selectBuilding(layout.buildings.find((b) => b.id === id));
+    }
+  }, C.ScreenSpaceEventType.LEFT_CLICK);
+  for (const id of ["origin", "destination"])
+    for (const p of layout.pads) {
+      const option = document.createElement("option");
+      option.value = p.id;
+      option.textContent = p.name;
+      $(id).append(option);
+    }
+  $("origin").value = "medical";
+  $("destination").value = "a1";
+  let route = null,
+    routeEntities = [],
+    flightTime = 0,
+    playing = false,
+    lastTick = 0,
+    rafId = 0,
+    downloadUrl;
+  const drone = viewer.entities.add({
+    show: false,
+    position: world([0, 0, 0]),
+    billboard: {
+      image: "assets/campus/drone.svg",
+      width: 34,
+      height: 34,
+      disableDepthTestDistance: Infinity,
+    },
+    label: {
+      text: "UAV · DEMO",
+      font: "10px sans-serif",
+      pixelOffset: new C.Cartesian2(0, -27),
+      fillColor: color("#2b5b46"),
+      showBackground: true,
+      backgroundColor: C.Color.WHITE.withAlpha(0.9),
+      disableDepthTestDistance: Infinity,
+    },
+  });
+  function stopPlayback() {
+    playing = false;
+    cancelAnimationFrame(rafId);
+    $("play-route").textContent = "▶ Bay thử tuyến";
+  }
+  function flight() {
+    if (!route) return;
+    const state = routePosition(route, flightTime);
+    drone.position = world(state.point);
+    drone.show = true;
+    $("flight-slider").value = flightTime;
+    $("flight-time").value =
+      `${flightTime.toFixed(0)} / ${route.duration.toFixed(0)} s`;
+    $("flight-state").textContent =
+      flightTime >= route.duration
+        ? "Đã đến điểm tiếp cận giao hàng · kết thúc minh họa."
+        : `Minh họa 4× · Chặng ${state.leg + 1}/${route.legs.length} · Z=${state.point[2].toFixed(1)} m. Không phải kết quả model học.`;
     viewer.scene.requestRender();
+  }
+  function tick(now) {
+    if (playing && route) {
+      flightTime = Math.min(
+        route.duration,
+        flightTime + ((now - lastTick) / 1000) * 4,
+      );
+      flight();
+      if (flightTime >= route.duration) stopPlayback();
+    }
+    lastTick = now;
+    if (playing) rafId = requestAnimationFrame(tick);
+  }
+  $("play-route").onclick = () => {
+    if (!route) return;
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    if (flightTime >= route.duration) flightTime = 0;
+    playing = true;
+    lastTick = performance.now();
+    $("play-route").textContent = "Ⅱ Tạm dừng";
+    rafId = requestAnimationFrame(tick);
   };
-  $("zoom-out").onclick = () => {
-    viewer.camera.zoomOut(radius * 0.15);
-    viewer.scene.requestRender();
+  $("reset-route").onclick = () => {
+    stopPlayback();
+    flightTime = 0;
+    flight();
   };
+  $("flight-slider").oninput = (e) => {
+    stopPlayback();
+    flightTime = Math.min(route.duration, Number(e.target.value));
+    flight();
+  };
+  $("hub-origin").onclick = () => {
+    $("origin").value = "hub";
+    if ($("destination").value === "hub") $("destination").value = "a1";
+    updateRoute();
+  };
+  function routeView() {
+    if (!route) return;
+    const min = [0, 1, 2].map((i) =>
+        Math.min(...route.points.map((p) => p[i])),
+      ),
+      max = [0, 1, 2].map((i) => Math.max(...route.points.map((p) => p[i])));
+    focus(
+      min.map((v, i) => (v + max[i]) / 2),
+      Math.max(200, Math.hypot(...min.map((v, i) => v - max[i])) * 2),
+    );
+    document.querySelector(".scene-title").hidden = true;
+  }
+  $("route-view").onclick = routeView;
+  function updateRoute() {
+    document.querySelector(".mission-heading h3").textContent =
+      $("origin").value === "medical" && $("destination").value === "a1"
+        ? "Vật tư y tế đến Tòa A"
+        : `${layout.pads.find((p) => p.id === $("origin").value).name} → ${layout.pads.find((p) => p.id === $("destination").value).name}`;
+    stopPlayback();
+    flightTime = 0;
+    routeEntities.forEach((e) => viewer.entities.remove(e));
+    routeEntities = [];
+    route = planRoute(
+      network,
+      $("origin").value,
+      $("destination").value,
+      closed,
+    );
+    $("reopen").hidden = closed.size === 0;
+    $("route-legs").replaceChildren();
+    $("altitude-profile").replaceChildren();
+    $("play-route").disabled = !route;
+    $("flight-slider").disabled = !route;
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      downloadUrl = null;
+    }
+    $("download-plan").hidden = !route;
+    if (!route) {
+      $("route-status").className = "route-status error";
+      $("route-status").textContent =
+        $("origin").value === $("destination").value
+          ? "Chọn hai điểm khác nhau."
+          : "Không có hành lang nối hai điểm với các đoạn đang đóng. Hãy mở lại đoạn hoặc đổi điểm giao.";
+      for (const id of [
+        "route-distance",
+        "route-altitude",
+        "route-duration",
+        "route-segments",
+      ])
+        $(id).textContent = "—";
+      drone.show = false;
+      $("flight-state").textContent =
+        "Không có tuyến khả dụng; không vẽ đường xuyên vùng cấm.";
+      viewer.scene.requestRender();
+      return;
+    }
+    $("route-status").className = "route-status";
+    $("route-status").textContent =
+      `✓ Tuyến khả dụng · ${route.legs.length} chặng đã kiểm tra bao vật cản${closed.size ? " · đã tính lại sau đóng đoạn" : ""}`;
+    $("route-distance").textContent = Math.round(route.length) + " m";
+    $("route-altitude").textContent = Math.round(route.maxAltitude) + " m";
+    $("route-duration").textContent = Math.round(route.duration) + " s";
+    $("route-segments").textContent = route.legs.length + " CHẶNG";
+    $("flight-slider").max = Math.ceil(route.duration * 10) / 10;
+    const positions = route.points.map(world);
+    routeEntities.push(
+      viewer.entities.add({
+        polyline: {
+          positions,
+          width: 5,
+          arcType: C.ArcType.NONE,
+          material: new C.PolylineGlowMaterialProperty({
+            glowPower: 0.18,
+            color: color("#f5c277"),
+          }),
+        },
+      }),
+    );
+    const shape = Array.from(
+      { length: 8 },
+      (_, i) =>
+        new C.Cartesian2(
+          3 * Math.cos((i * Math.PI) / 4),
+          3 * Math.sin((i * Math.PI) / 4),
+        ),
+    );
+    routeEntities.push(
+      viewer.entities.add({
+        polylineVolume: {
+          positions,
+          shape,
+          material: color("#e9bb6d").withAlpha(0.15),
+        },
+      }),
+    );
+    route.points.forEach((p, i) =>
+      routeEntities.push(
+        viewer.entities.add({
+          position: world(p),
+          point: {
+            pixelSize: 6,
+            color: color("#fff3c9"),
+            outlineColor: color("#ba8c44"),
+            outlineWidth: 1,
+          },
+          label: {
+            distanceDisplayCondition: new C.DistanceDisplayCondition(0, 550),
+            text: String(i + 1).padStart(2, "0"),
+            font: "9px sans-serif",
+            fillColor: color("#73552b"),
+            showBackground: true,
+            backgroundColor: C.Color.WHITE.withAlpha(0.85),
+            pixelOffset: new C.Cartesian2(0, -14),
+            disableDepthTestDistance: Infinity,
+          },
+        }),
+      ),
+    );
+    let distance = 0;
+    const profile = route.points.map((p, i) => {
+      if (i) distance += route.legs[i - 1].length;
+      return `${12 + (distance / route.length) * 256},${68 - (p[2] / 130) * 57}`;
+    });
+    const ns = "http://www.w3.org/2000/svg";
+    for (const z of [35, 65, 105]) {
+      const line = document.createElementNS(ns, "line");
+      for (const [k, v] of Object.entries({
+        x1: 10,
+        x2: 270,
+        y1: 68 - (z / 130) * 57,
+        y2: 68 - (z / 130) * 57,
+        stroke: "#dce6d9",
+        "stroke-dasharray": "3 4",
+      }))
+        line.setAttribute(k, v);
+      $("altitude-profile").append(line);
+    }
+    const poly = document.createElementNS(ns, "polyline");
+    poly.setAttribute("points", profile.join(" "));
+    poly.setAttribute("fill", "none");
+    poly.setAttribute("stroke", "#69a07a");
+    poly.setAttribute("stroke-width", "2");
+    $("altitude-profile").append(poly);
+    route.legs.forEach((e, i) => {
+      const li = document.createElement("li"),
+        button = document.createElement("button"),
+        close = document.createElement("button");
+      button.className = "leg-focus";
+      button.textContent = `${i + 1}. Z ${route.points[i][2].toFixed(0)} → ${route.points[i + 1][2].toFixed(0)} m · ${e.length.toFixed(0)} m · rộng ${e.width} m`;
+      button.onclick = () =>
+        focus(
+          route.points[i].map((v, j) => (v + route.points[i + 1][j]) / 2),
+          160,
+        );
+      close.className = "leg-close";
+      close.textContent = "Đóng";
+      close.setAttribute("aria-label", `Đóng chặng ${i + 1}`);
+      close.onclick = () => {
+        closed.add(e.id);
+        edgeEntities.get(e.id).polyline.material = color("#ed7863");
+        edgeEntities.get(e.id).polyline.width = 3;
+        updateRoute();
+      };
+      li.append(button, close);
+      $("route-legs").append(li);
+    });
+    const exported = {
+      schema_version: "campus-airspace-1",
+      source: "designed_simulation",
+      georeferenced: false,
+      dimensions_verified: false,
+      units: layout.units,
+      clearance_m: layout.clearance_m,
+      from: $("origin").value,
+      to: $("destination").value,
+      route,
+      closed_edges: [...closed],
+      network: { nodes: [...network.nodes.values()], edges: network.edges },
+      buildings: layout.buildings,
+      obstacles: layout.obstacles,
+      no_fly_zones: layout.no_fly_zones,
+      source_collision: source,
+    };
+    downloadUrl = URL.createObjectURL(
+      new Blob([JSON.stringify(exported, null, 2)], {
+        type: "application/json",
+      }),
+    );
+    $("download-plan").href = downloadUrl;
+    flight();
+  }
+  $("origin").onchange = updateRoute;
+  $("destination").onchange = updateRoute;
+  $("reopen").onclick = () => {
+    for (const id of closed) {
+      const e = network.edges.find((e) => e.id === id),
+        n = network.nodes.get(e.a);
+      edgeEntities.get(id).polyline.material = color(
+        layout.levels[Math.max(0, n.level)].color,
+      ).withAlpha(0.22);
+      edgeEntities.get(id).polyline.width = 1.4;
+    }
+    closed.clear();
+    updateRoute();
+  };
+  $("scene-summary").textContent =
+    `${layout.buildings.length} khối chức năng · ${layout.pads.length} điểm giao · ${network.edges.length} đoạn hành lang`;
+  $("network-summary").textContent =
+    `${network.nodes.size} nút · ${network.edges.length} đoạn nối · ${layout.levels.length} tầng cao độ. ${source.obstacles.length} bao vật cản nguồn + ${layout.obstacles.length} vật cản bổ sung. ${layout.no_fly_zones.length} vùng cấm bay từ mặt đất tới 130 m.`;
   $("source-summary").textContent =
-    `${metadata.mesh_count} mesh nguồn · ${metadata.web_export?.images ?? metadata.image_count} ảnh trong GLB · ${(metadata.glb_bytes / 1048576).toFixed(1)} MB. Nguồn: ${metadata.source_file}.`;
-  model.errorEvent.addEventListener((error) => showError(error));
-  const ready = () => {
-    $("loading").hidden = true;
-    $("model-state").textContent =
-      "Mô hình nguồn · " + metadata.landmarks.length + " địa điểm";
-  };
-  if (model.ready) ready();
-  else model.readyEvent.addEventListener(ready);
+    `${metadata.mesh_count} mesh từ ${metadata.source_file}. ${layout.buildings.filter((b) => b.provenance === "simulation-extension").length} khu chức năng mở rộng. Mô hình nguồn được giữ riêng, không thay đổi bố cục.`;
+  $("model-state").textContent =
+    "Không phận giả lập · mạng hành lang đã kiểm tra";
+  updateRoute();
   viewer.scene.requestRender();
 }
 function showError(error) {
   $("loading").hidden = true;
   $("campus-error").hidden = false;
-  $("error-detail").textContent =
-    error?.message || "Không thể hiển thị 3D trên trình duyệt này.";
+  $("error-detail").textContent = error?.message || "Không thể hiển thị 3D.";
   $("model-state").textContent = "Chưa tải được";
   console.error(error);
 }

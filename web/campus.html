@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>UTC · Campus 3D</title>
+    <title>UTC · Không phận giao hàng 3D</title>
     <link rel="stylesheet" href="vendor/cesium/Widgets/widgets.css" />
     <link rel="stylesheet" href="styles/campus.css" />
   </head>
@@ -11,93 +11,249 @@
     <header class="campus-header">
       <a class="identity" href="./"
         ><span class="monogram">UTC</span
-        ><span
-          >Campus explorer<small>ĐẠI HỌC GIAO THÔNG VẬN TẢI</small></span
-        ></a
+        ><span>Campus Airspace<small>KHÔNG GIAN GIAO HÀNG 3D</small></span></a
       >
       <nav aria-label="Điều hướng">
-        <a href="./">UAV Dashboard</a><a href="system.html">System</a
+        <a href="./">Dashboard</a><a href="system.html">System</a
         ><a href="simulation.html">Simulation Lab</a
         ><a class="selected" href="campus.html" aria-current="page"
           >Campus 3D</a
         >
       </nav>
+      <span class="mode-badge">MÔ PHỎNG THIẾT KẾ</span>
     </header>
     <main>
-      <section class="scene" aria-label="Mô hình 3D khuôn viên">
+      <section class="scene" aria-label="Khuôn viên và hành lang bay 3D">
         <div id="campus-viewer"></div>
         <div class="scene-title">
-          <span class="eyebrow">KHÔNG GIAN HỌC TẬP / 01</span>
-          <h1>Một góc nhìn mới<br />về trường mình.</h1>
-          <p>Mô hình kiến trúc từ dữ liệu gốc của bạn.</p>
+          <span class="eyebrow">UTC / DELIVERY NETWORK</span>
+          <h1>Một khuôn viên.<br />Nhiều tuyến kết nối.</h1>
+          <p id="scene-summary">Đang dựng mạng hành lang…</p>
+        </div>
+        <div class="map-legend">
+          <span><i style="background: #29a9a1"></i>L1 · 35 m</span
+          ><span><i style="background: #548ee8"></i>L2 · 65 m</span
+          ><span><i style="background: #aa8cea"></i>L3 · 105 m</span
+          ><span><i style="background: #ef7466"></i>Cấm bay</span>
         </div>
         <div id="loading" role="status">
           <span class="spinner"></span><strong>Đang dựng khuôn viên…</strong
-          ><span id="load-detail">Đọc mô hình và vật liệu</span>
+          ><span id="load-detail">Nạp mô hình và dữ liệu không phận</span>
         </div>
         <div id="campus-error" role="alert" hidden>
-          <strong>Chưa tải được mô hình</strong>
+          <strong>Chưa tải được không gian 3D</strong>
           <p id="error-detail"></p>
-          <button id="retry">Thử lại</button
-          ><a href="assets/campus/utc-campus.glb" download
-            >Tải model để xem offline</a
-          >
+          <button id="retry">Thử lại</button>
         </div>
         <div class="view-tools" aria-label="Góc nhìn">
-          <button id="overview" title="Về toàn cảnh">
-            ↗ <span>Toàn cảnh</span>
-          </button>
-          <button id="top-view">▦ <span>Từ trên cao</span></button>
-          <button id="rotate-view" aria-label="Xoay góc nhìn 45 độ">↻</button>
-          <button id="zoom-in" aria-label="Phóng to">＋</button
+          <button id="overview">↗ <span>Toàn cảnh</span></button
+          ><button id="top-view">▦ <span>Từ trên cao</span></button
+          ><button id="route-view">⌁ <span>Theo tuyến</span></button
+          ><button id="rotate-view" aria-label="Xoay 45 độ">↻</button
+          ><button id="zoom-in" aria-label="Phóng to">＋</button
           ><button id="zoom-out" aria-label="Thu nhỏ">−</button>
         </div>
         <div class="scene-footer">
           <span><i></i><span id="model-state">Đang tải</span></span
-          ><span>Kéo để xoay · Cuộn / chụm để zoom</span>
+          ><span>Hệ tọa độ mô hình · 1 đơn vị ≈ 1 m mô phỏng</span>
         </div>
       </section>
       <aside>
         <div class="aside-heading">
-          <span class="eyebrow">KHÁM PHÁ KHUÔN VIÊN</span>
-          <h2>Địa điểm trong trường</h2>
-          <p>Chọn một địa điểm để đưa góc nhìn tới đó.</p>
+          <span class="eyebrow">ĐIỀU PHỐI KHÔNG GIAN</span>
+          <h2>Campus mở rộng</h2>
+          <p>Mô hình nguồn + các khu chức năng và không phận giả lập.</p>
         </div>
-        <label class="search"
-          ><span>Tìm địa điểm</span
-          ><input
-            id="landmark-search"
-            type="search"
-            placeholder="Ví dụ: A1, hội trường…"
-            autocomplete="off"
-        /></label>
-        <div id="landmarks" aria-label="Danh sách địa điểm"></div>
-        <p id="empty-search" hidden>Không tìm thấy địa điểm phù hợp.</p>
-        <label class="label-toggle"
-          ><input type="checkbox" id="show-labels" /> Hiện tên trên mô
-          hình</label
+        <div class="panel-tabs" role="tablist" aria-label="Nội dung">
+          <button
+            role="tab"
+            id="tab-mission"
+            aria-controls="panel-mission"
+            aria-selected="true"
+          >
+            Giao hàng</button
+          ><button
+            role="tab"
+            id="tab-places"
+            aria-controls="panel-places"
+            aria-selected="false"
+          >
+            Khu vực</button
+          ><button
+            role="tab"
+            id="tab-airspace"
+            aria-controls="panel-airspace"
+            aria-selected="false"
+          >
+            Không phận
+          </button>
+        </div>
+        <section
+          id="panel-mission"
+          role="tabpanel"
+          aria-labelledby="tab-mission"
         >
-        <details class="source-info">
-          <summary>Thông tin mô hình</summary>
-          <p id="source-summary">Đang đọc dữ liệu…</p>
-          <p>
-            Giữ bố cục từ FBX nguồn. Chưa định vị địa lý hoặc xác minh kích
-            thước bằng khảo sát; không dùng trực tiếp làm bản đồ tránh vật cản
-            cho UAV.
+          <div class="mission-heading">
+            <span class="eyebrow">KỊCH BẢN MẪU / 01</span>
+            <h3>Vật tư y tế đến Tòa A</h3>
+            <p>
+              Chọn điểm lấy và điểm giao. Tuyến được tính trên mạng hành lang
+              3D.
+            </p>
+          </div>
+          <label class="field"
+            >Lấy hàng tại<select
+              id="origin"
+              aria-label="Điểm lấy hàng"
+            ></select></label
+          ><label class="field"
+            >Giao đến<select
+              id="destination"
+              aria-label="Điểm giao hàng"
+            ></select></label
+          ><button class="text-button" id="hub-origin">
+            Dùng trung tâm điều phối làm điểm xuất phát ↗
+          </button>
+          <div id="route-status" role="status" class="route-status">
+            Đang tính tuyến…
+          </div>
+          <div class="route-stats">
+            <div>
+              <strong id="route-distance">—</strong><span>Quãng đường</span>
+            </div>
+            <div>
+              <strong id="route-altitude">—</strong><span>Cao độ tối đa</span>
+            </div>
+            <div>
+              <strong id="route-duration">—</strong><span>Thời gian bay</span>
+            </div>
+          </div>
+          <div class="profile-heading">
+            <span>MẶT CẮT CAO ĐỘ</span><span id="route-segments">—</span>
+          </div>
+          <svg
+            id="altitude-profile"
+            viewBox="0 0 280 80"
+            role="img"
+            aria-label="Biểu đồ cao độ tuyến bay"
+          ></svg>
+          <div class="playback">
+            <button id="play-route" class="primary">▶ Bay thử tuyến</button
+            ><button
+              id="reset-route"
+              class="secondary"
+              aria-label="Về đầu tuyến"
+            >
+              ↺
+            </button>
+          </div>
+          <label class="timeline"
+            >Tua hành trình <output id="flight-time">0 s</output
+            ><input
+              id="flight-slider"
+              aria-label="Thời gian hành trình"
+              type="range"
+              min="0"
+              max="1"
+              value="0"
+              step="0.1"
+          /></label>
+          <p id="flight-state" class="helper">
+            Chuyến minh họa theo tuyến, không phải kết quả model học. Tốc độ
+            phát 4×.
           </p>
+          <details class="route-detail">
+            <summary>Các chặng &amp; cao độ</summary>
+            <ol id="route-legs"></ol>
+            <button id="reopen" class="text-button" hidden>
+              Mở lại tất cả đoạn đã đóng
+            </button>
+          </details>
           <a
-            href="https://drive.google.com/drive/folders/1xJph2xHDUJO5Qc9vcLNDp8UHSo_8nrJv"
-            target="_blank"
-            rel="noreferrer"
-            >Xem thư mục nguồn ↗</a
+            id="download-plan"
+            class="download"
+            download="utc-delivery-plan.json"
+            >Xuất tuyến &amp; không phận JSON <span>↓</span></a
+          >
+        </section>
+        <section
+          id="panel-places"
+          role="tabpanel"
+          aria-labelledby="tab-places"
+          hidden
+        >
+          <label class="field search"
+            >Tìm tòa nhà / khu vực<input
+              id="landmark-search"
+              type="search"
+              placeholder="A1, y tế, ký túc xá…"
+          /></label>
+          <div id="place-detail" class="place-detail" hidden></div>
+          <div id="landmarks"></div>
+          <p id="empty-search" hidden>Không có khu vực phù hợp.</p>
+        </section>
+        <section
+          id="panel-airspace"
+          role="tabpanel"
+          aria-labelledby="tab-airspace"
+          hidden
+        >
+          <h3>Các lớp không gian</h3>
+          <div class="layer-list">
+            <label
+              ><input id="show-network" type="checkbox" checked /> Mạng hành
+              lang 3 tầng</label
+            ><label
+              ><input id="show-labels" type="checkbox" checked /> Tên &amp;
+              chiều cao tòa nhà</label
+            ><label
+              ><input id="show-zones" type="checkbox" checked /> Thể tích vùng
+              cấm bay</label
+            ><label
+              ><input id="show-obstacles" type="checkbox" /> Bao vật cản
+              nguồn</label
+            ><label
+              ><input id="show-junctions" type="checkbox" /> Nút nối &amp; đổi
+              cao độ</label
+            >
+          </div>
+          <p class="helper">
+            Ẩn lớp chỉ thay đổi hình ảnh. Vật cản và vùng cấm vẫn được dùng khi
+            tính tuyến.
+          </p>
+          <div id="network-summary" class="network-summary"></div>
+          <h3>Vùng cấm bay</h3>
+          <div id="zone-list"></div>
+          <details class="source-info">
+            <summary>Quy tắc hành lang</summary>
+            <p>
+              Hành lang rộng 6 m. Kiểm tra tâm đường với bao vật cản nới 6 m (3
+              m nửa bề rộng + 3 m đệm). Đổi cao độ tại các nút nối đã kiểm tra.
+              Điểm giao trên mái là điểm tiếp cận cách mái 8–10 m, gồm khoảng
+              đệm cho thiết bị trên mái.
+            </p>
+            <p>
+              Các vùng cấm là kịch bản thiết kế, không phải thông báo hạn chế
+              bay thực tế.
+            </p>
+          </details>
+        </section>
+        <details class="source-info">
+          <summary>Nguồn &amp; độ chính xác mô hình</summary>
+          <p id="source-summary"></p>
+          <p>
+            Chiều cao gốc đo từ geometry, chưa kiểm chứng bằng khảo sát. Khu mở
+            rộng, điểm giao và vùng cấm do thiết kế giả lập. Bao va chạm bảo thủ
+            dạng hộp, chưa phải mô phỏng khí động học hay bản đồ bay thực địa.
+          </p>
+          <a href="assets/campus/airspace.json" download
+            >Tải cấu hình khuôn viên ↗</a
+          >
+          ·
+          <a href="assets/campus/extension.glb" download
+            >Tải mô hình mở rộng GLB ↗</a
           >
         </details>
-        <a class="download" href="assets/campus/utc-campus.glb" download
-          >Tải mô hình GLB <span>↓</span></a
-        >
-        <p class="source-note">
-          Mô hình nguồn thật · Không phải campus minh họa của dashboard.
-        </p>
       </aside>
     </main>
     <script>

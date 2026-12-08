@@ -4,19 +4,32 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ## Mốc code đã kiểm tra
 
-### Training nâng chất lượng (2026-12-08)
+### Campus mở rộng (2026-12-08, ưu tiên hiện tại)
 
-- Người dùng yêu cầu tiếp tục train để đạt chất lượng cao. Đích thử nghiệm đăng ký:
-  >=98% đơn đúng hạn, >=95% phiên completed, không vi phạm khoảng cách.
-- Đang chạy Graph-MAPPO CPU, resume update 24 tới tối đa 600, 4 env × 128 rollout;
-  validation 10 seeds × tĩnh/động, giữ test cuối 60001–60050 độc lập.
-- Trạng thái có thời điểm: update 111; best validation giao 91.4%, đúng hạn 91.0%,
-  9/20 phiên completed. Chưa đạt mục tiêu, chưa thay model production.
-- Xem `docs/online/QUALITY_TRAINING.md`, log `runs/quality-20261208-training.log`;
-  artifact `runs/quality-20261208/gnn-seed1/`. Đọc log/process để xác minh còn chạy.
-- Training bổ sung chọn best trên validation tĩnh+động; `--skip-test` ngăn dùng
-  test trong quá trình điều chỉnh; `scripts/quality-evaluate.py` đánh giá model chốt.
-- 40 tests Python đã chạy: 39 đạt, 1 PostgreSQL skip do chưa đặt URL test lần này.
+- Model nguồn giữ nguyên, thêm extension.glb 1,748,368 bytes và dữ liệu không phận.
+- 23 khối chức năng, 78 vật cản mới, 3 vùng cấm giả lập, 15 điểm giao.
+- 360 nút / 802 cạnh kiểm tra liên tục với hộp bao và đệm; tầng 35/65/105 m.
+- Mặc định Y tế → A1: 332 m / 8 chặng / 54 s; tới Giảng đường dùng tầng 105 m.
+- Danh mục ghi chiều cao và cao độ mái; đóng cạnh để tìm lại tuyến, tua/phát,
+  xuất JSON, bật/tắt lớp. Đây là minh họa thiết kế chưa tích hợp core/training.
+- 16 JS tests đạt, syntax và build đạt. Cả 210 cặp điểm có tuyến và mọi cạnh
+  tránh hộp bao. Browser xác nhận tua tới cuối, tìm tòa không dấu, chiều cao,
+  đóng cạnh tính lại, tuyến tòa cao; mobile 390×844 không tràn ngang, không lỗi console.
+- Xem docs/data/CAMPUS_AIRSPACE.md; chưa có kích thước khảo sát/georeference.
+
+### Training nâng chất lượng (tạm chuyển ưu tiên sang campus)
+
+- Extended PPO dừng sau update 303 vì validation không cải thiện; không còn chạy.
+- Candidate history+persistent đạt validation 99.6% đúng hạn nhưng test mới
+  100 phiên chỉ completed 43/50 tĩnh, 38/50 động: chưa đạt gate cuối.
+- Robust-v2 hoàn tất vòng 7, 46,801 bước; validation 40 phiên đạt 98.97% đúng hạn,
+  95% completed. Test độc lập mới 80001–80100 CHƯA chạy; không thay model production.
+- Artifacts giữ trong runs/quality-20261208; báo cáo và protocol trong
+  docs/online/quality-results, hướng dẫn QUALITY_TRAINING.md.
+- History observation 45 features tương thích API/restore đã kiểm tra;
+  42 Python tests với PostgreSQL test riêng đều đạt trước thay đổi campus.
+- Tiếp tục training/đánh giá sau ưu tiên 3D của người dùng; không gọi validation
+  là độ chính xác test, không chạy lại bộ test cũ để chọn model.
 
 ### Hoàn thiện local theo DOCX, corridor-4 (2026-12-07)
 

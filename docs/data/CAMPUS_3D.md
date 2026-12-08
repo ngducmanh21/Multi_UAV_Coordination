@@ -2,7 +2,8 @@
 
 Trang xem: `/campus.html`, liên kết **Campus 3D** từ dashboard.
 Mô hình này độc lập với campus dựng bằng khối hộp và đường bay demo cũ.
-Không tự gán đường bay minh họa vào mô hình trường thật.
+Lớp mở rộng và hành lang giả lập được bổ sung theo yêu cầu người dùng; xem
+[CAMPUS_AIRSPACE.md](CAMPUS_AIRSPACE.md). Model nguồn được giữ nguyên.
 
 ## Nguồn và lựa chọn
 

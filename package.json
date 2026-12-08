@@ -5,7 +5,7 @@
     "start": "node scripts/serve.mjs",
     "check": "node scripts/checks/javascript.mjs",
     "build": "node scripts/build.mjs",
-    "test:contracts": "node --test scripts/checks/system.test.mjs scripts/checks/contracts.test.mjs"
+    "test:contracts": "node --test scripts/checks/system.test.mjs scripts/checks/contracts.test.mjs scripts/checks/campus.test.mjs"
   },
   "dependencies": {
     "cesium": "1.147.0"
