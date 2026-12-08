@@ -6,6 +6,12 @@ Cập nhật: 2026-12-08. Đây là ghi nhận có thời điểm, không phải
 
 ### Campus mở rộng (2026-12-08, ưu tiên hiện tại)
 
+- Đã push main commit 6760136; CI run 48077386972: cả 4 jobs success.
+- Vercel production dpl_24tL6qsYJd8PMQ4gAgYVDPLnqcAy READY:
+  https://uav-delivery-utc.vercel.app/campus.html
+- Đã mở public URL, xác nhận cả hai model hiển thị, tuyến Y tế → A1 và
+  tuyến tới Giảng đường 105 m, phát/tạm dừng; console không lỗi.
+
 - Model nguồn giữ nguyên, thêm extension.glb 1,748,368 bytes và dữ liệu không phận.
 - 23 khối chức năng, 78 vật cản mới, 3 vùng cấm giả lập, 15 điểm giao.
 - 360 nút / 802 cạnh kiểm tra liên tục với hộp bao và đệm; tầng 35/65/105 m.
