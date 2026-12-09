@@ -19,6 +19,11 @@ Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải
   đồng thời, lấy kiện liên tiếp và sạc tại hub.
 - Ca vận hành đời cũ có dữ liệu vẫn đọc được từ lịch sử. Ca rỗng có
   thể nâng cấp tại chỗ. Quy trình Git/Docker/local ở `HOW_TO_RUN.md`.
+- Cập nhật bốn file trong `scenarios/excel/` cho ca hub chung. Chạy
+  preview/import, nhập lại và mô phỏng: ca 01 xác nhận 4 và quá hạn 1,
+  ca 02 xác nhận 6 và lập lại 2 tuyến, ca 03 xác nhận 3 và từ chối 1,
+  ca 04 báo 7 lỗi và không thêm đơn. Các ca bay có 0 bước vi phạm
+  khoảng cách, nạp kiện đúng điểm và chỉ sạc tại hub.
 
 ## Kiểm thử ca điều phối phiên bản trước
 

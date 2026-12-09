@@ -49,6 +49,7 @@ hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã
    `Orders`. Cột `pickup_code` chỉ điểm lấy, `pad_code` chỉ điểm giao.
    Để trống `pickup_code` thì điểm lấy là hộp kiện tại `P-HUB`.
    Chọn file `.xlsx`, bấm **Kiểm tra file** rồi **Nhập đơn**.
+   Có thể dùng trực tiếp [bộ file Excel diễn tập](scenarios/excel/README.md).
 
 2. Mở chi tiết từng đơn, chọn **Xem tuyến 3D**, sau đó **Duyệt & điều phối**.
    Theo dõi **Đi lấy kiện → Đang lấy kiện → Đang giao**. Nếu có chuyến tiếp

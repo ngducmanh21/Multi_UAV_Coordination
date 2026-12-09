@@ -1,101 +1,73 @@
-# Ca diễn tập điều phối từ Excel
+# Ca diễn tập Excel cho hub chung
 
-> Bộ file này ghi lại các ca kiểm tra của phiên bản trước. Để diễn tập
-> các kết quả dưới đây, dùng [commit 24cbd3a](https://github.com/ngducmanh21/Multi_UAV_Coordination/tree/24cbd3a).
-> Với ca hub chung hiện hành, tải mẫu từ **Missions → Nhập Excel** và
-> dùng hướng dẫn [chọn điểm lấy, điểm giao](../../HOW_TO_RUN.md#diễn-tập-một-ca-giao-hàng).
+Mỗi file có trang `Orders` để nạp trực tiếp vào **Missions → Nhập Excel**.
+Mở một ca trống, chọn file rồi bấm **Kiểm tra file → Nhập đơn**. Cột
+`pickup_code` là điểm hẹn lấy kiện. Cột `pad_code` là điểm giao. Kiện giả lập
+đã có sẵn tại điểm lấy. Mã kiện và số lượng mô tả kiện của từng đơn.
 
-Mỗi file có trang `Orders` theo mẫu của Missions. Mở một ca Campus trống,
-nhập tồn theo bảng của ca, rồi vào **Missions → Nhập Excel**, chọn file,
-bấm **Kiểm tra file** và **Nhập đơn**. Thao tác sự cố thực hiện trong **System**.
-Xem cách khởi động backend trong [HOW_TO_RUN.md](../../HOW_TO_RUN.md).
+Để hai chuyến bắt đầu cùng mốc mô phỏng khi diễn tập, có thể **Tạm dừng** ca,
+duyệt cả hai đơn rồi chọn **Tiếp tục**. Khi một đơn chờ xác nhận, ghi biên
+nhận trong **Missions**. **System** hiển thị sự cố, pin và các ô sạc tại hub.
+[Cách chạy ứng dụng](../../HOW_TO_RUN.md)
 
-## 01 — Tranh hàng, tranh UAV và hết hạn
+## 01 — Ưu tiên khi tranh lượt và hết hạn
 
-[Tải file Excel](01-priority-stock-deadline.xlsx)
+[Tải file Excel](01-priority-deadline.xlsx)
 
-| Kho | SKU | Tồn đầu |
-| --- | --- | ---: |
-| `P-MEDICAL` | `P1-MED` | 1 |
-| `P-MEDICAL` | `P1-DOC` | 2 |
-| `P-LOGISTICS` | `P1-REPORT` | 1 |
+- Duyệt `P1-URGENT-MED` (Trung tâm y tế → Tòa A) và `P1-PARALLEL-SPORT`
+  (Thư viện → Nhà thi đấu). Các đơn khẩn và quan trọng được đề xuất trước
+  `P1-EXPIRES-NORMAL` dù đơn thường có hạn sớm hơn.
+- Chạy tới giây mô phỏng 120 để thấy `P1-EXPIRES-NORMAL` quá hạn trong
+  hàng đợi. Sau đó duyệt các đề xuất còn lại. `P1-IMPORTANT-DOC` lấy một
+  kiện khác tại Tòa A rồi giao đến Tòa C.
 
-1. Kiểm tra `P1-URGENT-MED` giữ UAV-02 và kiện thuốc duy nhất. Đơn
-   `P1-NORMAL-MED` có hạn sớm hơn nhưng phải chờ hàng.
-2. Duyệt đơn thuốc khẩn và `P1-PARALLEL-SPORT`. Nhập thêm một kiện
-   `P1-MED` trong khi UAV-02 đang bay. Đơn thường chuyển từ thiếu tồn
-   sang chờ UAV.
-3. Quan sát `P1-EXPIRES-NORMAL` quá hạn ở giây mô phỏng 120 khi các UAV
-   đang giao. Khi UAV-02 quay về, duyệt `P1-IMPORTANT-DOC`, sau đó
-   `P1-NORMAL-MED` ở lượt tiếp theo. Ghi biên nhận cho các đơn đã giao.
-
-## 02 — Nhiều đơn cùng bãi A1 và đóng hành lang
+## 02 — Bốn đơn tới cùng bãi A1 và đổi tuyến
 
 [Tải file Excel](02-shared-pad-closure.xlsx)
 
-| Kho | SKU | Tồn đầu |
-| --- | --- | ---: |
-| `P-HUB` | `R2-KIT` | 2 |
-| `P-MEDICAL` | `R2-MED` | 1 |
-| `P-LOGISTICS` | `R2-KIT` | 2 |
-| `P-LIBRARY` | `R2-KIT` | 1 |
+- Duyệt `R2-MED-A1` và `R2-PARALLEL-SPORT` trước. Bốn đơn từ các điểm
+  khác nhau cùng tới bãi A1. Chuyến đi Nhà thi đấu chạy song song.
+- Khi UAV chở thuốc đang trên đường từ Trung tâm y tế đến Tòa A, vào
+  **System → Sự cố mô phỏng → Đóng đoạn hành lang**, chọn đoạn 289–310
+  trên tuyến `R2-MED-A1` lúc đoạn này còn nằm phía trước. Ca kiểm tra
+  tạo sự cố ở giây mô phỏng 76. Xem log lập lại tuyến.
+- Duyệt tiếp những đơn được đề xuất. `R2-SECOND-WAVE` lấy kiện **tại A1**
+  rồi giao đến Tòa B. Xử lý sự cố và xác nhận giao trước khi kết thúc ca.
 
-1. Duyệt `R2-UAV02-A1` trước. Theo dõi `R2-UAV01-A1` từ chờ duyệt
-   trở về chờ điều phối sau khi hệ thống đặt chỗ cho chuyến thuốc.
-2. Đổi `R2-PARALLEL-SPORT` sang **Quan trọng** và duyệt để UAV-03
-   phục vụ điểm giao khác. Duyệt `R2-UAV04-A1` nếu có đề xuất và quan sát
-   UAV-04 chờ lượt theo lịch dùng bãi A1.
-3. Khi có ít nhất hai UAV trên không, chọn **Đóng đoạn hành lang** cho
-   đoạn 289–310 trên tuyến của `R2-UAV02-A1` khi đoạn đó còn ở phía trước.
-   Lần kiểm tra đóng ở giây mô phỏng 33. Xem log lập lại tuyến. Khi bãi
-   và tuyến rảnh, tiếp tục duyệt các đơn được đề xuất lại, gồm cả
-   `R2-SECOND-WAVE`. Ghi biên nhận và xử lý sự cố trước khi đóng ca.
-
-## 03 — Đổi UAV do bảo trì, pin thấp và mất kết nối
+## 03 — Đổi UAV do bảo trì, pin thấp và sự cố kép
 
 [Tải file Excel](03-fleet-holds-receipts.xlsx)
 
-| Kho | SKU | Tồn đầu |
-| --- | --- | ---: |
-| `P-HUB` | `F3-CARE` | 1 |
-| `P-MEDICAL` | `F3-CARE` | 1 |
-| `P-MEDICAL` | `F3-REPORT` | 1 |
-| `P-LOGISTICS` | `F3-REPORT` | 1 |
-| `P-LIBRARY` | `F3-REPORT` | 1 |
-
-1. Đơn `F3-URGENT-AUTO` để trống kho lấy hàng. Đặt UAV-01 vào bảo trì
-   để chuyển đề xuất sang UAV-02. Tạo **Pin thấp tại bãi** cho UAV-02,
-   kiểm tra đơn khẩn chuyển sang chờ.
-2. Nhập một `F3-CARE` vào `P-LIBRARY`. Duyệt đề xuất mới của đơn
-   khẩn trên UAV-04 và duyệt `F3-KIT-LOG`.
-3. Khi đang bay, tạo **Mất kết nối UAV** cho UAV-04, rồi tạo **Thời tiết
-   bất lợi**. Thử **Tiếp tục** trước và sau khi chỉ xử lý mất kết nối.
-   Ca vẫn phải tạm dừng khi sự cố thời tiết còn mở.
-4. Xử lý thời tiết, thay pin UAV-02, kết thúc bảo trì UAV-01 và tiếp tục
-   ca. Duyệt các đơn còn chờ khi có đề xuất. Với `F3-KIT-LOG`, chọn
-   **Hư hỏng → Ghi nhận giao thất bại**. Ghi biên nhận nguyên kiện
-   cho ba đơn còn lại.
+- Đơn `F3-URGENT-HUB` để trống `pickup_code`, nên lấy kiện tại `P-HUB`.
+  Cho UAV được đề xuất vào bảo trì, sau đó tạo **Pin thấp tại bãi** cho
+  UAV thay thế. Ca kiểm tra đổi từ UAV-01 qua UAV-03 rồi sang UAV-02.
+- Duyệt đơn khẩn và `F3-KIT-SPORT` nếu có đề xuất. Khi UAV chở đơn khẩn
+  đã rời hub, tạo **Mất kết nối UAV** cho chiếc đó rồi thêm **Thời tiết
+  bất lợi**. Ca kiểm tra kích hoạt cả hai ở giây 30. Xử lý mất kết nối
+  trước và kiểm tra ca vẫn bị giữ bởi thời tiết.
+- Xử lý thời tiết, chọn **Cho phép sạc** cho UAV bị pin thấp và kết thúc
+  bảo trì. Pin bắt đầu tăng khi ca chạy và UAV đang đỗ tại hub. Duyệt các
+  đơn còn lại. Với `F3-KIT-SPORT`, chọn **Hư hỏng → Ghi nhận giao thất
+  bại**. Ghi nhận nguyên kiện cho ba đơn còn lại.
 
 ## 04 — Lô nhập có lỗi
 
 [Tải file Excel](04-invalid-batch.xlsx)
 
-Mở ca trống và chọn **Kiểm tra file**. Dòng 2 hợp lệ. Các dòng 3–8 lần
-lượt thử trùng mã khác chữ hoa/thường, quá tải, quá khổ, hạn không khả
-thi, sai mã kho lấy và sai mã bãi giao. Kết quả phải trả sáu lỗi theo
-dòng và để hàng đợi trống.
+Dòng 2 hợp lệ. Các dòng 3–9 thử trùng mã khác chữ hoa/thường, quá tải, quá
+khổ, hạn không khả thi, sai điểm lấy, sai điểm giao và điểm lấy trùng
+điểm giao. Khi bấm **Kiểm tra file**, cả lô phải đứng ở bước xem trước,
+hiển thị bảy lỗi theo dòng và để hàng đợi trống.
 
-## Kết quả kiểm tra
-
-Các file được nạp qua API xem trước và nhập đơn của Missions vào ca thử
-riêng. Gửi lại cùng lô hợp lệ giữ nguyên số đơn.
+## Kết quả chạy trên hub chung
 
 | Ca | Kết quả | Khoảng cách nhỏ nhất | Bước vi phạm khoảng cách |
 | --- | --- | ---: | ---: |
-| 01 | 4 xác nhận, 1 quá hạn trước xuất kho | 34,83 m | 0 |
-| 02 | 6 xác nhận, UAV-04 chờ lượt, 2 tuyến được lập lại lúc đóng hành lang | 20 m | 0 |
-| 03 | 3 xác nhận, 1 biên nhận từ chối do kiện hư hỏng | 34,83 m | 0 |
-| 04 | 6 lỗi từ dòng 3 đến dòng 8, 0 đơn vào ca | — | — |
+| 01 | 4 xác nhận, 1 quá hạn ở giây 120 | 20 m | 0 |
+| 02 | 6 xác nhận, 2 tuyến lập lại khi đóng hành lang ở giây 76 | 11,18 m | 0 |
+| 03 | 3 xác nhận, 1 biên nhận từ chối do hư hỏng | 11,18 m | 0 |
+| 04 | 7 lỗi từ dòng 3 đến dòng 9, 0 đơn vào ca | — | — |
 
-Ca 02 có bốn đơn tới cùng bãi A1. Đơn thuốc tới trước ở giây 118.
-Không UAV nào đi qua đoạn 289–310 trong thời gian đóng.
+Ba ca hợp lệ đã qua API xem trước, nhập đơn và kiểm tra nhập lại cùng mã.
+Từng lần nạp kiện khớp vị trí điểm lấy, và pin chỉ tăng tại các ô sạc
+ở hub. Ca 02 không có UAV đi qua đoạn 289–310 trong thời gian đoạn đó đóng.
