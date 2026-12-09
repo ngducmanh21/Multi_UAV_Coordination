@@ -7,10 +7,11 @@ export const campusReplays = [
 export const campusReplayFor = query =>
   campusReplays.find(({key}) => key === query.get("policy")) ?? campusReplays[0];
 
-export function campusPage(page, {policy = "", view, live = false} = {}) {
+export function campusPage(page, {policy = "", view, live = false, archive = false} = {}) {
   const query = new URLSearchParams();
   if (policy) query.set("policy", policy);
   if (view) query.set("view", view);
   if (live) query.set("live", "1");
+  if (archive) query.set("archive", "1");
   return query.size ? `${page}?${query}` : page;
 }

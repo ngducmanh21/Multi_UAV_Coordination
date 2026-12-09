@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,23 +10,36 @@
     />
     <link rel="stylesheet" href="styles/app.css" />
     <link rel="stylesheet" href="styles/control-header.css" />
+    <link rel="stylesheet" href="styles/operations.css" />
   </head>
   <body>
     <header class="control-header">
+      <a class="control-brand" href="./"><strong>UTC UAV Control</strong></a>
       <nav class="control-nav" aria-label="Điều hướng chính">
-        <a href="./">Live Map</a>
-        <a href="./?view=missions">Missions</a>
-        <a href="system.html">System</a>
+        <button class="active" data-view="map" type="button" aria-pressed="true">Live Map</button>
+        <button id="open-orders" type="button" aria-haspopup="dialog">Missions</button>
+        <button id="open-system" type="button" aria-haspopup="dialog">System</button>
       </nav>
+      <div class="control-actions">
+        <details id="session-selector" class="control-menu">
+          <summary aria-label="Trạng thái điều phối">
+            <span class="session-dot" aria-hidden="true"></span>
+            <span id="session-label" role="status">Chưa kết nối</span>
+          </summary>
+          <div class="control-popover">
+            <button id="reconnect" type="button">Kết nối backend</button>
+          </div>
+        </details>
+      </div>
     </header>
     <main>
       <div id="viewer"></div>
-      <div id="scene-loading" role="status">
+      <div id="scene-loading" role="status" hidden>
         <span class="loading-orbit"></span
-        ><strong>Preparing your airspace</strong
-        ><small>Connecting campus, aircraft and deliveries</small>
+        ><strong>Đang tải bản đồ Campus</strong
+        ><small>Đang nhận vị trí đội bay</small>
       </div>
-      <div class="map-heading">
+      <div class="map-heading" hidden>
         <h1>Campus UTC</h1>
         <div class="map-layer-controls">
           <select id="layers" aria-label="Map layers">
@@ -37,7 +50,7 @@
           <a href="campus.html" class="airspace-link">Không phận 3D</a>
         </div>
       </div>
-      <aside id="panel" aria-label="Fleet and operation">
+      <aside id="panel" aria-label="Đội UAV" hidden>
         <button
           id="panel-toggle"
           aria-expanded="false"
@@ -56,10 +69,6 @@
         </div>
         <div id="summary" class="summary"></div>
         <div id="panel-body">
-          <div class="tabs">
-            <button data-view="fleet" class="active">✣ Fleet</button
-            ><button data-view="missions">◇ Missions</button>
-          </div>
           <div id="list"></div>
           <section id="details"></section>
           <div id="source" class="panel-foot">Loading simulation…</div>
@@ -67,7 +76,7 @@
       </aside>
       <button id="open-panel" hidden>✣ Fleet & Operation</button>
       <div id="error" role="alert" hidden></div>
-      <div class="map-bottom">
+      <div class="map-bottom" hidden>
         <div class="view-controls">
           <button id="home" aria-label="Reset camera">⌖</button>
           <div>
@@ -80,26 +89,26 @@
           <span>Hành lang bay</span><span>ENU · meters</span>
         </div>
       </div>
-      <footer>
-        <button id="play" aria-label="Play simulation">▶</button
-        ><button id="reset" aria-label="Restart simulation">↺</button>
-        <div class="clock-label">MISSION REPLAY<span id="time"></span></div>
-        <input
-          id="scrubber"
-          type="range"
-          min="0"
-          max="100"
-          value="0"
-          step="any"
-          aria-label="Simulation time"
-        /><select id="speed" aria-label="Playback speed">
-          <option value="1">1×</option>
-          <option value="2">2×</option>
-          <option value="4">4×</option></select
-        ><small>Campus UTC · Core simulation replay</small>
+      <footer class="dispatch-footer" hidden>
+        <span><strong id="dispatch-state">Đang kết nối</strong><small id="live-time">0 s</small></span>
+        <button type="button" class="order-primary" id="quick-order">+ Tạo đơn</button>
       </footer>
+      <section id="connect-panel" aria-labelledby="connect-title">
+        <p class="operation-eyebrow">CAMPUS UTC</p>
+        <h1 id="connect-title">Trung tâm điều phối UAV</h1>
+        <p>Kết nối backend để mở ca và nhận đơn giao theo thời gian thực.</p>
+        <form id="connect-operations">
+          <label>Backend URL<input name="backend" type="url" required placeholder="https://backend.example.vn"></label>
+          <label>API token<input name="token" type="password" required autocomplete="off"></label>
+          <button class="order-primary" type="submit">Kết nối backend</button>
+        </form>
+        <p id="connect-feedback" role="status"></p>
+        <button class="order-primary" id="open-shift" type="button" hidden>Mở ca điều phối</button>
+        <a id="local-link" href="http://127.0.0.1:8000/app/" hidden>Mở trên máy chạy backend</a>
+      </section>
+      <dialog id="workspace" aria-labelledby="workspace-title"></dialog>
     </main>
-    <script src="../node_modules/cesium/Build/Cesium/Cesium.js"></script>
-    <script type="module" src="app/bootstrap.js"></script>
+    <script type="module" src="app/bootstrap.js"
+      data-cesium-src="../node_modules/cesium/Build/Cesium/Cesium.js"></script>
   </body>
 </html>

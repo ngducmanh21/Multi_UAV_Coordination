@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Điều phối từ đơn do người vận hành nhập
+
+- Trang chính bắt đầu từ kết nối backend, bỏ bộ chọn replay và thanh tua.
+  Ca Campus mở trống, 4 UAV Greedy, có trạng thái chờ/đang giao/đã giao.
+- Missions nhận đơn tay hoặc Excel .xlsx có xem trước, kiểm tra mã bãi/tải/
+  hạn, lỗi theo dòng và lưu cùng một giao dịch. Có file mẫu từ backend.
+  Giới hạn 50 đơn/ca, 3.600 giây mô phỏng/ca. Retry cùng mã/nội dung không trùng.
+- System dùng cùng kết nối xem trạng thái, pin, cao độ, sự kiện và điều
+  khiển ca. Khi về bãi đội bay chờ được lô kế tiếp. Restore tạm dừng.
+- Browser kiểm tra tạo1 đơn tay và nhập2 đơn Excel vào PostgreSQL riêng,
+  giao đủ 3 đơn,0 bước vi phạm khoảng cách, 390 px không tràn. Regression API hai đơn
+  giao hoàn tất, không vi phạm, xác thực, phát hiện lỗi Excel, retry và
+  restore đạt. Tổng53 Python,22 JS tests, build/syntax/diff đạt.
+- Phiên nghiên cứu giữ trong kho run. Vercel chỉ frontend, backend local;
+  chưa có hạ tầng công khai hay UAV vật lý. Hướng dẫn ở IMPLEMENTATION.md.
+
 ## Đồng bộ 3D Live Map và Campus
 
 - Hai trang dùng chung trục ENU, hiệu chỉnh GLB, góc toàn cảnh, ánh sáng và

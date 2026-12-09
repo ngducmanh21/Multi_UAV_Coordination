@@ -1,91 +1,75 @@
 import { campusOrigin, campusOverview } from "./campus-frame.js";
-import { loadRun } from "../data/loadRun.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { configureClock } from "../playback/clock.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
 import { addCampusLayer } from "../layers/campus/CampusLayer.js";
 import { addUavLayer } from "../layers/uav/UavLayer.js";
-import { bindPlaybackControls } from "../controls/PlaybackControls.js";
 import { bindDashboard } from "../controls/Dashboard.js";
 import { icon } from "../controls/icons.js";
-import { mountControlHeader, setSessionStatus } from "../controls/ControlHeader.js";
-import { campusReplayFor } from "../data/campusSessions.js";
-import {chooseLiveCampus,followLiveCampus} from '../data/liveCampus.js';
-const query = new URLSearchParams(location.search);
-mountControlHeader("map", query);
+import { setupDispatchNavigation, bindDispatchWorkspace } from "../controls/DispatchWorkspace.js";
+import { connectCampus, followLiveCampus } from "../data/liveCampus.js";
+
+setupDispatchNavigation();
 try {
+  const connection = await connectCampus();
+  const {run} = connection;
+  document.getElementById("scene-loading").hidden = false;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = document.querySelector("[data-cesium-src]").dataset.cesiumSrc;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Không tải được bản đồ 3D. Hãy tải lại trang."));
+    document.head.append(script);
+  });
   const C = window.Cesium;
-  if (!C)
-    throw new Error(
-      "Install dependencies with npm install, then restart the viewer.",
-    );
   for (const [id, name] of Object.entries({
     home: "target",
     fullscreen: "expand",
     "close-panel": "close",
-    reset: "reset",
   }))
     document.getElementById(id).insertAdjacentHTML("afterbegin", icon(name));
-  for (const id of ["home", "fullscreen", "close-panel", "reset"]) {
+  for (const id of ["home", "fullscreen", "close-panel"]) {
     const el = document.getElementById(id);
     for (const child of [...el.childNodes])
       if (child.nodeType === 3) child.remove();
   }
-  const connection = await chooseLiveCampus();
-  const run = connection?.run ?? await loadRun(campusReplayFor(query).file);
-  if (!run.online && run.run_status && run.run_status !== "success")
-    throw new Error(
-      `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
-    );
-  const isCampus = Boolean(run.scenario.campus);
-  const viewer = createSceneViewer(C, { campus: isCampus });
-  const { origin, world } = createLocalFrame(
-    C, isCampus ? campusOrigin : run.scenario.origin.lon_lat_height,
-  );
+  const viewer = createSceneViewer(C, { campus: true });
+  const { world } = createLocalFrame(C, campusOrigin);
   const { start, at } = configureClock(C, viewer, run.metrics.duration_s);
   let flat = false;
   const compactLayout = window.matchMedia("(max-width: 900px)");
-  if (isCampus) {
-    const map = document.querySelector("main");
-    const panel = document.querySelector("#panel");
-    map.classList.add("campus-map");
-    const observer = new ResizeObserver(() => {
-      // Reserve room for the collapsed fleet sheet on a narrow screen.
-      map.style.setProperty("--fleet-sheet-height", `${panel.offsetHeight + 16}px`);
-      viewer.scene.requestRender();
-    });
-    observer.observe(panel);
-  }
+  const map = document.querySelector("main");
+  const panel = document.querySelector("#panel");
+  map.classList.add("campus-map");
+  const observer = new ResizeObserver(() => {
+    map.style.setProperty("--fleet-sheet-height", `${panel.offsetHeight + 16}px`);
+    viewer.scene.requestRender();
+  });
+  observer.observe(panel);
   function home() {
-    const target = isCampus ? world(flat ? [0, 0, 0] : campusOverview.target) : origin;
     viewer.camera.lookAt(
-      target,
+      world(flat ? [0, 0, 0] : campusOverview.target),
       new C.HeadingPitchRange(
-        C.Math.toRadians(isCampus ? (flat ? 0 : campusOverview.heading) : 15),
+        C.Math.toRadians(flat ? 0 : campusOverview.heading),
         C.Math.toRadians(flat ? -89 : campusOverview.pitch),
-        run.preview
-          ? compactLayout.matches && innerWidth < 480
-            ? 800
-            : 600
-          : isCampus ? campusOverview.range * (compactLayout.matches ? 1.16 : 1.08) : 440,
+        campusOverview.range * (compactLayout.matches ? 1.16 : 1.08),
       ),
     );
-    if (!isCampus && !compactLayout.matches) viewer.camera.moveRight(80);
     viewer.scene.requestRender();
   }
   home();
-  if (!isCampus) compactLayout.addEventListener("change", home);
   const campus = await addCampusLayer(C, viewer, run, world);
   const uavs = addUavLayer(C, viewer, run, world, at);
-  bindPlaybackControls(C, viewer, run, start);
-  bindDashboard(C, viewer, run, start, uavs, query.get("view"));
-  if (connection) followLiveCampus(connection, run, C, viewer, start, uavs);
-  else setSessionStatus("replay");
-  if (run.preview) {
-    viewer.clock.currentTime = at(36);
-    viewer.clock.shouldAnimate = !matchMedia("(prefers-reduced-motion: reduce)")
-      .matches;
-  }
+  document.querySelector("#panel").hidden = false;
+  document.querySelector(".map-heading").hidden = false;
+  document.querySelector(".map-bottom").hidden = false;
+  document.querySelector(".dispatch-footer").hidden = false;
+  bindDashboard(C, viewer, run, start, uavs);
+  const renderShift = bindDispatchWorkspace(connection);
+  followLiveCampus(connection, C, viewer, start, uavs, renderShift);
+  const view = new URLSearchParams(location.search).get("view");
+  if (view === "system") document.getElementById("open-system").click();
+  if (view === "missions") document.getElementById("open-orders").click();
   const stopLoading = viewer.scene.postRender.addEventListener(() => {
     if (viewer.dataSourceDisplay.ready) {
       document.querySelector("#scene-loading").classList.add("ready");
@@ -119,7 +103,7 @@ try {
     }
   };
 } catch (e) {
-  setSessionStatus("error");
+  document.getElementById("session-label").textContent = "Lỗi kết nối";
   const error = document.querySelector("#error");
   document.querySelector("#scene-loading").hidden = true;
   error.hidden = false;

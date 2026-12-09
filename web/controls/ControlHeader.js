@@ -22,7 +22,7 @@ export function mountControlHeader(page, query) {
   const isMap = page === "map";
   const live = isMap && query.has("live");
   const { key: policy } = campusReplayFor(query);
-  const system = campusPage("system.html", { policy });
+  const system = campusPage("system.html", { policy, archive: true });
   const map = campusPage("./", { policy });
   const missions = campusPage("./", { policy, view: "missions" });
   const analytics = campusPage("./", { policy, view: "analytics" });
@@ -52,7 +52,7 @@ export function mountControlHeader(page, query) {
             ${icon("signal")}<span>Kết nối phiên live<small>Backend mô phỏng</small></span>
           </a>
           ${campusReplays.map(replay => `
-            <a href="${campusPage(isMap ? "./" : "system.html", {policy: replay.key})}"
+            <a href="${campusPage(isMap ? "./" : "system.html", {policy: replay.key, archive: !isMap})}"
                ${!live && replay.key === policy ? 'aria-current="true"' : ""}>
               ${icon("clock")}<span>${replay.title}<small>Replay</small></span>
             </a>`).join("")}

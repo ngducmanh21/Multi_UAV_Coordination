@@ -292,6 +292,12 @@
         <option value="4">4×</option>
       </select>
     </footer>
-    <script type="module" src="app/system.js"></script>
+    <script type="module">
+      if (new URLSearchParams(location.search).has("archive")) {
+        await import("./app/system.js");
+      } else {
+        location.replace("./?view=system");
+      }
+    </script>
   </body>
 </html>

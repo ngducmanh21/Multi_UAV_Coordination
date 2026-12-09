@@ -16,6 +16,8 @@ from fastapi import (
     FastAPI,
     Depends,
     Header,
+    Request,
+    Response,
     HTTPException,
     WebSocket,
     WebSocketDisconnect,
@@ -27,6 +29,11 @@ from pydantic import BaseModel, Field
 from core.online.environment import CorridorEnv, scenario, OBS_VERSION, ENGINE_VERSION
 from backend.storage import FileStore, PostgresStore
 from core.online.history_features import environment_for_observation
+
+from backend.operations import (
+    MAX_ORDERS, MAX_UPLOAD_BYTES, awaiting_work, check_orders,
+    delivery_pads, excel_template, read_excel,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path(os.environ.get("UAV_STORE", ROOT / "runs/service"))
@@ -73,6 +80,16 @@ class CreateRun(BaseModel):
     map_id: str = "grid"
     dispatcher: str = "greedy"
     horizon_s: int = Field(default=240, ge=1, le=3600)
+
+
+class OpenShift(BaseModel):
+    switch_from: uuid.UUID | None = None
+
+
+class SubmitOrders(BaseModel):
+    run_id: uuid.UUID
+    orders: list[dict] = Field(min_length=1, max_length=MAX_ORDERS)
+
 
 
 def auth(authorization: str = Header(default="")):
@@ -266,6 +283,12 @@ def advance():
         actions = infer(session["model"], observation)
     session["inference_ms"] = (time.perf_counter() - start) * 1000
     _, _, terminated, truncated, _ = env.step(actions)
+    if (session["metadata"].get("operation") and env.status == "completed"
+            and env.time < env.config["horizon_s"]):
+        # This shift can receive another batch once the fleet has returned.
+        env.status = "running"
+        save()
+        return
     if terminated or truncated:
         session["control"] = "ended"
     if env.sequence % 10 == 0 or session["control"] == "ended":
@@ -276,11 +299,17 @@ async def worker():
     while True:
         async with lock:
             if session and session["control"] == "running":
-                try:
-                    await asyncio.to_thread(advance)
-                except Exception as error:
-                    session["control"] = "paused"
-                    session["env"]._event("service_error", str(error))
+                waiting = session["metadata"].get("operation") and awaiting_work(session["env"])
+                if not waiting:
+                    try:
+                        await asyncio.to_thread(advance)
+                    except Exception:
+                        session["control"] = "paused"
+                        session["env"].sequence += 1
+                        session["env"]._event(
+                            "service_error", "Máy chủ tạm dừng ca do lỗi mô phỏng hoặc lưu trữ",
+                            severity="error",
+                        )
         await asyncio.sleep(0.15)
 
 
@@ -473,6 +502,8 @@ async def control(command: str):
     async with lock:
         if not session:
             raise HTTPException(404, "No session")
+        if session["metadata"].get("operation"):
+            raise HTTPException(409, "Điều khiển ca trong System của trung tâm điều phối.")
         if command not in ("start", "pause", "resume", "stop"):
             raise HTTPException(422, "Unknown control")
         if session["control"] in ("ended", "stopped") and command != "stop":
@@ -495,12 +526,151 @@ async def events(event: dict):
     async with lock:
         if not session or session["control"] in ("ended", "stopped"):
             raise HTTPException(409, "No active run")
+        if session["metadata"].get("operation"):
+            raise HTTPException(409, "Dùng Missions để nhập đơn cho ca điều phối.")
         try:
             session["env"].add_event(event)
         except (ValueError, KeyError, TypeError) as error:
             raise HTTPException(422, str(error)) from error
         await asyncio.to_thread(save)
         return snapshot()
+
+
+def operation_status(*, include_pads=False):
+    if not session:
+        return {"run_id": None, "operation": False, "control_state": None}
+    env = session["env"]
+    operation = bool(session["metadata"].get("operation"))
+    result = {
+        "run_id": session["id"], "operation": operation,
+        "control_state": session["control"], "sequence": env.sequence,
+        "sim_time": env.time, "status": env.status,
+        "storage": repository.kind,
+    }
+    if operation:
+        result.update(
+            horizon_s=env.config["horizon_s"],
+            waiting=session["control"] == "running" and awaiting_work(env),
+        )
+        if include_pads:
+            result["pads"] = delivery_pads(env)
+    return result
+
+
+def require_shift(run_id, *, accepting=False):
+    if not session or not session["metadata"].get("operation") or str(run_id) != session["id"]:
+        raise HTTPException(409, "Ca điều phối đã thay đổi. Hãy kết nối lại.")
+    if accepting and session["control"] in ("ended", "stopped"):
+        raise HTTPException(409, "Ca đã kết thúc. Hãy mở ca mới.")
+    return session["env"]
+
+
+@app.get("/api/operations/status", dependencies=[Depends(auth)])
+async def operations_status(include_pads: bool = False):
+    async with lock:
+        return operation_status(include_pads=include_pads)
+
+
+@app.post("/api/operations/open", dependencies=[Depends(auth)])
+async def open_operations(request: OpenShift):
+    global session
+    async with lock:
+        if session and session["control"] in ("running", "paused", "ready"):
+            if session["metadata"].get("operation"):
+                return operation_status(include_pads=True)
+            if session["control"] == "running":
+                raise HTTPException(409, "Tạm dừng phiên thử trong Simulation Lab trước khi mở ca.")
+            if str(request.switch_from) != session["id"]:
+                raise HTTPException(409, "Xác nhận chuyển khỏi phiên thử đang được lưu.")
+        from core.online.campus import campus_scenario
+
+        config = await asyncio.to_thread(campus_scenario, 1, 4, 0, 3600, "greedy")
+        env = CorridorEnv(config)
+        prev = session
+        session = dict(
+            id=str(uuid.uuid4()), env=env, model=None, control="running",
+            policy_info={"name": "heuristic", "checkpoint_sha256": None},
+            metadata={"operation": True, "engine_version": ENGINE_VERSION, "code_revision": CODE_REVISION},
+        )
+        try:
+            await asyncio.to_thread(save)
+        except Exception as error:
+            session = prev
+            raise HTTPException(503, "Không lưu được ca điều phối.") from error
+        return operation_status(include_pads=True)
+
+
+@app.post("/api/operations/{run_id}/import-preview", dependencies=[Depends(auth)])
+async def preview_orders(run_id: uuid.UUID, request: Request):
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "File Excel tối đa 2 MB.")
+        data.extend(chunk)
+    try:
+        items, parsing_errors = await asyncio.to_thread(read_excel, bytes(data))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    async with lock:
+        env = require_shift(run_id, accepting=True)
+        _, errors = await asyncio.to_thread(check_orders, env, items)
+    all_errors = parsing_errors + errors
+    return {"orders": [] if all_errors else [raw for _, raw in items], "errors": all_errors}
+
+
+@app.get("/api/operations/{run_id}/template", dependencies=[Depends(auth)])
+async def order_template(run_id: uuid.UUID):
+    async with lock:
+        pads = delivery_pads(require_shift(run_id))
+    data = await asyncio.to_thread(excel_template, pads)
+    return Response(
+        data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="campus-orders.xlsx"'},
+    )
+
+
+@app.post("/api/operations/orders", dependencies=[Depends(auth)])
+async def submit_orders(request: SubmitOrders):
+    async with lock:
+        env = require_shift(request.run_id, accepting=True)
+        orders, errors = await asyncio.to_thread(check_orders, env, list(enumerate(request.orders, 1)))
+        if errors:
+            raise HTTPException(422, errors)
+        if orders:
+            env.orders.extend(orders)
+            env.sequence += 1
+            env._event("orders_received", f"Đã nhận {len(orders)} đơn", severity="info",
+                       payload={"order_ids": [o["order_id"] for o in orders]})
+            try:
+                await asyncio.to_thread(save)
+            except Exception as error:
+                del env.orders[-len(orders):]
+                env.events.pop()
+                env.sequence -= 1
+                raise HTTPException(503, "Chưa lưu được đơn. Hãy thử lại.") from error
+        return {"added": len(orders), "existing": len(request.orders) - len(orders)}
+
+
+@app.post("/api/operations/{run_id}/control/{command}", dependencies=[Depends(auth)])
+async def control_shift(run_id: uuid.UUID, command: str):
+    async with lock:
+        env = require_shift(run_id, accepting=True)
+        if command not in ("pause", "resume", "stop"):
+            raise HTTPException(422, "Thao tác không hợp lệ.")
+        if command == "stop" and any(v["node"] != v["home"] or v["edge"] or v["cargo"] for v in env.vehicles):
+            raise HTTPException(409, "Đợi UAV quay về bãi trước khi kết thúc ca.")
+        old_state, old_control = env.status, session["control"]
+        if command == "stop":
+            env.status = "stopped"
+        session["control"] = {"pause": "paused", "resume": "running", "stop": "stopped"}[command]
+        env.sequence += 1
+        try:
+            await asyncio.to_thread(save)
+        except Exception as error:
+            env.status, session["control"] = old_state, old_control
+            env.sequence -= 1
+            raise HTTPException(503, "Chưa lưu được trạng thái ca.") from error
+        return operation_status()
 
 
 @app.get("/api/export", dependencies=[Depends(auth)])

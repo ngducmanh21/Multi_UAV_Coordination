@@ -1,0 +1,116 @@
+body { background: #e7eef2; }
+#connect-panel {
+  position: relative;
+  width: min(100% - 26px, 450px);
+  margin: 7vh auto 0;
+  padding: clamp(18px, 5vw, 32px);
+  border: 1px solid #ccdce8;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 14px 44px #1b354b18;
+}
+#connect-panel h1 { margin: 3px 0 9px; font-size: clamp(22px, 5vw, 28px); }
+#connect-panel p, #excel-order p { color: #4e657a; font-size: 13px; line-height: 1.55; }
+.operation-eyebrow { font-size: 11px; font-weight: 750; letter-spacing: 1.1px; }
+#connect-panel:has(#local-link:not([hidden])) #local-link { display: inline-block; margin-top: 10px; color: #164e83; }
+#connect-panel label, #workspace label { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
+#connect-panel form, .order-intake form { display: grid; gap: 12px; }
+#connect-panel :is(input, select), #workspace :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  min-height: 42px;
+  border-radius: 7px;
+  border: 1px solid #b3c5d9;
+  color: #162f46;
+  background: #fff;
+  font: inherit;
+}
+#workspace input[type="file"] { font-size: 12px; }
+.order-primary {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: #075fb8;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.order-primary:disabled { cursor: default; opacity: .5; }
+#dispatch-state { font-size: 14px; }
+footer.dispatch-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 19px;
+}
+.dispatch-footer small { display: block; margin-top: 3px; color: #526784; }
+#workspace {
+  width: min(960px, calc(100% - 24px));
+  max-height: min(820px, calc(100dvh - 26px));
+  padding: 0;
+  border: 1px solid #aebfd2;
+  border-radius: 15px;
+  color: #172e48;
+  background: #f2f6fa;
+  box-shadow: 0 20px 68px #10243a55;
+}
+#workspace::backdrop { background: #0d2035a0; }
+.workspace-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid #dae5f0;
+  background: #fff;
+}
+.workspace-head h2 { margin: 0; font-size: clamp(17px, 5vw, 22px); }
+#close-workspace { width: 40px; height: 40px; color: #244560; border-radius: 7px; font-size: 24px; background: #eaf1f7; }
+.workspace-body { padding: 15px; }
+.order-workbench { display: grid; grid-template-columns: minmax(255px, .9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+.order-workbench > section, #system-view {
+  min-width: 0;
+  background: #fff;
+  padding: 15px;
+  border-radius: 10px;
+  border: 1px solid #dbe5ef;
+}
+.workspace-body h3 { margin: 0 0 11px; font-size: 16px; }
+.intake-switch, .shift-controls { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 13px; }
+.intake-switch button, .shift-controls button, .template-button {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #c4d4e5;
+  border-radius: 7px;
+  background: #f3f7fb;
+  color: #163a60;
+  font-size: 12px;
+  font-weight: 650;
+}
+.intake-switch [aria-pressed=true] { background: #dceeff; border-color: #8eb9eb; }
+.order-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 9px; }
+.workspace-feedback { white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; margin-bottom: 0; }
+#order-empty { color: #4f657a; font-size: 13px; }
+#order-count { float: right; color: #4d6580; font-size: 12px; }
+.queued-order { border-top: 1px solid #e0e8f0; padding: 10px 0; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; overflow-wrap: anywhere; }
+.queued-order span { color: #294d70; background: #eaf1f9; padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 650; }
+.queued-order span[data-state=delivered] { color: #11634a; background: #ddf6ea; }
+.queued-order small { grid-column: 1 / -1; color: #526780; }
+#import-preview { border: 1px solid #b7d2eb; padding: 10px; border-radius: 8px; }
+#preview-rows, #system-events { max-height: 240px; overflow: auto; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+#system-events { margin-bottom: 0; }
+@media (max-width: 650px) {
+  .order-workbench { grid-template-columns: minmax(0,1fr); }
+  .workspace-body { padding: 10px; }
+  #connect-panel { margin-top: 20px; }
+  .control-header .control-nav button { padding-inline: 7px; }
+}
+
+main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
+#system-fleet { padding-left: 20px; font-size: 13px; line-height: 1.6; }

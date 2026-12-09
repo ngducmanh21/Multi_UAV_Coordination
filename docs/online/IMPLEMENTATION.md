@@ -1,5 +1,31 @@
 # Multi-UAV: local, NVIDIA và gói triển khai
 
+
+## Vận hành với đơn nhập thật trên ứng dụng
+
+Mở `http://127.0.0.1:8000/app/` sau khi chạy backend. Dùng API token local
+để kết nối và chọn **Mở ca điều phối**. Ca mới có 4 UAV mô phỏng, bộ lập lịch
+Greedy và hàng đợi trống. Nếu đang có phiên thử paused/ready, màn hình yêu
+cầu chọn mở ca mới, đồng thời giữ phiên thử trong kho run.
+
+Chọn **Missions** để tạo đơn hoặc **Nhập Excel**. Mẫu `.xlsx` trong giao diện
+có trang Orders và danh sách bãi giao hợp lệ của ca. Bốn cột đầu vào là
+`order_id`, `pad_code`, `mass_kg`, `due_in_min`. Hạn tính từ lúc nhận đơn theo
+đồng hồ mô phỏng. File tối đa 2 MB và 50 đơn, ô nhập dùng giá trị tĩnh.
+Kiểm tra file chỉ xem trước và báo số dòng. Bấm Nhập đơn mới lưu cả lô.
+Gửi lại cùng mã và nội dung trong cùng ca không tạo trùng.
+
+Đơn lưu vào backend có sẵn (PostgreSQL mặc định trên máy hiện tại).
+Mỗi ca nhận tối đa 50 đơn và 3.600 giây mô phỏng. Đồng hồ đứng khi đội bay
+về bãi và không còn đơn có thể chờ. Ca có thể nhận lô tiếp theo trong
+giới hạn này. **System** xem UAV, sự kiện và tạm dừng/tiếp tục/kết thúc ca.
+Sau khi khôi phục từ lưu trữ, ca ở trạng thái tạm dừng. Chức năng nghiên
+cứu vẫn truy cập riêng từ Simulation Lab hoặc `system.html?archive=1`.
+
+Ứng dụng nhận và lưu các đơn do người vận hành nhập. Chuyển động UAV
+được sinh bởi core mô phỏng. Vercel cần một backend HTTPS tương thích để
+nhận đơn từ mạng ngoài, còn bản local kết nối thẳng backend local.
+
 Triển khai theo `Phuong_an_Multi_UAV_Graph_MAPPO_7_ngay.docx`. Phạm vi người dùng chốt: hoàn thiện local với PostgreSQL và chuẩn bị gói triển khai; chưa có quyền truy cập NVIDIA hoặc backend public. Vercel phục vụ frontend/replay, không giả làm backend live.
 
 Xem [đối chiếu yêu cầu](ACCEPTANCE.md) và [kết quả đo](ACCEPTANCE_RESULTS.md). Checkpoint là thử nghiệm CPU, chưa hội tụ và chưa tốt hơn heuristic.
