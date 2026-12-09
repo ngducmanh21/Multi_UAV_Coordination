@@ -8,31 +8,21 @@ import { addUavLayer } from "../layers/uav/UavLayer.js";
 import { bindPlaybackControls } from "../controls/PlaybackControls.js";
 import { bindDashboard } from "../controls/Dashboard.js";
 import { icon } from "../controls/icons.js";
+import { mountControlHeader, setSessionStatus } from "../controls/ControlHeader.js";
+import { campusReplayFor } from "../data/campusSessions.js";
 import {chooseLiveCampus,followLiveCampus} from '../data/liveCampus.js';
+const query = new URLSearchParams(location.search);
+mountControlHeader("map", query);
 try {
   const C = window.Cesium;
   if (!C)
     throw new Error(
       "Install dependencies with npm install, then restart the viewer.",
     );
-  document.querySelector(".brand em").innerHTML = icon("drone");
-  const navIcons = {
-    map: "map",
-    missions: "mission",
-    fleet: "drone",
-    orders: "box",
-    analytics: "chart",
-  };
-  document.querySelectorAll("nav [data-view]").forEach((button) => {
-    const label = button.textContent.trim().replace(/^.\s*/u, "");
-    button.innerHTML =
-      icon(navIcons[button.dataset.view]) + "<span>" + label + "</span>";
-  });
   for (const [id, name] of Object.entries({
     home: "target",
     fullscreen: "expand",
     "close-panel": "close",
-    "activity-toggle": "bell",
     reset: "reset",
   }))
     document.getElementById(id).insertAdjacentHTML("afterbegin", icon(name));
@@ -41,16 +31,8 @@ try {
     for (const child of [...el.childNodes])
       if (child.nodeType === 3) child.remove();
   }
-  document
-    .querySelectorAll("[data-weather]")
-    .forEach((el) => (el.innerHTML = icon(el.dataset.weather)));
   const connection = await chooseLiveCampus();
-  const policyQuery = new URLSearchParams(location.search).get("policy");
-  const replayFile = new Map([
-    ["campus-gnn-mappo", "./data/campus-learned-example.json"],
-    ["campus-gnn-mappo-v2", "./data/campus-stable-example.json"],
-  ]).get(policyQuery);
-  const run = connection?.run ?? await loadRun(replayFile);
+  const run = connection?.run ?? await loadRun(campusReplayFor(query).file);
   if (!run.online && run.run_status && run.run_status !== "success")
     throw new Error(
       `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
@@ -96,17 +78,9 @@ try {
   const campus = await addCampusLayer(C, viewer, run, world);
   const uavs = addUavLayer(C, viewer, run, world, at);
   bindPlaybackControls(C, viewer, run, start);
-  bindDashboard(C, viewer, run, start, uavs);
+  bindDashboard(C, viewer, run, start, uavs, query.get("view"));
   if (connection) followLiveCampus(connection, run, C, viewer, start, uavs);
-  if(run.online) {
-    document.querySelector(".demo").textContent=run.live ? "LIVE · CORE CAMPUS" : (run.online.snapshot.policy.name.startsWith("campus-gnn-mappo") ? "GRAPH-MAPPO · REPLAY THỬ NGHIỆM" : "HEURISTIC CAMPUS · REPLAY");
-    document.querySelector(".live").textContent=run.live ? "Live backend" : "Replay";
-    if (!run.live) {
-      document.querySelector(".online").textContent =
-        `Campus mô phỏng · ${run.scenario.campus.pads.length} bãi đỗ`;
-    }
-    document.querySelector(".map-heading h1").textContent = "Campus UTC";
-  }
+  else setSessionStatus("replay");
   if (run.preview) {
     viewer.clock.currentTime = at(36);
     viewer.clock.shouldAnimate = !matchMedia("(prefers-reduced-motion: reduce)")
@@ -145,6 +119,7 @@ try {
     }
   };
 } catch (e) {
+  setSessionStatus("error");
   const error = document.querySelector("#error");
   document.querySelector("#scene-loading").hidden = true;
   error.hidden = false;

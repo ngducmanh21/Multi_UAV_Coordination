@@ -5,19 +5,15 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>System Monitor · UAV Control Center</title>
     <link rel="stylesheet" href="styles/system.css" />
+    <link rel="stylesheet" href="styles/control-header.css" />
   </head>
   <body>
-    <header>
-      <a class="brand" href="./" aria-label="UAV Control Center home"
-        >✣ <span>UAV Control Center</span></a
-      >
-      <nav aria-label="Main navigation">
-        <a href="./">Live Map</a
-        ><a href="system.html" aria-current="page">System</a
-        ><a href="schema.html">Data schema</a>
-        <a class="system-link" href="simulation.html">Simulation Lab</a>
+    <header class="control-header">
+      <nav class="control-nav" aria-label="Điều hướng chính">
+        <a href="./">Live Map</a>
+        <a href="./?view=missions">Missions</a>
+        <a href="system.html">System</a>
       </nav>
-      <span class="operator">OP</span>
     </header>
     <main>
       <div class="page-heading">

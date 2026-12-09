@@ -1,0 +1,177 @@
+.control-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 36px);
+  height: 64px;
+  padding: 0 clamp(12px, 2vw, 26px);
+  background: #112239;
+  border-bottom: 1px solid #28415b;
+  color: #f1f6fe;
+  box-shadow: 0 2px 12px #0c1e331a;
+}
+.control-header :is(a, button, summary):focus-visible {
+  outline: 2px solid #51bfff;
+  outline-offset: 2px;
+}
+.control-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f1f6fe;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.control-brand .icon {
+  width: 30px;
+  height: 30px;
+  color: #52c4ff;
+}
+.control-header .control-nav {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0;
+  overflow: visible;
+  height: auto;
+}
+.control-header .control-nav :is(a, button),
+.control-menu summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #b9cbdf;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.control-header .control-nav :is(.active, [aria-current]) {
+  background: #204467;
+  border-color: #345f84;
+  color: #f6fbff;
+  box-shadow: none;
+}
+.control-header .control-nav :is(a, button):hover,
+.control-menu summary:hover {
+  background: #203951;
+  color: #fff;
+}
+.control-nav .icon,
+.control-actions .icon {
+  width: 16px;
+  height: 16px;
+}
+.control-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 6px;
+}
+.control-menu {
+  position: relative;
+}
+.control-menu summary {
+  cursor: pointer;
+  list-style: none;
+}
+.control-menu summary::-webkit-details-marker { display: none; }
+.control-menu #session-label { color: #f0f6ff; }
+#session-selector summary {
+  background: #1a3049;
+  border-color: #324d69;
+}
+.control-menu .menu-chevron { rotate: 90deg; width: 12px; }
+.control-menu[open] .menu-chevron { rotate: -90deg; }
+.session-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #98a8bd;
+  flex: none;
+}
+[data-status="replay"] .session-dot { background: #62afff; }
+[data-status="live"] .session-dot { background: #40d6a0; }
+:is([data-status="offline"], [data-status="error"]) .session-dot { background: #ffad74; }
+.control-popover {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(255px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid #dce6f0;
+  border-radius: 11px;
+  background: #f9fcff;
+  color: #19344e;
+  box-shadow: 0 16px 34px #1429433d;
+}
+.control-popover p {
+  margin: 4px 8px;
+  color: #526982;
+  font-size: 11px;
+  font-weight: 700;
+}
+.control-popover :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+}
+.control-popover :is(a, button):hover,
+.control-popover [aria-current] { background: #e5effa; }
+.control-popover small {
+  display: block;
+  margin-top: 2px;
+  color: #516c86;
+  font-size: 10px;
+  font-weight: 500;
+}
+.control-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .control-header { height: 56px; gap: 10px; }
+}
+@media (max-width: 600px) {
+  .control-header { padding-inline: 7px; gap: 4px; }
+  .control-brand { display: none; }
+  .control-actions, .control-header .control-nav { gap: 2px; }
+  .control-header .control-nav :is(a, button), .control-menu summary {
+    gap: 4px;
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+  .control-header .control-nav .icon, .tools-trigger span, .control-menu .menu-chevron {
+    display: none;
+  }
+  .control-menu .tools-trigger { width: 44px; padding: 0; }
+  .control-menu { position: static; }
+  .control-popover { top: calc(100% + 3px); right: 7px; }
+}

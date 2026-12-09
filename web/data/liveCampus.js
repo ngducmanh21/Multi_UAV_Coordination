@@ -1,3 +1,4 @@
+import { setSessionStatus } from "../controls/ControlHeader.js";
 import {campusReplay} from './campusReplay.js';
 /** Credentials remain in memory. No token in URL, storage or WebSocket URL. */
 export async function chooseLiveCampus() {
@@ -14,7 +15,7 @@ export async function chooseLiveCampus() {
         if(!['http:','https:'].includes(url.protocol))throw new Error('Backend cần http/https.');
         if(location.protocol==='https:'&&url.protocol==='http:')throw new Error('Backend local HTTP: mở http://127.0.0.1:8000/app/?live=1 để kết nối cùng nguồn.');
         const token=box.elements.token.value,base=url.origin;
-        const read=async()=>{const r=await fetch(base+'/api/export',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('Không đọc được phiên. Kiểm tra token và tạo phiên Campus UTC trước.');return r.json();};
+        const read=async()=>{const r=await fetch(base+'/api/export',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error('Không đọc được phiên. Kiểm tra token và tạo phiên Campus UTC trước.');return r.json();};
         const data=await read();if(!data.config?.campus)throw new Error('Phiên hiện tại không dùng Campus UTC.');
         const run=campusReplay(data);run.live=true;
         box.remove();resolve({run,read,base,token});
@@ -29,7 +30,6 @@ export function followLiveCampus(connection, run, C, viewer, start, uavs) {
   const at = seconds => C.JulianDate.addSeconds(start, seconds, new C.JulianDate());
   clock.currentTime = at(run.online.snapshot.sim_time);
   const source = document.querySelector("#source");
-  const badge = document.querySelector(".online");
   const scrubber = document.getElementById("scrubber");
   document.querySelector("footer .clock-label").firstChild.textContent = "LIVE SIMULATION";
   document.querySelector("footer small").textContent = "Campus UTC · telemetry từ backend";
@@ -39,7 +39,7 @@ export function followLiveCampus(connection, run, C, viewer, start, uavs) {
 
   function showStatus(snapshot) {
     source.textContent = `Live campus · ${snapshot.control_state} · đã nhận t=${snapshot.sim_time} s`;
-    badge.textContent = "Live mô phỏng · Đã kết nối";
+    setSessionStatus("live");
   }
 
   async function tick() {
@@ -69,7 +69,7 @@ export function followLiveCampus(connection, run, C, viewer, start, uavs) {
       showStatus(data.snapshot);
     } catch (error) {
       source.textContent = error.message + " Dữ liệu đang giữ là snapshot cũ.";
-      badge.textContent = "Mất kết nối · Snapshot cũ";
+      setSessionStatus("offline");
     }
     if (!stopped) setTimeout(tick, 1000);
   }

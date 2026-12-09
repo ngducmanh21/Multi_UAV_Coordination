@@ -9,52 +9,15 @@
       href="../node_modules/cesium/Build/Cesium/Widgets/widgets.css"
     />
     <link rel="stylesheet" href="styles/app.css" />
+    <link rel="stylesheet" href="styles/control-header.css" />
   </head>
   <body>
-    <header>
-      <a class="brand" href="./"
-        ><em>✣</em
-        ><span
-          >UAV Delivery Control Center<small
-            >CAMPUS LOGISTICS NETWORK</small
-          ></span
-        ></a
-      >
-      <nav>
-        <button class="active" data-view="map">⌂ Live Map</button
-        ><button data-view="missions">◇ Missions</button
-        ><button data-view="fleet">✣ Fleet</button
-        ><button data-view="orders">▤ Orders</button
-        ><button data-view="analytics">▥ Analytics</button
-        ><a class="system-link" href="system.html"
-          ><svg
-            class="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <rect x="3" y="3" width="18" height="7" rx="2" />
-            <rect x="3" y="14" width="18" height="7" rx="2" />
-            <path d="M7 6h.01M7 17h.01M11 6h6M11 17h6" /></svg
-          ><span>System</span></a
-        >
-        <a class="system-link" href="schema.html"><span>Data schema</span></a>
-        <a class="system-link" href="?policy=campus-gnn-mappo-v2">Campus AI replay</a>
-        <a class="system-link" href="?live=1">Kết nối Live Map</a>
-         <a class="system-link" href="simulation.html">Simulation Lab</a>
-        <a class="system-link" href="campus.html">Campus 3D</a>
+    <header class="control-header">
+      <nav class="control-nav" aria-label="Điều hướng chính">
+        <a href="./">Live Map</a>
+        <a href="./?view=missions">Missions</a>
+        <a href="system.html">System</a>
       </nav>
-      <span class="online"
-        ><i class="status-dot"></i> All systems operational</span
-      ><button
-        id="activity-toggle"
-        aria-label="Activity feed"
-        aria-expanded="false"
-      >
-        <span class="notification-dot"></span></button
-      ><span class="avatar">OP</span>
     </header>
     <main>
       <div id="viewer"></div>
@@ -64,51 +27,16 @@
         ><small>Connecting campus, aircraft and deliveries</small>
       </div>
       <div class="map-heading">
-        <small>UTC CAMPUS / DELIVERY NETWORK</small>
-        <h1>Campus, connected.</h1>
-        <div>
+        <h1>Campus UTC</h1>
+        <div class="map-layer-controls">
           <select id="layers" aria-label="Map layers">
-            <option value="all">▱ Campus · All layers</option>
-            <option value="routes">Flight corridors</option>
-            <option value="buildings">Campus buildings</option></select
-          ><span class="demo"><i class="status-dot"></i> DEMO MODE</span>
+            <option value="all">Campus · Tất cả lớp</option>
+            <option value="routes">Hành lang và vùng cấm</option>
+            <option value="buildings">Tòa nhà và bãi đỗ</option>
+          </select>
+          <a href="campus.html" class="airspace-link">Không phận 3D</a>
         </div>
       </div>
-      <div id="weather-strip">
-        <span data-weather="sun"></span><strong>26°</strong
-        ><span class="weather-divider"></span><span data-weather="wind"></span
-        ><span>2.4 m/s <small>NE</small></span
-        ><span class="weather-quality">Good to fly</span>
-      </div>
-      <section id="activity-popover" hidden aria-label="Activity feed">
-        <div class="activity-title">
-          <strong>Activity feed</strong><span class="demo-chip">DEMO</span>
-        </div>
-        <article>
-          <i class="status-dot"></i>
-          <div>
-            <b>All flight corridors clear</b>
-            <p>Campus airspace check completed.</p>
-            <small>Just now</small>
-          </div>
-        </article>
-        <article>
-          <i class="status-dot blue"></i>
-          <div>
-            <b>Four deliveries scheduled</b>
-            <p>Lab supplies, books and campus essentials.</p>
-            <small>2 minutes ago</small>
-          </div>
-        </article>
-        <article>
-          <i class="status-dot"></i>
-          <div>
-            <b>Fleet preflight complete</b>
-            <p>Battery, GPS and payload checks passed.</p>
-            <small>5 minutes ago</small>
-          </div>
-        </article>
-      </section>
       <aside id="panel" aria-label="Fleet and operation">
         <button
           id="panel-toggle"
@@ -124,15 +52,13 @@
             <small>CONTROL CENTER</small>
             <h2>Fleet & Operation</h2>
           </div>
-          <span class="live"><i class="status-dot"></i> Live demo</span
-          ><button id="close-panel" aria-label="Hide panel">×</button>
+          <button id="close-panel" aria-label="Hide panel">×</button>
         </div>
         <div id="summary" class="summary"></div>
         <div id="panel-body">
           <div class="tabs">
             <button data-view="fleet" class="active">✣ Fleet</button
-            ><button data-view="missions">◇ Missions</button
-            ><button data-view="orders">▤ Orders</button>
+            ><button data-view="missions">◇ Missions</button>
           </div>
           <div id="list"></div>
           <section id="details"></section>
@@ -151,7 +77,7 @@
           <button id="fullscreen" aria-label="Fullscreen">⛶</button>
         </div>
         <div class="legend">
-          <span>● Active corridors</span><span>ENU · meters</span>
+          <span>Hành lang bay</span><span>ENU · meters</span>
         </div>
       </div>
       <footer>

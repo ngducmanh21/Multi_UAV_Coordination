@@ -9,14 +9,13 @@ const esc = (v) =>
         c
       ],
   );
-export function bindDashboard(C, viewer, run, start, uavs) {
+export function bindDashboard(C, viewer, run, start, uavs, initialView) {
   const $ = (s) => document.querySelector(s),
     panel = $("#panel"),
     compact = matchMedia("(max-width: 900px)"),
     toggle = $("#panel-toggle");
   let selected = run.plans[0].uav_id,
     view = "fleet",
-    activeNav = "map",
     last = -1,
     currentTime = 0;
   const padName = n => run.online?.config.campus.pads.find(p=>p.node===n)?.code ?? n;
@@ -65,13 +64,11 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     ["total", "Fleet", "drone"],
     ["active", "In flight", "play"],
     ["idle", "Standby", "pause"],
-    ["alerts", "Alerts", "bell"],
   ]
-    .map(
-      ([key, label, i]) =>
-        `<div class="stat">${icon(i)}<strong data-stat="${key}">0</strong><small>${label}</small></div>`,
-    )
-    .join("");
+    .map(([key, label, iconName]) =>
+      `<div class="stat">${icon(iconName)}<strong data-stat="${key}">—</strong><small>${label}</small></div>`,
+    ).join("");
+  $("#summary").insertAdjacentHTML("afterend", '<p id="run-alert" class="run-alert" hidden></p>');
   const set = (selector, value) => {
     const element = $(selector);
     if (element && element.textContent !== String(value))
@@ -83,12 +80,12 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       s = state(p),
       i = run.plans.indexOf(p);
     $("#details").innerHTML =
-      `<div class="detail-title"><div><small class="overline">AIRCRAFT TELEMETRY</small><h3>${icon("drone")} ${esc(selected)}<span class="model">${run.preview ? " · M350 RTK" : run.live ? " · Live" : " · Replay"}</span></h3></div><span class="pill" data-detail="status"></span></div>
+      `<div class="detail-title"><div><small class="overline">AIRCRAFT TELEMETRY</small><h3>${icon("drone")} ${esc(selected)}<span class="model">${run.live ? " · Live" : " · Replay"}</span></h3></div><span class="pill" data-detail="status"></span></div>
  <div class="drone-card"><div class="drone-art"><img src="${droneImage}" alt="Delivery quadcopter"><span class="aircraft-halo"></span></div><dl><div><dt>Mission</dt><dd class="accent">${run.online ? esc(selected) : s.meta ? esc(s.meta.order) : "MSN-" + String(i + 1).padStart(3, "0")}</dd></div><div><dt>Destination</dt><dd data-detail="destination">${esc(m?.goal)}</dd></div><div><dt>Payload</dt><dd>${run.online ? '<span data-detail="cargo"></span>' : s.meta ? `1 parcel · ${esc(s.meta.weight)}` : "Not provided"}</dd></div><div><dt>${run.online ? "Replay còn" : "ETA"}</dt><dd data-detail="remaining"></dd></div></dl></div>
  <div class="telemetry"><div>${icon("battery")}<strong data-detail="battery"></strong><small>Battery</small></div><div>${icon("target")}<strong data-detail="speed"></strong><small>Ground speed</small></div><div>${icon("layers")}<strong data-detail="altitude"></strong><small>Altitude · ENU</small></div></div>
  <div class="progress-title"><span>Delivery progress</span><span data-detail="progress"></span></div><div class="progress-track"><div id="mission-progress"></div></div><div class="steps">${["Pickup", "In transit", "Arriving", "Delivered"].map((l, i) => `<div class="step" data-stage="${i}"><i>${icon("check")}</i>${l}</div>`).join("")}</div>
  <div class="route-strip">${icon("pin")}<span>${esc(m?.start)}<b>→</b>${esc(m?.goal)}</span><button id="locate-uav" aria-label="Locate selected UAV" title="Locate aircraft">${icon("target")}</button></div>
- <div class="signal-line"><span><i class="status-dot"></i>${run.preview ? "GPS strong · " + s.meta.signal + "% link" : "Simulation telemetry"}</span><span data-detail="updated">Updated just now</span></div>`;
+ <div class="signal-line"><span><i class="status-dot"></i>Telemetry mô phỏng</span></div>`;
     $("#locate-uav").onclick = () => {
       const entity = uavs.entities.find((e) => e.id === selected);
       if (entity)
@@ -101,8 +98,11 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   function buildView() {
     $("#list").dataset.view = view;
     $("#panel-body").scrollTop = 0;
-    $(".panel-heading h2").textContent =
-      view === "analytics" ? "Campus performance" : "Fleet & Operation";
+    $(".panel-heading h2").textContent = {
+      fleet: "Fleet & Operation",
+      missions: "Missions",
+      analytics: "Báo cáo phiên",
+    }[view];
     $("#details").hidden = view !== "fleet";
     if (view === "fleet") {
       $("#list").innerHTML =
@@ -115,52 +115,26 @@ export function bindDashboard(C, viewer, run, start, uavs) {
           .join("");
       buildDetails();
     } else if (view === "analytics") {
-      const chart = [32, 45, 41, 65, 58, 83, 72, 95];
-      $("#list").innerHTML =
-        `<div class="section-intro"><span class="overline">TODAY'S OVERVIEW</span><h3>Small flights. Big impact.</h3><p>${run.preview ? "A day of campus logistics, at a glance." : "Metrics for the current simulation."}</p></div><div class="analytics-grid">${(run.preview
-          ? [
-              [128, "Deliveries today", "↑ 18% vs yesterday"],
-              ["98.4%", "On-time arrival", "↑ 2.1% this week"],
-              ["42.6 km", "Distance flown", "Across 4 aircraft"],
-              ["8.2 kg", "CO₂ avoided", "Estimated demo value"],
-            ]
-          : [
-              [
-                run.metrics.duration_s.toFixed(1) + " s",
-                "Duration",
-                "Toàn bộ replay",
-              ],
-              [
-                run.metrics.minimum_separation_m?.toFixed(2) ?? "—",
-                "Min. separation (m)",
-                "Toàn bộ replay",
-              ],
-              [
-                run.metrics.total_delay_s + " s",
-                "Scheduling delay",
-                "Toàn bộ replay",
-              ],
-            ]
-        )
-          .map(
-            ([value, label, note]) =>
-              `<div><small>${label}</small><strong>${value}</strong><span>${note}</span></div>`,
-          )
-          .join(
-            "",
-          )}</div>${run.preview ? `<div class="chart-card"><div class="chart-title"><b>Delivery activity</b><span>Today</span></div><div class="bars">${chart.map((v, i) => `<div><span style="height:${v}%"></span><small>${["08", "09", "10", "11", "12", "13", "14", "15"][i]}</small></div>`).join("")}</div><div class="chart-legend"><i></i> Completed deliveries · hourly</div></div><div class="insight">${icon("check")}<div><b>Campus running smoothly</b><p>All routes available. Next maintenance in 12 flight hours.</p></div></div>` : ""}`;
+      $("#list").innerHTML = `
+        <div class="section-intro"><p>${run.live ? "Tổng hợp dữ liệu backend đã nhận" : "Tổng hợp toàn bộ replay"}</p></div>
+        <div class="analytics-grid">
+          <div><small>Thời lượng mô phỏng</small><strong data-report="duration"></strong></div>
+          <div><small>Khoảng cách nhỏ nhất</small><strong data-report="separation"></strong></div>
+          <div><small>Tổng thời gian chờ</small><strong data-report="wait"></strong></div>
+          <div><small>Đơn đã giao</small><strong data-report="delivery"></strong></div>
+        </div>`;
     } else if (run.online) {
-      $("#list").innerHTML = run.online.snapshot.orders.map(order =>
+      $("#list").innerHTML = '<p class="mission-list-title">Đơn giao</p><p id="orders-empty" hidden>Chưa có đơn giao tại thời điểm này.</p>' + run.online.snapshot.orders.map(order =>
         `<div class="delivery-card" data-order-card><div class="delivery-heading"><strong>${esc(order.order_id)}</strong><span class="pill" data-order="${esc(order.order_id)}"></span></div><div class="delivery-route">${esc(padName(order.goal))} · ${order.mass_kg} kg</div><div class="delivery-footer"><span data-assigned></span> · Hạn ${order.deadline_s}s</div></div>`,
       ).join("");
     } else {
       $("#list").innerHTML =
-        `<div class="section-intro"><span class="overline">${view === "orders" ? "DELIVERY QUEUE" : "MISSION CONTROL"}</span><h3>${view === "orders" ? "Every parcel, in view." : "On course. On time."}</h3><p>Select a delivery to inspect its aircraft.</p></div>` +
+        `<div class="section-intro"><span class="overline">MISSION CONTROL</span><h3>Đơn giao</h3><p>Chọn đơn giao để xem UAV phụ trách.</p></div>` +
         run.plans
           .map((p, i) => {
             const s = state(p),
               m = mission(p);
-            return `<button class="delivery-card" data-uav="${esc(p.uav_id)}" style="--route:${routeColors[i % 4]}"><div class="delivery-heading"><span class="parcel-icon">${icon(view === "orders" ? "box" : "mission")}</span><div><strong>${s.meta ? esc(s.meta.order) : "MSN-" + (i + 1)}</strong><small>${s.meta ? esc(s.meta.cargo) : esc(p.uav_id)}</small></div><span class="pill" data-card-status></span></div><div class="delivery-route"><span class="route-origin">Operations hub</span><span>${icon("pin")}${esc(m?.goal)} ${s.meta ? `<b>${esc(s.meta.zone)}</b>` : ""}</span></div><div class="delivery-footer"><span>${esc(p.uav_id)}${s.meta ? " · " + esc(s.meta.weight) : ""}</span><span data-card-eta></span>${icon("chevron")}</div></button>`;
+            return `<button class="delivery-card" data-uav="${esc(p.uav_id)}" style="--route:${routeColors[i % 4]}"><div class="delivery-heading"><span class="parcel-icon">${icon("mission")}</span><div><strong>${s.meta ? esc(s.meta.order) : "MSN-" + (i + 1)}</strong><small>${s.meta ? esc(s.meta.cargo) : esc(p.uav_id)}</small></div><span class="pill" data-card-status></span></div><div class="delivery-route"><span class="route-origin">Operations hub</span><span>${icon("pin")}${esc(m?.goal)} ${s.meta ? `<b>${esc(s.meta.zone)}</b>` : ""}</span></div><div class="delivery-footer"><span>${esc(p.uav_id)}${s.meta ? " · " + esc(s.meta.weight) : ""}</span><span data-card-eta></span>${icon("chevron")}</div></button>`;
           })
           .join("");
     }
@@ -170,14 +144,13 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     tick();
   }
   window.addEventListener("campus-update", () => {
-    if (view === "orders" || view === "missions" || view === "analytics") buildView();
+    if (view === "missions") buildView();
     else tick();
   });
   function select(id) {
     const previous = view;
     selected = id;
     view = "fleet";
-    activeNav = "fleet";
     syncNav();
     if (previous === "fleet") {
       buildDetails();
@@ -195,27 +168,36 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     });
   }
   function syncNav() {
-    document.querySelectorAll("[data-view]").forEach((b) => {
-      const active = b.dataset.view === (b.closest("nav") ? activeNav : view);
-      b.classList.toggle("active", active);
-      b.setAttribute("aria-pressed", String(active));
+    document.querySelectorAll(".control-nav [data-view], .tabs [data-view]").forEach(button => {
+      const nav = button.closest(".control-nav");
+      const target = nav && view === "fleet" ? "map" : view;
+      const active = button.dataset.view === target;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
   }
-  $("#list").onclick = (e) => {
-    const row = e.target.closest("[data-uav]");
+  $("#list").onclick = event => {
+    const row = event.target.closest("[data-uav]");
     if (row) select(row.dataset.uav);
   };
-  document.querySelectorAll("[data-view]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        activeNav = b.closest("nav") ? b.dataset.view : activeNav;
-        view = b.dataset.view === "map" ? "fleet" : b.dataset.view;
-        syncNav();
-        if (b.dataset.view === "map" && compact.matches) expanded(false);
-        else show();
-        buildView();
-      }),
-  );
+  function openView(target) {
+    view = target === "map" ? "fleet" : target;
+    syncNav();
+    show();
+    if (target === "map" && compact.matches) expanded(false);
+    buildView();
+  }
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.disabled = false;
+    button.onclick = () => {
+      const menu = button.closest("details");
+      if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+      openView(button.dataset.view);
+    };
+  });
   $("#close-panel").onclick = () => {
     if (compact.matches) {
       expanded(false);
@@ -234,10 +216,13 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   function tick() {
     const states = run.plans.map(state);
     if(run.online) {
-      document.querySelectorAll("[data-order]").forEach(element => {
+      const orders = document.querySelectorAll("[data-order]");
+      let visibleOrders = 0;
+      orders.forEach(element => {
         const order = run.online.snapshot.orders.find(item => item.order_id === element.dataset.order);
         const card = element.closest("[data-order-card]");
         card.hidden = order.release_time_s > currentTime;
+        if (!card.hidden) visibleOrders++;
         const assigned = run.online.assignments.findLast(item =>
           item.order_id === order.order_id && item.time_s <= currentTime,
         );
@@ -248,6 +233,7 @@ export function bindDashboard(C, viewer, run, start, uavs) {
         const name = assigned?.uav_id ?? "Chưa phân công";
         if (assignee.textContent !== name) assignee.textContent = name;
       });
+      if ($("#orders-empty")) $("#orders-empty").hidden = visibleOrders > 0;
       const v=run.online.vehicle_state.filter(v=>v.uav_id===selected && v.time_s<=currentTime).at(-1);
       set('[data-detail="cargo"]',v ? `${v.cargo?.length ?? 0} kiện` : "—");
       const goal=run.online.snapshot.orders.find(o=>o.order_id===v?.cargo?.[0])?.goal ?? run.online.config.fleet.find(v=>v.uav_id===selected)?.home;
@@ -256,7 +242,19 @@ export function bindDashboard(C, viewer, run, start, uavs) {
     set('[data-stat="total"]', run.plans.length);
     set('[data-stat="active"]', states.filter((s) => s.moving).length);
     set('[data-stat="idle"]', states.filter((s) => !s.moving).length);
-    set('[data-stat="alerts"]', run.preview ? "0" : "—");
+    const alerts = (run.events ?? []).filter(event =>
+      event.time_s <= currentTime && ["warning", "error"].includes(event.severity),
+    ).length;
+    const alert = $("#run-alert");
+    alert.hidden = alerts === 0;
+    if (alerts) set("#run-alert", `${alerts} cảnh báo hoặc lỗi đến mốc đang xem`);
+    if (view === "analytics") {
+      const m = run.metrics;
+      set('[data-report="duration"]', `${m.duration_s.toFixed(1)} s`);
+      set('[data-report="separation"]', m.minimum_separation_m == null ? "—" : `${m.minimum_separation_m.toFixed(2)} m`);
+      set('[data-report="wait"]', `${m.total_delay_s.toFixed(1)} s`);
+      set('[data-report="delivery"]', m.delivered == null ? "—" : `${m.delivered}/${m.total_orders}`);
+    }
     document.querySelectorAll("[data-uav]").forEach((row) => {
       const p = run.plans.find((p) => p.uav_id === row.dataset.uav),
         s = state(p);
@@ -303,27 +301,9 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       });
     }
   }
-  $("#activity-toggle").onclick = () => {
-    const pop = $("#activity-popover");
-    pop.hidden = !pop.hidden;
-    $("#activity-toggle").setAttribute("aria-expanded", String(!pop.hidden));
-  };
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("#activity-popover,#activity-toggle")) {
-      $("#activity-popover").hidden = true;
-      $("#activity-toggle").setAttribute("aria-expanded", "false");
-    }
+  document.addEventListener("keydown", event => {
+    if (!event.defaultPrevented && event.key === "Escape" && compact.matches) expanded(false);
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      $("#activity-popover").hidden = true;
-      if (compact.matches) expanded(false);
-    }
-  });
-  if (!run.preview) {
-    $("#weather-strip").hidden = true;
-    $("#activity-toggle").hidden = true;
-  }
   viewer.clock.onTick.addEventListener((clock) => {
     currentTime = C.JulianDate.secondsDifference(clock.currentTime, start);
     const stamp = run.live ? Math.floor(currentTime) :
@@ -335,6 +315,10 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       tick();
     }
   });
-  buildView();
+  if (["missions", "analytics"].includes(initialView)) openView(initialView);
+  else {
+    syncNav();
+    buildView();
+  }
   highlight();
 }

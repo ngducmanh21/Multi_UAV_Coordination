@@ -14,10 +14,20 @@ Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải
   nếu thiếu mẫu. Kiểm tra bằng phiên local riêng, đồng hồ tiến và bám dữ
   liệu. Phát lại, tua cuối, 2D/3D, đổi lớp, bật/tắt bảng và đóng đoạn
   hành lang đã kiểm tra trên trình duyệt desktop. Build và 22 test JS đạt.
-- Header mới là đề xuất: giữ Live Map, Missions, System và trạng thái nguồn.
-  Fleet vào bảng bản đồ, Orders vào Missions, Analytics vào báo cáo.
-  Kết nối và replay vào bộ chọn phiên, Campus 3D vào lớp/công cụ không phận,
-  Lab và schema vào Công cụ. Loại tín hiệu vận hành giả khỏi header.
+## Header trung tâm điều phối
+
+- Live Map và System dùng chung header Live Map, Missions, System, bộ chọn
+  phiên và menu Công cụ nhỏ. Fleet ở bảng map, đơn giao trong Missions,
+  Không phận 3D cạnh bộ chọn lớp. Báo cáo phiên dùng metrics thực tế của
+  mô phỏng, đi cùng Simulation Lab và Data schema trong Công cụ.
+- Gỡ avatar OP, chuông và thời tiết minh họa, nhãn "All systems operational".
+  Bảng UAV chỉ hiện cảnh báo nếu run có warning/error tới mốc đang xem.
+- Giữ policy replay khi mở System từ bản đồ và khi quay lại Missions.
+  System hiển thị replay; kết nối live bảo lưu credential trong phiên trang.
+- Browser kiểm tra ở viewport320/390: header không tràn ngang, mở menu,
+  xem Missions và báo cáo, chuyển System với replay v2. Backend thử riêng:
+  nhãn Kết nối → Live mô phỏng → Mất kết nối, giữ snapshot khi mất kết nối.
+  Build, syntax và22 test JS đạt.
 
 ## Sửa bế tắc policy campus v2 (2026-12-09)
 

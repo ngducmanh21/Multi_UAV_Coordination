@@ -1,3 +1,5 @@
+import { mountControlHeader, setSessionStatus } from "../controls/ControlHeader.js";
+import { campusReplayFor } from "../data/campusSessions.js";
 import { loadRun } from "../data/loadRun.js";
 import { icon } from "../controls/icons.js";
 import {
@@ -59,12 +61,12 @@ $("guide-replay").onclick = () => {
 $("guide-events").onclick = () => {
   selectInspectorTab("events", true);
 };
+const query = new URLSearchParams(location.search);
+mountControlHeader("system", query);
+const replay = campusReplayFor(query);
 let failedRun;
 try {
-  document.querySelector(".brand").innerHTML =
-    icon("drone") +
-    "<span>UAV Control Center<small>UTC CAMPUS NETWORK</small></span>";
-  const run = await loadRun(),
+  const run = await loadRun(replay.file),
     model = buildMonitor(run),
     duration = Math.max(0, run.metrics.duration_s);
   $("run-facts").innerHTML = [
@@ -89,7 +91,8 @@ try {
         `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`,
     )
     .join("");
-  if (run.run_status && run.run_status !== "success") {
+  setSessionStatus("replay");
+  if (!run.online && run.run_status && run.run_status !== "success") {
     failedRun = run;
     throw new Error(run.failure_reason);
   }
@@ -99,9 +102,10 @@ try {
     last = performance.now(),
     lastPaint = 0;
   $("source").textContent = run.preview ? "SIMULATED DATA" : "RECORDED RUN";
-  $("notice").textContent = run.preview
-    ? "Preview environment · Simulated telemetry and derived events. No live aircraft connected."
-    : "Recorded environment · Dataset replay and derived events. No live hardware connection.";
+  const outcome = run.online?.snapshot;
+  $("notice").textContent = outcome
+    ? `${replay.title} · Replay · ${outcome.status}${outcome.failure_reason ? " · " + outcome.failure_reason : ""}`
+    : run.preview ? "Simulated telemetry and derived events." : "Recorded telemetry and events.";
   const assessment = separationAssessment(run);
   const warningCount = model.events.filter((e) =>
     ["WARN", "ERROR"].includes(e.level),
@@ -159,7 +163,7 @@ try {
   $("services").innerHTML = [
     [
       "Dataset loaded",
-      `${run.preview ? "Built-in preview" : "run.json"} · ${run.telemetry.length} samples`,
+      `${run.preview ? "Built-in preview" : replay.title} · ${run.telemetry.length} samples`,
     ],
     [
       "Replay engine ready",
@@ -523,6 +527,7 @@ try {
   render();
   requestAnimationFrame(tick);
 } catch (error) {
+  setSessionStatus("error");
   $("notice").textContent = `Unable to initialize monitor: ${error.message}`;
   $("notice").setAttribute("role", "alert");
   $("source").textContent = failedRun
