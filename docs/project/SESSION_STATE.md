@@ -4,6 +4,14 @@ Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải
 
 ## Quy trình kho, điều phối và biên nhận trên Campus
 
+- Thêm bộ nhập Excel trong `scenarios/excel/`, gồm ba ca hợp lệ và một lô
+  lỗi. Chạy qua API preview/import và mô phỏng ca riêng. Ca tranh hàng và
+  UAV có 4 xác nhận, 1 quá hạn. Ca cùng bãi và đóng đoạn có 6 xác nhận, lại
+  tuyến cho 2 UAV, không đi qua cạnh đã đóng. Ca sự cố đội bay có 3 xác
+  nhận và 1 biên nhận từ chối. Cả ba ca có 0 bước vi phạm khoảng cách.
+  Lô lỗi báo 6 dòng và không thêm đơn. Xem tồn mẫu và trình tự ở
+  `scenarios/excel/README.md`.
+
 - Diễn tập web trên PostgreSQL riêng: hai UAV, một đơn thuốc khẩn và hai
   đơn thường. Đơn thuốc thay đề xuất của hồ sơ cùng kho, hai UAV cùng
   xuất kho, hành lang 289–310 đóng ở t=33 s. System ghi lập lại hai tuyến.

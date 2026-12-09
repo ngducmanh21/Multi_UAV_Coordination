@@ -35,6 +35,7 @@ Giữ token và cấu hình database trong máy chạy backend.
 ## Diễn tập một ca giao hàng
 
 Mở một ca trống để dùng các mã đơn mẫu bên dưới.
+Để thử nhiều loại xung đột qua Excel, dùng [bộ ca diễn tập và bảng tồn mẫu](scenarios/excel/README.md).
 
 1. Vào **Missions → Kho hàng**. Nhập mỗi dòng dưới đây với số lượng +1.
 
