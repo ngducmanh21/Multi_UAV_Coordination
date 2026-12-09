@@ -55,8 +55,11 @@ hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã
    và khởi hành khi an toàn. Đơn chưa có tuyến hoặc UAV phù hợp ở lại
    hàng đợi và được xét lại tự động. Với ca tạm dừng, chọn
    **System → Tiếp tục** để bắt đầu xử lý hàng đợi.
-3. Đọc số liệu tóm tắt trên thanh đầu Live Map. Trong bảng bên phải,
-   chọn **Fleet** để xem đội bay hoặc **Metrics** để xem chỉ số chi tiết.
+3. Trên Live Map, lọc **Đang bay** hoặc **Có cảnh báo** rồi chọn một UAV.
+   Dùng **Bám UAV** để camera theo chuyển động, **Xem trọn tuyến** để
+   thu cả tuyến vào khung nhìn và **Toàn cảnh** để quay lại Campus.
+   Chọn **Lớp · Toàn bộ không phận** để xem cả mạng hành lang và vùng cấm.
+   Tab **Chỉ số** hiển thị số liệu chi tiết của ca.
    Mở **System** trên header để chọn UAV, xem biểu đồ và theo dõi
    **Cảnh báo xung đột** và **Nhật ký**. Nhật ký lọc theo UAV, nhóm sự kiện,
    mức độ và mã đơn.

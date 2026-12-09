@@ -118,16 +118,25 @@ export async function addSharedCampus(C, viewer, config, world, {routes: showRou
   });
   const pads = config.campus.pads.map(pad => addCampusPad(C, viewer, world, pad));
   const routes = [];
-  if (showRoutes) {
+  function setAirspaceVisible(visible) {
+    for (const zone of zones) zone.show = visible;
+    if (routes.length) {
+      routes[0].show = visible;
+      return;
+    }
+    if (!visible) return;
     const approach = config.campus.operations_hub?.approaches.map(([a,b]) => ({a,b,kind:"vertical"})) ?? [];
     routes.push(addCorridorNetwork(C, scene, [...current.edge_metadata, ...approach].map(edge => ({
       ...edge, level: current.layout.levels.findIndex(level => level.z === config.nodes[edge.a][2]),
     })), id => config.nodes[id], current.layout.levels, world, 0.14));
   }
+  if (showRoutes) setAirspaceVisible(true);
   return {
     buildings: [...models, ...pads],
+    padMarkers: new Map(config.campus.pads.map((pad, index) => [pad.node, pads[index]])),
     zones,
     routes,
+    setAirspaceVisible,
     dispose() {
       for (const primitive of [...models, ...routes]) scene.primitives.remove(primitive);
       for (const entity of [...zones, ...pads]) viewer.entities.remove(entity);

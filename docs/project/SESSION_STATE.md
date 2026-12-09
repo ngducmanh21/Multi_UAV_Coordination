@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Theo dõi chuyến UAV trên Live Map
+
+- Bản đồ mở với tuyến đặt chỗ của UAV đang chọn, có nhãn bãi lấy và bãi giao.
+  Mạng hành lang và khối vùng cấm có thể bật ở lớp **Toàn bộ không phận**.
+  Đoạn đang đóng có nét riêng. Tuyến không nối tắt qua đoạn đóng hoặc
+  qua chỗ đứt trong dữ liệu kế hoạch.
+- Có bộ lọc UAV đang bay và có cảnh báo, bảng chặng lấy–giao–về hub,
+  ETA mô phỏng, **Bám UAV**, **Xem trọn tuyến** và **Toàn cảnh**.
+  KPI Đúng hạn tính theo số đơn đã giao như nhãn hiển thị.
+- Kiểm tra bằng lô Excel với backend riêng ở 1440 px và 390 px. Đã thử
+  chọn UAV, bám, đổi góc xem, lọc cảnh báo, đổi lớp và thu gọn đội bay.
+  Build, kiểm tra cú pháp và 27 test JavaScript đạt.
+
 ## Live Map và trang System riêng
 
 - Live Map có thanh sáu cụm chỉ số và hai tab Fleet/Metrics trong bảng

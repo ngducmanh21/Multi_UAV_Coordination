@@ -39,6 +39,7 @@ body { background: #e7eef2; }
   display: grid;
   grid-template-columns: repeat(6,minmax(max-content,1fr));
   overflow-x: auto;
+  overflow-y: hidden;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
 }
@@ -95,6 +96,89 @@ body { background: #e7eef2; }
 .live-aircraft-details dl > div { border-top: 1px solid #e1eaf0; padding: 5px 0; }
 .live-aircraft-details dt, #map-metric-tables dt { color: #546f82; }
 .live-aircraft-details dd, #map-metric-tables dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.campus-map .map-heading { max-width: min(450px, calc(100% - 24px)); }
+.campus-map .map-heading h1 { margin-bottom: 9px; }
+.map-context {
+  display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+  margin-top: 7px; color: #204463; text-shadow: none;
+}
+.map-context > span {
+  font-size: 11px; font-weight: 700; background: #f7fbfd;
+  border: 1px solid #b9cbd7; border-radius: 6px; padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+#viewport-mode { color: #065f80; background: #dcf3f9; border-color: #a5dae8; }
+#map-operation-alert {
+  margin-top: 7px; min-height: 36px; max-width: 100%; white-space: normal;
+  color: #793119; background: #fff2dc; border-color: #e6c68b;
+}
+.campus-map .map-bottom {
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+  pointer-events: none;
+}
+.campus-map .view-controls { flex-wrap: wrap; gap: 5px; pointer-events: auto; }
+.campus-map .view-controls > button {
+  width: auto; min-width: 42px; min-height: 42px; padding-inline: 10px;
+  font-size: 12px; font-weight: 750;
+}
+.campus-map .view-controls .view-mode { display: flex; gap: 2px; padding: 3px; }
+.campus-map .view-controls .view-mode button { min-width: 32px; min-height: 36px; padding: 0 5px; }
+#follow-uav[aria-pressed="true"] { background: #174f7c; color: white; }
+.campus-map .map-bottom .legend {
+  display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+  padding: 0; background: none;
+}
+.campus-map .map-bottom .legend span {
+  display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+  background: #132e49ed; border-radius: 5px; font-size: 10px;
+}
+.campus-map .map-bottom .legend span::before {
+  content: ""; display: block; width: 10px; height: 3px; background: #37c5ff; flex: none;
+}
+.campus-map .map-bottom .legend #closure-legend::before { background: #ff868a; }
+.fleet-filter {
+  display: flex; gap: 4px; flex-wrap: wrap; margin: 7px 0;
+}
+.fleet-filter button, .aircraft-actions button {
+  padding: 5px 8px; min-height: 32px; border-radius: 6px;
+  border: 1px solid #d1e0ec; background: #f6f9fc; color: #204864;
+  font-size: 11px; font-weight: 700;
+}
+.fleet-filter button[aria-pressed="true"] { background: #e1effa; border-color: #9fc1df; color: #0b4d79; }
+#fleet-empty { margin: 6px 0 10px; font-size: 12px; color: #536d83; }
+.live-fleet-row .aircraft-name { min-width: 0; }
+.live-fleet-row .aircraft-name small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.live-fleet-row[data-alert="true"] .pill { background: #ffebdc; color: #873625; }
+.live-fleet-row[data-alert="true"] .aircraft-name strong::after { content: " !"; color: #9a3540; }
+.live-aircraft-heading { justify-content: space-between; }
+.map-flight-progress {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none;
+  padding: 0; margin: 8px 0; text-align: center; gap: 4px;
+}
+.map-flight-progress li {
+  padding: 5px 3px; border-top: 3px solid #c7dbe9; color: #526b80; font-size: 11px;
+}
+.map-flight-progress [data-visited] { border-color: #31957c; }
+.map-flight-progress [aria-current] {
+  border-color: #147ac4; color: #064f83; font-weight: 750; background: #ebf6fd; border-radius: 4px;
+}
+.aircraft-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.aircraft-actions :disabled { opacity: .5; cursor: default; }
+.campus-map .live-aircraft-details dd { max-width: none; }
+@media (max-width: 900px) {
+  .campus-map .map-bottom {
+    bottom: calc(var(--playback-height) + var(--fleet-sheet-height, 98px));
+    right: 10px; left: 10px;
+    flex-direction: column-reverse; align-items: flex-start;
+  }
+  .fleet-filter button, .aircraft-actions button { min-height: 40px; }
+}
+@media (max-width: 480px) {
+  .campus-map .map-context > span { font-size: 10px; }
+  .campus-map .view-controls > button { padding-inline: 7px; }
+}
 #map-metric-tables section { padding: 8px 2px; border-bottom: 1px solid #dce6ee; }
 #map-metric-tables h3 { font-size: 13px; margin: 0 0 4px; }
 @media (max-width: 900px) {

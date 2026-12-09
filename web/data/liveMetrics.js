@@ -10,6 +10,8 @@ export function liveMetrics(data) {
     : v.cargo.map(order => order.order_id)));
   const batteries = fleet.map(batteryPercent).filter(Number.isFinite);
   const delivered = m.delivered;
+  const deliveredOnTime = snapshot.orders.filter(order => order.state === "delivered" &&
+    Number.isFinite(order.delivered_at) && order.delivered_at <= order.deadline_s).length;
   return {
     total: m.total_orders, delivered, confirmed: business?.confirmed ?? delivered,
     queued: flows.length ? flows.filter(o => ["accepted", "checked", "approval", "queued"].includes(o.phase)).length
@@ -17,7 +19,7 @@ export function liveMetrics(data) {
     activeOrders: flows.length ? flows.filter(o => ["to_pickup", "pickup", "in_flight"].includes(o.phase)).length
       : snapshot.orders.filter(o => o.state === "onboard").length,
     flyingOrders: flyingOrders.size,
-    onTime: delivered ? m.on_time_rate : null,
+    onTime: delivered ? deliveredOnTime / delivered : null,
     averageDelivery: business?.avg_delivery_s,
     failed: flows.filter(o => o.phase === "failed").length,
     expired: flows.filter(o => o.phase === "expired").length,
@@ -36,7 +38,7 @@ export function liveMetrics(data) {
   };
 }
 
-function isAirborne(v, pads, nodes) {
+export function isAirborne(v, pads, nodes) {
   if (!v.edge) return !pads.has(v.node);
   const atGround = [v.node, v.edge.to].some(id => pads.has(id) &&
     nodes[id].every((coordinate, i) => Math.abs(coordinate - v.position[i]) < 1e-6));

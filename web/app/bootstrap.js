@@ -1,14 +1,16 @@
-import { campusOrigin, campusOverview } from "./campus-frame.js";
+import { campusOrigin } from "./campus-frame.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { configureClock } from "../playback/clock.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
-import { addCampusLayer } from "../layers/campus/CampusLayer.js";
+import { addSharedCampus } from "../layers/campus/SharedCampus.js";
 import { addUavLayer } from "../layers/uav/UavLayer.js";
 import { bindDashboard } from "../controls/Dashboard.js";
 import { icon } from "../controls/icons.js";
 import { setupDispatchNavigation, bindDispatchWorkspace } from "../controls/DispatchWorkspace.js";
 import { connectCampus, followLiveCampus } from "../data/liveCampus.js";
 import { bindMetricsHud } from "../controls/LiveMetrics.js";
+import { createLiveMapCamera } from "../controls/LiveMapCamera.js";
+import { bindLiveMapLayers } from "../controls/LiveMapLayers.js";
 
 const view = new URLSearchParams(location.search).get("view");
 if (view === "system") location.replace("system.html");
@@ -29,12 +31,11 @@ async function startMap() {
     });
     const C = window.Cesium;
     for (const [id, name] of Object.entries({
-      home: "target",
       fullscreen: "expand",
       "close-panel": "close",
     }))
       document.getElementById(id).insertAdjacentHTML("afterbegin", icon(name));
-    for (const id of ["home", "fullscreen", "close-panel"]) {
+    for (const id of ["fullscreen", "close-panel"]) {
       const el = document.getElementById(id);
       for (const child of [...el.childNodes])
         if (child.nodeType === 3) child.remove();
@@ -42,8 +43,7 @@ async function startMap() {
     const viewer = createSceneViewer(C, { campus: true });
     const { world } = createLocalFrame(C, campusOrigin);
     const { start, at } = configureClock(C, viewer, run.metrics.duration_s);
-    let flat = false;
-    const compactLayout = window.matchMedia("(max-width: 900px)");
+    viewer.clock.currentTime = at(run.online.snapshot.sim_time);
     const map = document.querySelector("main");
     const panel = document.querySelector("#panel");
     map.classList.add("campus-map");
@@ -52,64 +52,17 @@ async function startMap() {
       viewer.scene.requestRender();
     });
     observer.observe(panel);
-    function home() {
-      viewer.camera.lookAt(
-        world(flat ? [0, 0, 0] : campusOverview.target),
-        new C.HeadingPitchRange(
-          C.Math.toRadians(flat ? 0 : campusOverview.heading),
-          C.Math.toRadians(flat ? -89 : campusOverview.pitch),
-          campusOverview.range * (compactLayout.matches ? 1.16 : 1.08),
-        ),
-      );
-      viewer.scene.requestRender();
-    }
-    home();
-    const campus = await addCampusLayer(C, viewer, run, world);
+    const camera = createLiveMapCamera(C, viewer, world);
+    const campus = await addSharedCampus(C, viewer, run.scenario, world, {routes: false});
     const uavs = addUavLayer(C, viewer, run, world, at);
+    const liveLayers = bindLiveMapLayers(C, viewer, run, world, campus);
     document.querySelector("#panel").hidden = false;
     document.querySelector(".map-heading").hidden = false;
     document.querySelector(".map-bottom").hidden = false;
     document.querySelector(".dispatch-footer").hidden = false;
-    bindDashboard(C, viewer, run, uavs);
+    bindDashboard(C, viewer, run, uavs, camera, liveLayers);
     const renderMetrics = bindMetricsHud(() => run.online);
     const renderShift = bindDispatchWorkspace(connection);
-    const clearRoute = document.getElementById("clear-workflow-route");
-    let routeOrder, routeVersion, overlays = [];
-    function drawWorkflowRoute() {
-      const plan = run.online.snapshot.workflow?.orders[routeOrder]?.plan;
-      if (plan?.id === routeVersion) return;
-      routeVersion = plan?.id;
-      for (const overlay of overlays) viewer.entities.remove(overlay);
-      overlays = [];
-      clearRoute.hidden = !plan;
-      if (!plan) {
-        viewer.scene.requestRender();
-        return;
-      }
-      for (const [edges, color, width] of [[plan.edges, "#0669ba", 4], [plan.alternate?.edges, "#e29623", 2]]) {
-        if (!edges?.length) continue;
-        const nodes = [edges[0][0], ...edges.map(edge => edge[1])];
-        if (nodes.some(id => !run.scenario.nodes[id])) continue;
-        overlays.push(viewer.entities.add({
-          polyline: {
-            positions: nodes.map(id => world(run.scenario.nodes[id])),
-            arcType: C.ArcType.NONE,
-            width,
-            material: C.Color.fromCssColorString(color),
-          },
-        }));
-      }
-      viewer.scene.requestRender();
-    }
-    window.addEventListener("show-workflow-route", event => {
-      routeOrder = event.detail;
-      drawWorkflowRoute();
-    });
-    window.addEventListener("campus-update", drawWorkflowRoute);
-    clearRoute.onclick = () => {
-      routeOrder = undefined;
-      drawWorkflowRoute();
-    };
     followLiveCampus(connection, C, viewer, start, uavs, (info, connected, error) => {
       renderMetrics(connected);
       renderShift(info, connected, error);
@@ -122,21 +75,6 @@ async function startMap() {
       }
     });
     viewer.scene.requestRender();
-    document.querySelector("#home").onclick = home;
-    for (const mode of ["2d", "3d"])
-      document.querySelector(`#mode-${mode}`).onclick = () => {
-        flat = mode === "2d";
-        home();
-        document.querySelector("#mode-2d").classList.toggle("active", flat);
-        document.querySelector("#mode-3d").classList.toggle("active", !flat);
-      };
-    document.querySelector("#layers").onchange = (e) => {
-      campus.buildings.forEach(x => (x.show = e.target.value !== "routes"));
-      [...campus.routes, ...(campus.zones ?? []), ...uavs.routes].forEach(
-        x => (x.show = e.target.value !== "buildings"),
-      );
-      viewer.scene.requestRender();
-    };
     document.querySelector("#fullscreen").onclick = async () => {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();

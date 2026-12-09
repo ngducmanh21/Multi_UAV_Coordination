@@ -56,14 +56,17 @@
       <div class="map-heading" hidden>
         <h1>Campus UTC</h1>
         <div class="map-layer-controls">
-          <select id="layers" aria-label="Map layers">
-            <option value="all">Campus · Tất cả lớp</option>
-            <option value="routes">Hành lang và vùng cấm</option>
-            <option value="buildings">Tòa nhà và bãi đỗ</option>
+          <select id="layers" aria-label="Lớp bản đồ">
+            <option value="mission">Lớp · Tuyến nhiệm vụ</option>
+            <option value="airspace">Lớp · Toàn bộ không phận</option>
           </select>
           <a href="campus.html" class="airspace-link">Không phận 3D</a>
-          <button type="button" id="clear-workflow-route" class="airspace-link" hidden>Ẩn tuyến</button>
         </div>
+        <div class="map-context">
+          <span id="map-focus-title"></span><span id="viewport-mode" role="status" hidden></span>
+          <span id="map-route-status" hidden></span>
+        </div>
+        <a id="map-operation-alert" class="airspace-link" href="system.html#alerts" hidden></a>
       </div>
       <aside id="panel" aria-label="Đội UAV" hidden>
         <button
@@ -76,16 +79,13 @@
           ><span class="sheet-arrow">⌃</span>
         </button>
         <div class="panel-heading">
-          <div>
-            <small>CONTROL CENTER</small>
-            <h2>Fleet & Operation</h2>
-          </div>
+          <h2>Đội UAV</h2>
           <button id="close-panel" aria-label="Ẩn bảng đội bay">×</button>
         </div>
         <div id="panel-body">
           <div class="fleet-tabs" role="group" aria-label="Nội dung bảng">
-            <button type="button" data-fleet-tab="fleet" aria-pressed="true" aria-controls="fleet-content">Fleet</button>
-            <button type="button" data-fleet-tab="metrics" aria-pressed="false" aria-controls="map-metric-tables">Metrics</button>
+            <button type="button" data-fleet-tab="fleet" aria-pressed="true" aria-controls="fleet-content">Theo dõi</button>
+            <button type="button" data-fleet-tab="metrics" aria-pressed="false" aria-controls="map-metric-tables">Chỉ số</button>
           </div>
           <div id="fleet-content">
             <div id="summary" class="summary">
@@ -94,15 +94,29 @@
               <div class="stat"><strong id="stat-charging"></strong><small>Đang sạc</small></div>
               <a class="stat" href="system.html#alerts"><strong id="stat-alerts"></strong><small>Cảnh báo</small></a>
             </div>
+            <div class="fleet-filter" role="group" aria-label="Lọc UAV">
+              <button type="button" data-fleet-filter="all" aria-pressed="true">Tất cả</button>
+              <button type="button" data-fleet-filter="airborne" aria-pressed="false">Đang bay</button>
+              <button type="button" data-fleet-filter="alert" aria-pressed="false">Có cảnh báo</button>
+            </div>
             <div id="list" aria-label="Danh sách UAV"></div>
+            <p id="fleet-empty" hidden></p>
             <section id="details" class="live-aircraft-details" aria-labelledby="map-uav-name">
               <div class="live-aircraft-heading">
                 <h3 id="map-uav-name"></h3><span id="map-uav-state" class="pill"></span>
-                <button id="locate-uav" type="button" title="Định vị trên bản đồ" aria-label="Định vị trên bản đồ">⌖</button>
+              </div>
+              <ol id="map-flight-progress" class="map-flight-progress" aria-label="Chặng bay" hidden>
+                <li>Đi lấy</li><li>Đi giao</li><li>Về hub</li>
+              </ol>
+              <div class="aircraft-actions">
+                <button id="locate-uav" type="button">Định vị</button>
+                <button id="fit-workflow-route" type="button" disabled>Xem trọn tuyến</button>
+                <button id="toggle-workflow-route" type="button" hidden>Ẩn tuyến</button>
               </div>
               <dl>
                 <div><dt>Mã đơn</dt><dd id="map-uav-order"></dd></div>
                 <div><dt>Lấy → giao</dt><dd id="map-uav-route"></dd></div>
+                <div><dt>ETA giao</dt><dd id="map-uav-eta"></dd></div>
                 <div><dt>Tải hiện tại</dt><dd id="map-uav-load"></dd></div>
                 <div><dt>Pin còn</dt><dd id="map-uav-energy"></dd></div>
                 <div><dt>Cao độ ENU</dt><dd id="map-uav-altitude"></dd></div>
@@ -114,19 +128,20 @@
           <div id="source" class="panel-foot"></div>
         </div>
       </aside>
-      <button id="open-panel" hidden>✣ Fleet & Operation</button>
+      <button id="open-panel" hidden>Đội UAV</button>
       <div id="error" role="alert" hidden></div>
       <div class="map-bottom" hidden>
         <div class="view-controls">
-          <button id="home" aria-label="Reset camera">⌖</button>
-          <div>
-            <button id="mode-3d" class="active">3D</button
-            ><button id="mode-2d">2D</button>
+          <button id="home" type="button">Toàn cảnh</button>
+          <button id="follow-uav" type="button" aria-pressed="false">Bám UAV</button>
+          <div class="view-mode" role="group" aria-label="Góc nhìn">
+            <button id="mode-3d" type="button" class="active" aria-pressed="true">3D</button
+            ><button id="mode-2d" type="button" aria-label="Nhìn từ trên xuống" aria-pressed="false">2D</button>
           </div>
-          <button id="fullscreen" aria-label="Fullscreen">⛶</button>
+          <button id="fullscreen" type="button" aria-label="Toàn màn hình">⛶</button>
         </div>
         <div class="legend">
-          <span>Hành lang bay</span><span>ENU · meters</span>
+          <span id="route-legend" hidden>Tuyến đặt chỗ</span><span id="closure-legend" hidden></span>
         </div>
       </div>
       <footer class="dispatch-footer" hidden>

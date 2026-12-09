@@ -1,20 +1,25 @@
 import { icon } from "./icons.js";
 import { routeColors } from "../layers/uav/UavLayer.js";
 import { bindMetricTables } from "./LiveMetrics.js";
-import { batteryPercent, liveMetrics, percent, unit, vehicleOrder, vehicleStatus } from "../data/liveMetrics.js";
+import { batteryPercent, liveMetrics, percent, unit, vehicleStatus } from "../data/liveMetrics.js";
+import { trackedFleet } from "../data/liveTracking.js";
 
 const $ = id => document.getElementById(id);
 
-export function bindDashboard(C, viewer, run, uavs) {
+export function bindDashboard(C, viewer, run, uavs, camera, layers) {
   const panel = $("panel");
   const compact = matchMedia("(max-width: 900px)");
   const toggle = $("panel-toggle");
   const tabs = [...document.querySelectorAll("[data-fleet-tab]")];
+  const filters = [...document.querySelectorAll("[data-fleet-filter]")];
+  const stages = [...$("map-flight-progress").children];
   const rows = new Map();
+  const entities = new Map(uavs.entities.map(entity => [entity.id, entity]));
   const padCode = new Map(run.scenario.campus.pads.map(p => [p.node, p.code]));
   const showPad = id => padCode.get(id) ?? id ?? "—";
-  const first = run.online.snapshot.vehicles[0];
-  let selected = first.uav_id;
+  let fleet = trackedFleet(run.online.snapshot, run.scenario);
+  let selected = (fleet.find(item => item.airborne) ?? fleet[0]).vehicle.uav_id;
+  let filter = "all", inspectedOrder;
 
   const renderMetricTables = bindMetricTables($("map-metric-tables"));
 
@@ -37,22 +42,19 @@ export function bindDashboard(C, viewer, run, uavs) {
   }
   function select(id) {
     if (!rows.has(id)) return;
+    const changing = id !== selected;
     selected = id;
+    inspectedOrder = undefined;
+    const item = fleet.find(entry => entry.vehicle.uav_id === id);
+    if (filter !== "all" && !item[filter]) setFilter("all");
     selectTab("fleet");
-    uavs.entities.forEach((entity, i) => {
-      const active = entity.id === id;
-      if (entity.billboard) entity.billboard.scale = active ? 1.12 : 0.85;
-      entity.label.backgroundColor = C.Color.fromCssColorString(
-        active ? "#132e49" : routeColors[i % routeColors.length],
-      ).withAlpha(0.94);
-    });
+    if (changing && camera.following()) camera.follow(entities.get(selected));
     render();
   }
-  function locate(id) {
-    const entity = uavs.entities.find(uav => uav.id === id);
-    if (!entity) return;
-    select(id);
-    viewer.flyTo(entity, {duration: 0.6, offset: new C.HeadingPitchRange(0, -0.8, 210)});
+
+  function setFilter(next) {
+    filter = next;
+    filters.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.fleetFilter === filter)));
   }
 
   for (const [i, v] of run.online.snapshot.vehicles.entries()) {
@@ -66,43 +68,78 @@ export function bindDashboard(C, viewer, run, uavs) {
     const [name, note, status, battery] = row.querySelectorAll("strong, small, .pill, .battery");
     name.textContent = v.uav_id;
     row.onclick = () => select(v.uav_id);
-    rows.set(v.uav_id, {row, note, status, battery});
+    rows.set(v.uav_id, {row, note, status, battery, color: C.Color.fromCssColorString(routeColors[i % routeColors.length])});
     $("list").append(row);
   }
 
   function render() {
     const {snapshot} = run.online;
+    fleet = trackedFleet(snapshot, run.scenario);
     const metrics = liveMetrics(run.online);
     $("stat-airborne").textContent = metrics.airborne;
     $("stat-parked").textContent = metrics.aircraft - metrics.airborne;
     $("stat-charging").textContent = metrics.charging;
     $("stat-alerts").textContent = metrics.alerts;
     $("stat-alerts").closest("a").dataset.tone = metrics.alerts ? "warning" : "";
-    for (const v of snapshot.vehicles) {
-      const {row, note, status, battery} = rows.get(v.uav_id);
+    let count = 0;
+    for (const {vehicle: v, order, id, airborne, alert} of fleet) {
+      const {row, note, status, battery, color} = rows.get(v.uav_id);
       const active = v.uav_id === selected;
-      const {order} = vehicleOrder(snapshot, v);
+      const matching = filter === "all" || (filter === "airborne" ? airborne : Boolean(alert));
+      if (matching) count += 1;
+      row.hidden = !matching;
       row.classList.toggle("selected", active);
       row.setAttribute("aria-pressed", String(active));
-      note.textContent = order ? showPad(order.goal) : showPad(v.home);
+      note.textContent = order ? `${id} · ${showPad(order.goal)}` : `Ô ${showPad(v.home)}`;
       status.textContent = vehicleStatus(v, snapshot.workflow);
       status.classList.toggle("idle", !v.target && !v.charging);
+      row.dataset.alert = String(Boolean(alert));
       battery.textContent = percent(batteryPercent(v));
+      const entity = entities.get(v.uav_id);
+      entity.label.show = active || matching && (airborne || Boolean(alert));
+      entity.label.text = alert ? `${v.uav_id} !` : v.uav_id;
+      entity.label.backgroundColor = C.Color.fromCssColorString(alert ? "#823040" : "#132e49").withAlpha(active ? 1 : 0.88);
+      entity.point.color = alert ? C.Color.fromCssColorString("#f77b78") : color;
+      entity.point.pixelSize = active ? 15 : airborne || alert ? 10 : 7;
+      entity.point.outlineColor = active ? C.Color.WHITE : C.Color.fromCssColorString("#132e49");
+      entity.show = matching || active;
     }
 
-    const v = snapshot.vehicles.find(vehicle => vehicle.uav_id === selected);
-    const {id, order, flow, load} = vehicleOrder(snapshot, v);
+    const empty = $("fleet-empty");
+    empty.hidden = count > 0;
+    empty.textContent = filter === "alert" ? "Không có UAV đang cảnh báo." : "Chưa có UAV đang bay.";
+    const {vehicle: v, id, order, flow, load, alert} = fleet.find(item => item.vehicle.uav_id === selected);
     const packet = snapshot.monitor?.fleet?.[selected];
+    const state = vehicleStatus(v, snapshot.workflow);
+    const phase = v.collection ? 0 : v.cargo.length ? 1 : v.target === v.home ? 2 : -1;
+    const route = order ? `${showPad(flow?.pickup_node)} → ${showPad(order.goal)}` : `Ô ${showPad(v.home)}`;
     $("map-uav-name").textContent = v.uav_id;
-    $("map-uav-state").textContent = vehicleStatus(v, snapshot.workflow);
+    $("map-uav-state").textContent = state;
     $("map-uav-order").textContent = id ?? "Chưa nhận đơn";
-    $("map-uav-route").textContent = order
-      ? `${showPad(flow?.pickup_node)} → ${showPad(order.goal)}` : `Ô ${showPad(v.home)}`;
+    $("map-uav-route").textContent = route;
+    const eta = flow?.plan?.eta_s;
+    $("map-uav-eta").textContent = Number.isFinite(eta)
+      ? eta < snapshot.sim_time ? "Đã qua ETA" : `Còn ${eta - snapshot.sim_time} s` : "—";
     $("map-uav-load").textContent = `${load.toFixed(2)} / ${unit(v.capacity_kg, "kg", 0)}`;
     $("map-uav-energy").textContent = `${percent(batteryPercent(v))} · ${unit(v.energy_wh, "Wh", 2)}`;
     $("map-uav-altitude").textContent = unit(v.position[2], "m");
     $("map-uav-speed").textContent = unit(packet?.speed_mps, "m/s");
+    $("map-flight-progress").hidden = phase < 0;
+    stages.forEach((stage, index) => {
+      stage.toggleAttribute("data-visited", phase > index);
+      if (index === phase) stage.setAttribute("aria-current", "step");
+      else stage.removeAttribute("aria-current");
+    });
+    $("map-focus-title").textContent = `${selected} · ${state}`;
+    const callout = $("map-operation-alert");
+    callout.hidden = !(alert || metrics.alerts || metrics.incidents);
+    callout.textContent = alert?.message ?? (alert ? `${selected} · ${state}`
+      : `${metrics.alerts + metrics.incidents} cảnh báo / sự cố`);
+    callout.href = (alert && "resolved_at" in alert) || !metrics.alerts
+      ? "system.html#incidents" : "system.html#alerts";
+    layers.showMission(inspectedOrder ?? id, Boolean(inspectedOrder));
     renderMetricTables(metrics);
+    viewer.scene.requestRender();
   }
 
   toggle.onclick = () => expanded(!panel.classList.contains("expanded"));
@@ -126,8 +163,24 @@ export function bindDashboard(C, viewer, run, uavs) {
   };
   $("open-panel").onclick = show;
   $("open-fleet").onclick = show;
-  $("locate-uav").onclick = () => locate(selected);
+  $("locate-uav").onclick = () => { expanded(false); camera.locate(entities.get(selected)); };
+  $("follow-uav").onclick = () => {
+    expanded(false);
+    if (camera.following()) camera.stop();
+    else camera.follow(entities.get(selected));
+  };
+  $("fit-workflow-route").onclick = () => { expanded(false); camera.fit(layers.routePoints()); };
+  window.addEventListener("show-workflow-route", event => {
+    const plan = run.online.snapshot.workflow?.orders?.[event.detail]?.plan;
+    if (!plan || !entities.has(plan.uav_id)) return;
+    select(plan.uav_id);
+    inspectedOrder = event.detail;
+    render();
+    expanded(false);
+    camera.fit(layers.routePoints());
+  });
   tabs.forEach(tab => { tab.onclick = () => selectTab(tab.dataset.fleetTab); });
+  filters.forEach(button => { button.onclick = () => { setFilter(button.dataset.fleetFilter); render(); }; });
   compact.addEventListener("change", () => {
     panel.hidden = false;
     $("open-panel").hidden = true;
@@ -147,5 +200,8 @@ export function bindDashboard(C, viewer, run, uavs) {
   expanded(false);
   select(selected);
   const requested = new URLSearchParams(location.search).get("uav");
-  if (rows.has(requested)) locate(requested);
+  if (rows.has(requested)) {
+    select(requested);
+    camera.locate(entities.get(requested));
+  }
 }
