@@ -60,6 +60,12 @@ try {
   home();
   const campus = await addCampusLayer(C, viewer, run, world);
   const uavs = addUavLayer(C, viewer, run, world, at);
+  window.addEventListener("locate-monitor-uav", event => {
+    const entity = uavs.entities.find(item => item.id === event.detail);
+    if (!entity) return;
+    viewer.selectedEntity = entity;
+    viewer.flyTo(entity, {duration: 0.6, offset: new C.HeadingPitchRange(0, -0.8, 210)});
+  });
   document.querySelector("#panel").hidden = false;
   document.querySelector(".map-heading").hidden = false;
   document.querySelector(".map-bottom").hidden = false;

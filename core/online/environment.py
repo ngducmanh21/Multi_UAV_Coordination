@@ -644,18 +644,15 @@ class CorridorEnv:
         reasons = [
             None if a == b else "action_mask" for a, b in zip(proposed, executed)
         ]
+        interventions = {}
         # Conservatively reserve full committed edge and its endpoint. Recheck
         # after WAIT replacements: rejecting one action can invalidate another.
         for _ in range(len(executed) + 1):
             changed = False
             for i, j in combinations(range(len(executed)), 2):
-                if (
-                    separation(
-                        self._forecast(self.vehicles[i], executed[i]),
-                        self._forecast(self.vehicles[j], executed[j]),
-                    )
-                    < self.config["separation_m"] - 1e-7
-                ):
+                forecast = separation(self._forecast(self.vehicles[i], executed[i]),
+                                      self._forecast(self.vehicles[j], executed[j]))
+                if forecast < self.config["separation_m"] - 1e-7:
                     candidates = [
                         k
                         for k in (i, j)
@@ -667,6 +664,7 @@ class CorridorEnv:
                         )
                         executed[k] = 0
                         reasons[k] = "joint_reservation"
+                        interventions[(i, j)] = (forecast, k)
                         changed = True
             if not changed:
                 break
@@ -746,11 +744,13 @@ class CorridorEnv:
         if deadlock:
             self.deadlocks += 1
             self._event("deadlock", "No fleet motion or service for configured window")
+        clearances = {}
         for i, j in combinations(range(len(old)), 2):
             d = separation(
                 [(0, 1, old[i], self.vehicles[i]["position"], "flying")],
                 [(0, 1, old[j], self.vehicles[j]["position"], "flying")],
             )
+            clearances[(i, j)] = d
             self.minimum_separation = min(
                 d,
                 (
@@ -806,7 +806,8 @@ class CorridorEnv:
             reward,
             terminated,
             truncated,
-            {"executed": executed, "reasons": reasons},
+            {"executed": executed, "reasons": reasons, "conflicts": interventions,
+             "clearances": clearances},
         )
 
     def add_event(self, event):

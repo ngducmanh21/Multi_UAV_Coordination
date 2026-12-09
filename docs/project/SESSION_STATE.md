@@ -2,6 +2,24 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Điều phối tự động và giám sát đội bay
+
+- Ca đang chạy tự kiểm tra, đặt chỗ hành lang và điều phối ngay sau khi nhận
+  đơn. Thuật toán xét ưu tiên, hạn và lượt nhận, chọn UAV theo ETA, pin và
+  quãng đường. Đơn chưa có phương án được xét lại với lý do chờ lưu trong
+  nhật ký. Biên nhận mô phỏng được tạo khi đặt kiện đúng bãi. Ca tự chạy
+  tiếp khi đã xử lý hết sự cố gây giữ ca.
+- **Đội UAV** hiển thị tọa độ, tốc độ, tải, pin, ETA, hướng di chuyển,
+  khoảng cách với UAV gần nhất và lịch sử. **Cảnh báo** phân biệt chờ lượt
+  đặt chỗ, tránh xung đột và vi phạm đã đo. **Nhật ký** lọc theo UAV,
+  loại sự kiện, mức độ và mã đơn.
+- Ba lô hợp lệ chạy qua core tự động cho 14 biên nhận và 1 đơn quá hạn,
+  với 0 bước vi phạm khoảng cách. Khi thử trên web với DB riêng, lô 02
+  phân công 4 chuyến, xếp hàng 2 đơn và ghi cảnh báo chờ lượt. Dashboard
+  và bộ lọc đã thử ở 390 px. 56 test Python, 23 test JS và build đạt.
+- Hướng dẫn vận hành và diễn tập ở `HOW_TO_RUN.md` và
+  `scenarios/excel/README.md`.
+
 ## Điều phối Campus với một hub và điểm hẹn lấy kiện
 
 - Ca mới dùng hub `P-HUB` và bốn ô H1–H4, mỗi ô có trục tiếp cận

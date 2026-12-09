@@ -51,17 +51,22 @@ hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã
    Chọn file `.xlsx`, bấm **Kiểm tra file** rồi **Nhập đơn**.
    Có thể dùng trực tiếp [bộ file Excel diễn tập](scenarios/excel/README.md).
 
-2. Mở chi tiết từng đơn, chọn **Xem tuyến 3D**, sau đó **Duyệt & điều phối**.
-   Theo dõi **Đi lấy kiện → Đang lấy kiện → Đang giao**. Nếu có chuyến tiếp
-   và UAV còn đủ pin, bạn có thể duyệt chuyến mới khi UAV đang về hub.
-3. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
+2. Sau khi tạo hoặc nhập đơn, ca đang chạy tự chọn UAV, kiểm tra tuyến
+   và khởi hành khi an toàn. Đơn chưa có tuyến hoặc UAV phù hợp ở lại
+   hàng đợi và được xét lại tự động. Với ca tạm dừng, chọn
+   **System → Tiếp tục** để bắt đầu xử lý hàng đợi.
+3. Chọn **Đội UAV** trên Live Map hoặc trong **System**. Chọn một UAV để
+   xem vị trí, tốc độ, độ cao, pin, tải, điểm kế tiếp và tiến độ đơn.
+   **Cảnh báo** cho biết UAV liên quan và lý do chờ hoặc nhường đường.
+   **Nhật ký** lọc theo UAV, nhóm sự kiện, mức độ và mã đơn.
+4. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
    Chọn một đoạn còn ở phía trước trên tuyến đang hoạt động rồi bấm **Tạo
-   sự cố**. Xem nhật ký lập lại tuyến trong System. Nếu ca bị giữ vì mất
-   tuyến, xử lý sự cố rồi bấm **Tiếp tục**.
-4. Khi mỗi đơn chuyển thành **Chờ xác nhận giao**, chọn tình trạng kiện
-   và ghi biên nhận trong **Missions**. Kiểm tra KPI trong **System**.
-   UAV tự về ô được giao nếu chưa có chuyến kế tiếp, rồi sạc tại hub.
-   Sau khi ghi đủ biên nhận và mọi UAV đã về, chọn **Kết thúc ca**.
+   sự cố**. Theo dõi đặt lại tuyến trong **Nhật ký**. Nếu mất tuyến, ca
+   sẽ được giữ và tự chạy tiếp khi đã xử lý hết sự cố giữ ca.
+5. Khi UAV đặt kiện đúng bãi giao, hệ thống tự lưu biên nhận mô phỏng
+   trong **Missions**. UAV tự về ô được giao nếu chưa có chuyến kế tiếp
+   và sạc tại hub. Kiểm tra KPI trong **System** rồi chọn **Kết thúc ca**
+   sau khi mọi UAV đã về.
 
 Ca điều phối từ phiên bản cũ vẫn xem được qua lịch sử. Mở ca mới để chạy
 quy trình hub chung.

@@ -17,28 +17,33 @@ hẹn kiện mặc định và nằm cạnh cụm ô sạc.
    tạo trùng. Hạn giao tính từ lúc nhận đơn theo đồng hồ mô phỏng.
 2. Backend kiểm tra kiện đã đóng gói (tối đa 3 kg, 40 × 30 × 25 cm, cho
    phép xoay), hai điểm hẹn khác nhau, tải, bảo trì, sự cố, pin dự trữ và
-   thời hạn. Greedy xếp đơn theo ưu tiên, hạn và thứ tự nhận, sau đó chọn
-   UAV theo ETA, năng lượng và quãng đường. Mỗi UAV giữ tối đa một đề
-   xuất. Chi phí gồm bay rỗng tới điểm lấy, giao kiện và quay về hub.
-3. **Duyệt & điều phối** kiểm tra lại tuyến từ vị trí hiện tại của UAV đã
-   chọn. UAV hạ đúng bãi lấy, phục vụ hai giây mô phỏng rồi mới nạp kiện.
-   Sau khi đặt kiện tại bãi giao, UAV hướng về ô hub. Nếu có đề xuất tiếp
-   và đủ pin, người vận hành có thể duyệt để UAV đổi đích sau cạnh đã
-   cam kết. Mô hình sạc cộng 0,05 Wh mỗi giây mô phỏng ở đúng ô hub, tới
-   mức pin tối đa. Thời gian sạc còn lại được phản ánh bằng pin và log
-   trong System.
-4. Trong **System**, theo dõi đội bay và sự kiện, đặt bảo trì khi UAV ở
-   bãi, tạo và xử lý sự cố mô phỏng. Thời tiết bất lợi giữ ca. Mất kết nối
-   chặn UAV và giữ ca nếu đang có chuyến. Sự cố pin thấp kiểm tra chặn
-   xuất phát tại bãi. Đóng hành lang lập lại đặt chỗ và giữ ca nếu mất
-   tuyến. Sau khi xử lý sự cố giữ ca, chọn **Tiếp tục**. Mỗi cạnh đã cam
-   kết tuân theo quy tắc thoát cạnh của simulator.
-5. Khi đơn sang **Chờ xác nhận giao**, ghi biên nhận giả lập trong
-   **Missions**, kèm tình trạng kiện và kết quả. **System** tách số đơn đã
-   xác nhận, còn chờ, thất bại hoặc quá hạn và hiển thị tỷ lệ đúng hạn của
-   đơn đã nhận, thời gian giao, năng lượng, chờ UAV và vi phạm khoảng cách.
-   Trước khi kết thúc ca, ghi đủ biên nhận và chờ UAV quay về. Đơn chưa
-   điều phối được ghi hủy khi kết thúc ca thủ công.
+   thời hạn. Với ca đang chạy, thuật toán tham lam xét đơn theo mức ưu tiên,
+   sau đó đến hạn giao và thứ tự nhận. Trong tập UAV khả dụng, thuật toán
+   chọn theo ETA, năng lượng và quãng đường. Chi phí gồm bay rỗng tới điểm
+   lấy, giao kiện và quay về hub. Tuyến của từng đơn phải qua kiểm tra an
+   toàn và được đặt chỗ trước khi xét đơn tiếp theo. Đơn chưa có phương án
+   tiếp tục chờ với lý do trong **Cảnh báo** và **Nhật ký**. Backend xét
+   lại hàng đợi sau khi điều kiện thay đổi, đồng thời kiểm tra định kỳ mỗi
+   15 giây mô phỏng.
+3. UAV hạ tại bãi lấy, phục vụ hai giây mô phỏng rồi nạp kiện. Hệ thống
+   tự lưu biên nhận giả lập khi UAV đặt kiện tại đúng bãi giao. UAV về ô
+   được giao nếu chưa có chuyến tiếp theo. Khi nhận chuyến trong lúc
+   quay về, UAV đổi đích sau cạnh đã cam kết. Pin chỉ tăng khi UAV đỗ
+   đúng ô hub, với tốc độ 0,05 Wh mỗi giây mô phỏng tới mức đầy.
+4. Trong **System**, mở **Đội UAV** để xem tốc độ, độ cao, tải, pin, khoảng
+   cách tới UAV gần nhất, lệnh điều hướng, điểm kế tiếp, ETA và lịch sử.
+   **Cảnh báo** phân biệt chờ lượt đặt chỗ, hành động dự kiến bị sửa để
+   giữ khoảng cách, khoảng cách tiếp cận gần và vi phạm đã đo được.
+   Mỗi cảnh báo có UAV liên quan, thời điểm mở/cập nhật và thời điểm
+   kết thúc nếu đã xử lý. **Nhật ký** có bộ lọc và chi tiết từng sự kiện.
+5. Đặt bảo trì khi UAV ở bãi, tạo và xử lý sự cố trong **System**.
+   Thời tiết bất lợi giữ ca. Mất kết nối chặn UAV và giữ ca nếu đang
+   có chuyến. Pin thấp có thể chặn xuất phát. Đóng đoạn hành lang lập lại
+   đặt chỗ và giữ ca nếu mất tuyến. Ca tự chạy tiếp sau khi hết sự cố
+   gây giữ ca. Ca tạm dừng thủ công hoặc sau khôi phục cần **Tiếp tục**.
+6. **System** hiển thị tỷ lệ đúng hạn, thời gian giao, năng lượng, thời
+   gian chờ và vi phạm khoảng cách. Chờ UAV về hub trước khi kết thúc ca.
+   Đơn còn ở hàng đợi được ghi hủy khi kết thúc ca thủ công.
 
 Ca lưu vào PostgreSQL mặc định trên máy hiện tại. Mỗi ca nhận tối đa 50
 đơn và chạy tối đa 3.600 giây mô phỏng. Đồng hồ chờ đơn khi đội bay đã đỗ

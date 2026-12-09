@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from .environment import CorridorEnv
+
 PRIORITY_RANK = {"urgent": 0, "important": 1, "normal": 2}
 MAX_DIM_CM = (40, 30, 25)
 
@@ -25,7 +26,7 @@ class WorkflowEnv(CorridorEnv):
         }
 
     def _dispatch(self):
-        # Operational drafts require approval.
+        # The operations worker commits routes with the shift lock held.
         return
 
     @staticmethod
@@ -92,25 +93,27 @@ class WorkflowEnv(CorridorEnv):
             "alternate": alternate,
         }
 
-    def plan_pending(self):
-        """Build drafts by priority, deadline and ETA; hold at most one per UAV."""
+    def pending_orders(self):
+        return (o for o in self.orders if o["state"] == "pending"
+                and self.workflow["orders"][o["order_id"]]["phase"] in ("queued", "approval"))
+
+    def dispatch_pending(self):
+        """Reserve each approved itinerary before evaluating the next order."""
         flows = self.workflow["orders"]
-        pending = (o for o in self.orders if o["state"] == "pending"
-                   and flows[o["order_id"]]["phase"] in ("queued", "approval"))
-        ranked = sorted(pending, key=lambda o: (
+        ranked = sorted(self.pending_orders(), key=lambda o: (
             PRIORITY_RANK[flows[o["order_id"]]["priority"]],
             o["deadline_s"], o["release_time_s"],
         ))
-        used = set()
-        # Drafts stay tentative until the physical reservation is committed.
+        dispatched = []
         for order in ranked:
             record = flows[order["order_id"]]
             if order["deadline_s"] <= self.time:
                 record["plan"] = None
                 self._stage(record, "expired", "Hết hạn trước khi được điều phối.")
+                self._event("order_expired", "Đơn quá hạn trước khi có chuyến khả thi",
+                            order_id=order["order_id"], severity="warning")
                 continue
-            ready = [v for v in self.vehicles if v["uav_id"] not in used
-                     and order["mass_kg"] <= v["capacity_kg"] and self.can_launch(v)]
+            ready = [v for v in self.vehicles if order["mass_kg"] <= v["capacity_kg"] and self.can_launch(v)]
             candidates = []
             for v in ready:
                 route = self._forecast_trip(order, v)
@@ -118,30 +121,18 @@ class WorkflowEnv(CorridorEnv):
                     candidates.append((v, route))
             if not candidates:
                 record["plan"] = None
-                reason = ("Chờ UAV sẵn sàng hoặc xử lý sự cố." if not ready
-                          else "Chưa có tuyến đáp ứng pin, hành lang và hạn giao.")
+                reason = self._queue_reason(order, ready)
+                if reason != record["reason"]:
+                    self._event("order_waiting", reason, order_id=order["order_id"], severity="info")
                 self._stage(record, "queued", reason)
                 continue
             v, route = min(candidates, key=lambda item: (
                 item[1]["deliveries"][order["order_id"]],
                 item[1]["energy_wh"], self._distance(item[1]), item[0]["uav_id"],
             ))
-            existing = record["plan"]
-            if (not existing or existing["uav_id"] != v["uav_id"]
-                    or existing["edges"] != route["edges"]):
-                record["plan"] = self._proposal(order, v, route, self._alternative(order, v, route))
-                self._event("mission_proposed", f"{order['order_id']} · Đề xuất {v['uav_id']}",
-                            order_id=order["order_id"], uav_id=v["uav_id"], severity="info")
-            else:
-                alternate = existing["alternate"]
-                if existing["return_s"] != route["finish"] or (
-                    alternate and any(tuple(sorted(edge)) in self.closed for edge in alternate["edges"])
-                ):
-                    existing["alternate"] = self._alternative(order, v, route)
-                existing.update(estimated_wh=round(route["energy_wh"], 3),
-                                eta_s=route["deliveries"][order["order_id"]], return_s=route["finish"])
-            self._stage(record, "approval")
-            used.add(v["uav_id"])
+            self._commit_dispatch(order, record, v, route)
+            dispatched.append(order["order_id"])
+        return dispatched
 
     def _order(self, order_id):
         order = next((o for o in self.orders if o["order_id"] == order_id), None)
@@ -155,16 +146,6 @@ class WorkflowEnv(CorridorEnv):
             raise ValueError("Không tìm thấy UAV.")
         return vehicle
 
-    def _review(self, order_id, plan_id):
-        order, flow = self._order(order_id)
-        draft = flow["plan"]
-        if flow["phase"] != "approval" or not draft or draft["id"] != plan_id:
-            raise ValueError("Kế hoạch đã thay đổi. Mở lại đơn để xem đề xuất hiện tại.")
-        v = self._vehicle(draft["uav_id"])
-        if not self.can_launch(v):
-            raise ValueError("UAV hoặc điều kiện khai thác chưa sẵn sàng.")
-        return order, flow, v
-
     def set_maintenance(self, uav_id, enabled):
         vehicle = self._vehicle(uav_id)
         if not self.parked(vehicle):
@@ -172,17 +153,15 @@ class WorkflowEnv(CorridorEnv):
         self.workflow["fleet"][uav_id]["maintenance"] = enabled
         self._event("fleet_maintenance", "Bắt đầu bảo trì" if enabled else "Đã kết thúc bảo trì",
                     uav_id=uav_id, severity="info")
-        self.plan_pending()
 
     def set_priority(self, order_id, priority):
         order, flow = self._order(order_id)
         if order["state"] != "pending" or flow["phase"] not in ("queued", "approval"):
-            raise ValueError("Chỉ đổi ưu tiên trước khi duyệt.")
+            raise ValueError("Chỉ đổi ưu tiên trước khi UAV nhận nhiệm vụ.")
         if priority not in PRIORITY_RANK:
             raise ValueError("Ưu tiên không hợp lệ.")
         flow["priority"] = priority
         self._event("priority_changed", f"{order_id} · Đổi mức ưu tiên", order_id=order_id, severity="info")
-        self.plan_pending()
 
     def cancel(self, order_id):
         order, flow = self._order(order_id)
@@ -191,18 +170,18 @@ class WorkflowEnv(CorridorEnv):
         flow["plan"] = None
         self._stage(flow, "canceled")
         self._event("order_canceled", f"{order_id} · Đã hủy", order_id=order_id, severity="info")
-        self.plan_pending()
 
-    def confirm_receipt(self, order_id, outcome, condition):
-        order, flow = self._order(order_id)
-        if flow["phase"] != "receipt" or order["state"] != "delivered":
-            raise ValueError("Chỉ xác nhận sau khi UAV đặt kiện tại bãi giao.")
-        flow["receipt"] = {"outcome": outcome, "condition": condition, "time_s": self.time,
-                           "arrival_s": order["delivered_at"]}
-        self._stage(flow, "confirmed" if outcome == "accepted" else "failed")
-        self._event("receipt_recorded", f"{order_id} · " + ("Đã nhận hàng" if outcome == "accepted" else "Giao nhận thất bại"),
-                    order_id=order_id, uav_id=order["assigned_uav"],
-                    severity="info" if outcome == "accepted" else "warning")
+    def record_deliveries(self):
+        for order in self.orders:
+            ident = order["order_id"]
+            flow = self.workflow["orders"][ident]
+            if order["state"] == "delivered" and flow["phase"] in ("in_flight", "receipt"):
+                flow["receipt"] = {"outcome": "accepted", "condition": "intact",
+                                   "time_s": self.time, "arrival_s": order["delivered_at"],
+                                   "source": "simulation"}
+                self._stage(flow, "confirmed")
+                self._event("receipt_recorded", "Ghi biên nhận tự động tại bãi giao",
+                            order_id=ident, uav_id=order["assigned_uav"], severity="info")
 
     def finish_unserved(self, phase, reason):
         for record in self.workflow["orders"].values():
@@ -245,7 +224,6 @@ class WorkflowEnv(CorridorEnv):
             self._update_active_routes()
         self._event("incident_opened", f"Sự cố mô phỏng · {kind}", uav_id=uav_id,
                     severity="warning", payload={"incident_id": incident["id"]})
-        self.plan_pending()
         return incident["hold"]
 
     def resolve(self, incident_id):
@@ -258,7 +236,6 @@ class WorkflowEnv(CorridorEnv):
             self._update_active_routes()
         incident["resolved_at"] = self.time
         self._event("incident_resolved", f"Đã xử lý sự cố #{incident_id}", severity="info")
-        self.plan_pending()
 
     def has_hold(self):
         return any(i["hold"] for i in self.active_incidents())
@@ -274,24 +251,13 @@ class WorkflowEnv(CorridorEnv):
                                 order_id=order["order_id"], uav_id=v["uav_id"], severity="info")
 
     def step(self, proposed):
-        before = {v["uav_id"] for v in self.vehicles if self.parked(v)}
         result = super().step(proposed)
+        self.record_deliveries()
         for order in self.orders:
             flow = self.workflow["orders"][order["order_id"]]
-            if order["state"] == "delivered" and flow["phase"] == "in_flight":
-                self._stage(flow, "receipt")
-                self._event("handoff_ready", f"{order['order_id']} · Chờ xác nhận giao",
-                            order_id=order["order_id"], severity="info")
-            elif flow["phase"] in ("to_pickup", "pickup", "in_flight") and self.status in ("failed", "truncated"):
+            if flow["phase"] in ("to_pickup", "pickup", "in_flight") and self.status in ("failed", "truncated"):
                 self._stage(flow, "failed", self.failure_reason or "Ca kết thúc trước khi giao.")
-        if self.status not in ("failed", "truncated", "stopped"):
-            returned = any(self.parked(v) and v["uav_id"] not in before for v in self.vehicles)
-            expired = any(o["deadline_s"] <= self.time and
-                          self.workflow["orders"][o["order_id"]]["phase"] in ("queued", "approval")
-                          for o in self.orders)
-            if returned or expired:
-                self.plan_pending()
-        elif self.status in ("failed", "truncated"):
+        if self.status in ("failed", "truncated"):
             self.finish_unserved("failed", "Ca kết thúc trước khi được điều phối.")
             if self.status == "failed":
                 self._event("flight_failure", self.failure_reason, severity="error")

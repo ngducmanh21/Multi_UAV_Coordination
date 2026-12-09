@@ -3,6 +3,7 @@
 import math
 
 from .dispatch import route_cost
+from .monitoring import monitor_snapshot, observe_conflicts
 from .reservations import itinerary
 from .workflow import WorkflowEnv
 
@@ -26,8 +27,8 @@ class HubWorkflowEnv(WorkflowEnv):
     def _pickup_node(self, order):
         return self.workflow["orders"][order["order_id"]]["pickup_node"]
 
-    def _forecast_trip(self, order, v):
-        return itinerary(self, v, [order], self._reservation_paths(v), start=v["node"],
+    def _forecast_trip(self, order, v, *, reserve=True):
+        return itinerary(self, v, [order], self._reservation_paths(v) if reserve else [], start=v["node"],
                          pickup=False, collection=self._pickup_node(order))
 
     def _collection(self, v):
@@ -60,17 +61,25 @@ class HubWorkflowEnv(WorkflowEnv):
             return super()._remaining_route_cost(v, start)
         return self.collection_cost(v, order, start, self._pickup_node(order))
 
-    def approve(self, order_id, plan_id):
-        order, flow, v = self._review(order_id, plan_id)
-        route = self._forecast_trip(order, v)
-        if not route:
-            raise ValueError("Không còn tuyến đáp ứng pin hoặc hạn giao. Chọn Lập lại kế hoạch.")
+    def _queue_reason(self, order, ready):
+        if self.has_hold():
+            return "Ca đang giữ vì sự cố mô phỏng."
+        if not ready:
+            return "Chờ UAV rảnh, đủ điều kiện bảo trì và kết nối."
+        if not any(math.isfinite(self.collection_cost(v, order, v["node"], self._pickup_node(order),
+                                                       deadline=True)) for v in ready):
+            return "Chờ pin hoặc tuyến đáp ứng hạn giao và đường về hub."
+        if any(self._forecast_trip(order, v, reserve=False) for v in ready):
+            return "Chờ đặt chỗ hành lang hoặc bãi lấy, bãi giao."
+        return "Chưa có lịch bay đáp ứng pin dự trữ, hạn giao và hành lang đang mở."
+
+    def _commit_dispatch(self, order, flow, v, route):
+        order_id = order["order_id"]
         pickup = self._pickup_node(order)
         flow["plan"] = self._proposal(order, v, route, self._alternative(order, v, route))
         self.reservations[v["uav_id"]] = route
         self._version("locker_dispatch")
         v.update(collection=order_id, collection_version=self.plan_version, target=pickup, charging=False)
-        self._stage(flow, "approved")
         self._stage(flow, "to_pickup")
         if v["edge"] is None and v["node"] == pickup:
             v.update(state="pickup", service=2)
@@ -82,8 +91,10 @@ class HubWorkflowEnv(WorkflowEnv):
         else:
             self.trips.append(dict(trip_id=f"trip-{len(self.trips)}", uav_id=v["uav_id"],
                                    start_time_s=self.time, end_time_s=None, order_ids=[order_id]))
-        self._event("mission_approved", f"{order_id} · Đã duyệt, đi lấy kiện",
-                    order_id=order_id, uav_id=v["uav_id"], severity="info")
+        self._event("mission_dispatched", "Tự điều phối và đặt chỗ tuyến bay",
+                    order_id=order_id, uav_id=v["uav_id"], severity="info",
+                    payload=dict(priority=flow["priority"], pickup_node=pickup, goal=order["goal"],
+                                 eta_s=flow["plan"]["eta_s"], energy_wh=flow["plan"]["estimated_wh"]))
 
     def _flight_state(self, v):
         return "flying" if v.get("collection") else super()._flight_state(v)
@@ -130,8 +141,14 @@ class HubWorkflowEnv(WorkflowEnv):
     def needs_charge(self):
         return any(self.can_charge(v) for v in self.vehicles)
 
+    def snapshot(self):
+        state = super().snapshot()
+        state["monitor"] = monitor_snapshot(self)
+        return state
+
     def step(self, proposed):
         release = sum(o["state"] == "delivered" for o in self.orders)
+        parked = {v["uav_id"] for v in self.vehicles if self.parked(v)}
         had_charging = self.needs_charge()
         rate = self.config["campus"]["operations_hub"]["charge_wh_per_s"]
         for v in self.vehicles:
@@ -146,10 +163,13 @@ class HubWorkflowEnv(WorkflowEnv):
                     self._event("charge_complete", "Đã sạc đầy tại hub", uav_id=v["uav_id"],
                                 time_s=self.time + 1)
         result = super().step(proposed)
-        if self.status not in ("failed", "truncated", "stopped") and (
+        observe_conflicts(self, result[-1], {v["uav_id"] for v in self.vehicles} - parked)
+        pending = list(self.pending_orders())
+        if pending and self.status not in ("failed", "truncated", "stopped", "completed") and (
             sum(o["state"] == "delivered" for o in self.orders) != release
-            or had_charging and (self.time % 15 == 0 or not self.needs_charge())
+            or any(self.parked(v) and v["uav_id"] not in parked for v in self.vehicles)
+            or self.time % 15 == 0 or had_charging and not self.needs_charge()
+            or any(order["deadline_s"] <= self.time for order in pending)
         ):
-            if any(f["phase"] == "queued" for f in self.workflow["orders"].values()):
-                self.plan_pending()
+            self.dispatch_pending()
         return result

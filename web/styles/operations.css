@@ -49,7 +49,7 @@ footer.dispatch-footer {
 }
 .dispatch-footer small { display: block; margin-top: 3px; color: #526784; }
 #workspace {
-  width: min(960px, calc(100% - 24px));
+  width: min(1100px, calc(100% - 24px));
   max-height: min(820px, calc(100dvh - 26px));
   padding: 0;
   border: 1px solid #aebfd2;
@@ -103,8 +103,7 @@ footer.dispatch-footer {
 .queued-order span[data-state=delivered] { color: #11634a; background: #ddf6ea; }
 .queued-order small { grid-column: 1 / -1; color: #526780; }
 #import-preview { border: 1px solid #b7d2eb; padding: 10px; border-radius: 8px; }
-#preview-rows, #system-events { max-height: 240px; overflow: auto; padding-left: 20px; font-size: 13px; line-height: 1.6; }
-#system-events { margin-bottom: 0; }
+#preview-rows { max-height: 240px; overflow: auto; padding-left: 20px; font-size: 13px; line-height: 1.6; }
 @media (max-width: 650px) {
   .order-workbench { grid-template-columns: minmax(0,1fr); }
   .workspace-body { padding: 10px; }
@@ -113,7 +112,6 @@ footer.dispatch-footer {
 }
 
 main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
-#system-fleet { padding-left: 20px; font-size: 13px; line-height: 1.6; }
 
 .workspace-nav { padding: 1px 0 8px; border-bottom: 1px solid #dbe6f1; }
 #workflow-order-fields { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -140,7 +138,7 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .phase-tag.confirmed { color: #126148; background: #d9f6eb; }
 .phase-tag.in_flight, .phase-tag.receipt { color: #174e84; background: #e0efff; }
 .workflow-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.workflow-actions button:not(.order-primary), #replan-orders, .incident-card button, #system-fleet button {
+.workflow-actions button:not(.order-primary), .incident-card button, .monitor-pagination button, .monitor-head button {
   border: 1px solid #c4d4e5; background: #f3f7fb; color: #163a60;
   padding: 7px 9px; min-height: 38px; border-radius: 6px; font-size: 12px; font-weight: 650;
 }
@@ -155,6 +153,54 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .business-kpi small { font-size: 11px; color: #49627b; }
 #incident-form { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
 #incident-form label { flex: 1 1 150px; min-width: 0; }
-#system-fleet li { margin-bottom: 6px; }
-#system-fleet button { margin-left: 7px; }
 .map-layer-controls { flex-wrap: wrap; }
+.dispatch-shortcuts { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
+#open-alerts { color: #762900; background: #fff0cf; font-weight: 700; }
+.monitor-view { display: grid; gap: 12px; }
+.monitor-layout { display: grid; grid-template-columns: minmax(168px,.27fr) minmax(0,1fr); gap: 12px; align-items: start; }
+.monitor-card { min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe5ef; border-radius: 11px; }
+.monitor-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
+.monitor-head h3 { margin: 0 0 5px; }
+.monitor-head p, .monitor-muted { margin: 0 0 10px; color: #536a80; font-size: 12px; }
+.monitor-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.monitor-vehicles { display: grid; gap: 6px; }
+.monitor-vehicle { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 3px 7px;
+  min-height: 53px; padding: 7px 9px; text-align: left; border: 1px solid #d7e3f0; border-radius: 8px; background: #f4f8fc; color: #183653; }
+.monitor-vehicle small { grid-row: 2; font-size: 11px; overflow-wrap: anywhere; }
+.monitor-vehicle[aria-pressed=true] { border-color: #2a819b; background: #e4f5f9; }
+.monitor-battery { grid-column: 2; grid-row: 1 / 3; color: #096478; font-weight: 750; font-variant-numeric: tabular-nums; }
+.monitor-telemetry { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 7px 0 10px; }
+.monitor-telemetry > div { padding: 8px; min-width: 0; border-radius: 7px; background: #edf5fa; }
+.monitor-telemetry dt, .monitor-detail dt, .monitor-event-meta dt { color: #4b6277; font-size: 11px; }
+.monitor-telemetry dd, .monitor-detail dd, .monitor-event-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
+.monitor-telemetry dd { color: #12526d; font-weight: 700; }
+.monitor-detail { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.monitor-detail > section { min-width: 0; }
+.monitor-card h4 { margin: 12px 0 7px; font-size: 13px; }
+.monitor-detail dl, .monitor-event-meta { display: grid; gap: 5px; margin: 0; }
+.monitor-detail dl > div, .monitor-event-meta > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); align-items: baseline; gap: 8px; }
+#monitor-chart { display: block; width: 100%; height: auto; background: #f8fbfd; border-radius: 8px; }
+.monitor-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.monitor-alert, .monitor-queue-item { padding: 8px 9px; border-inline-start: 3px solid #c0d5e7; margin-bottom: 7px; background: #f4f8fc; overflow-wrap: anywhere; }
+.monitor-alert.warning { border-color: #cd851b; background: #fff7e3; }
+.monitor-alert.error { border-color: #c14a58; background: #ffeff1; }
+.monitor-alert strong, .monitor-queue-item strong { font-size: 13px; }
+.monitor-alert p, .monitor-queue-item p { margin: 3px 0 0; color: #52667c; font-size: 12px; }
+.monitor-events { list-style: none; padding: 0; margin: 0; }
+.monitor-events li { border-top: 1px solid #e3ebf4; padding: 2px 0; }
+.monitor-events summary { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; padding: 7px 0; cursor: pointer; font-size: 12px; }
+.monitor-events time, .monitor-events small { color: #52677c; }
+.monitor-events summary strong { overflow-wrap: anywhere; min-width: 0; }
+.monitor-events pre { margin: 6px 0; overflow: auto; padding: 7px; background: #f2f6fa; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+.monitor-tag { flex: none; padding: 3px 5px; border-radius: 4px; background: #e7f1fb; color: #1c537c; }
+.monitor-tag.warning { background: #ffeed0; color: #774500; }
+.monitor-tag.error { background: #ffdee3; color: #8f2234; }
+.monitor-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) minmax(140px,1.4fr); gap: 7px; }
+.monitor-pagination { display: flex; gap: 10px; align-items: center; justify-content: end; margin-top: 8px; font-size: 12px; }
+@media (max-width: 680px) {
+  .monitor-layout, .monitor-detail { grid-template-columns: minmax(0,1fr); }
+  .monitor-kpis, .monitor-vehicles, .monitor-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .monitor-telemetry { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .monitor-card { padding: 10px; }
+  .dispatch-footer #dispatch-state { font-size: 12px; }
+}

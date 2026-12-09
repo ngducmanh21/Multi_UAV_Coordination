@@ -95,15 +95,11 @@ class SubmitOrders(BaseModel):
 
 
 class WorkflowCommand(BaseModel):
-    action: Literal["maintenance", "priority", "replan", "approve", "cancel",
-                    "receipt", "incident", "resolve"]
+    action: Literal["maintenance", "priority", "cancel", "incident", "resolve"]
     order_id: str | None = Field(default=None, max_length=48)
-    plan_id: int | None = Field(default=None, gt=0)
     uav_id: str | None = Field(default=None, max_length=32)
     enabled: bool | None = None
     priority: Literal["normal", "important", "urgent"] | None = None
-    outcome: Literal["accepted", "rejected"] | None = None
-    condition: Literal["intact", "damaged", "not_received"] | None = None
     kind: Literal["weather", "offline", "battery", "obstacle"] | None = None
     edge: tuple[str, str] | None = None
     incident_id: int | None = Field(default=None, gt=0)
@@ -262,6 +258,8 @@ def restore_data(data):
     for v in env.vehicles:
         v["cargo"] = [orders[o["order_id"]] for o in v["cargo"]]
     validate_recovery(env, data)
+    if isinstance(env, HubWorkflowEnv):
+        env.record_deliveries()
     model, metadata = bind_policy(data["snapshot"]["policy"]["name"])
     if metadata.get("campus_sha256") and metadata["campus_sha256"] != env.config.get("campus",{}).get("sha256"):
         raise ValueError("Campus checkpoint geometry mismatch")
@@ -612,6 +610,8 @@ def operation_status(*, include_pads=False):
             horizon_s=env.config["horizon_s"],
             workflow=isinstance(env, HubWorkflowEnv),
             single_hub=isinstance(env, HubWorkflowEnv),
+            automatic=True,
+            paused_by_incident=session.get("incident_pause", False),
             waiting=session["control"] == "running" and awaiting_work(env),
             charging=isinstance(env, HubWorkflowEnv) and env.idle() and env.needs_charge(),
         )
@@ -705,16 +705,23 @@ async def submit_orders(request: SubmitOrders):
         if errors:
             raise HTTPException(422, errors)
         if orders:
+            dispatched = []
             def accept():
                 env.orders.extend(order for order, _ in orders)
                 for order, details in orders:
                     env.add_order_details(order["order_id"], details)
-                env.plan_pending()
                 env._event("orders_received", f"Đã nhận {len(orders)} đơn", severity="info",
                            payload={"order_ids": [o["order_id"] for o, _ in orders]})
+                if session["control"] == "running":
+                    dispatched.extend(env.dispatch_pending())
 
             await mutate_workflow(env, accept)
-        return {"added": len(orders), "existing": len(request.orders) - len(orders)}
+        else:
+            dispatched = []
+        incoming = {order["order_id"] for order, _ in orders}
+        active = sum(ident in incoming for ident in dispatched)
+        return {"added": len(orders), "existing": len(request.orders) - len(orders),
+                "dispatched": active, "queued": len(orders) - active}
 
 
 @app.post("/api/operations/{run_id}/control/{command}", dependencies=[Depends(auth)])
@@ -735,6 +742,10 @@ async def control_shift(run_id: uuid.UUID, command: str):
                 env.finish_unserved("canceled", "Ca đã kết thúc trước khi được điều phối.")
                 env.status = "stopped"
             session["control"] = {"pause": "paused", "resume": "running", "stop": "stopped"}[command]
+            session["incident_pause"] = False
+            if command == "resume":
+                env.record_deliveries()
+                env.dispatch_pending()
 
         await mutate_workflow(env, edit)
         return operation_status()
@@ -744,6 +755,7 @@ async def mutate_workflow(env, edit):
     """Execute under the session lock, including the atomic storage commit."""
     def apply():
         previous, control = copy.deepcopy(env.__dict__), session["control"]
+        incident_pause = session.get("incident_pause", False)
         try:
             edit()
             env.sequence += 1
@@ -751,6 +763,7 @@ async def mutate_workflow(env, edit):
         except Exception:
             env.__dict__ = previous
             session["control"] = control
+            session["incident_pause"] = incident_pause
             raise
 
     try:
@@ -764,7 +777,7 @@ async def mutate_workflow(env, edit):
 @app.post("/api/operations/{run_id}/workflow", dependencies=[Depends(auth)])
 async def update_workflow(run_id: uuid.UUID, cmd: WorkflowCommand):
     async with lock:
-        env = require_shift(run_id, accepting=cmd.action != "receipt")
+        env = require_shift(run_id, accepting=True)
         def edit():
             if cmd.action == "maintenance":
                 if cmd.enabled is None:
@@ -772,22 +785,20 @@ async def update_workflow(run_id: uuid.UUID, cmd: WorkflowCommand):
                 env.set_maintenance(cmd.uav_id, cmd.enabled)
             elif cmd.action == "priority":
                 env.set_priority(cmd.order_id, cmd.priority)
-            elif cmd.action == "replan":
-                env.plan_pending()
-            elif cmd.action == "approve":
-                env.approve(cmd.order_id, cmd.plan_id)
-                env.plan_pending()
             elif cmd.action == "cancel":
                 env.cancel(cmd.order_id)
-            elif cmd.action == "receipt":
-                if not cmd.outcome or not cmd.condition or (cmd.outcome == "accepted" and cmd.condition == "not_received"):
-                    raise ValueError("Chọn kết quả giao và tình trạng kiện phù hợp.")
-                env.confirm_receipt(cmd.order_id, cmd.outcome, cmd.condition)
             elif cmd.action == "incident":
-                if env.inject(cmd.kind, cmd.uav_id, cmd.edge):
+                if env.inject(cmd.kind, cmd.uav_id, cmd.edge) and session["control"] == "running":
                     session["control"] = "paused"
+                    session["incident_pause"] = True
             elif cmd.action == "resolve":
                 env.resolve(cmd.incident_id)
+                if session.get("incident_pause") and not env.has_hold():
+                    session.update(control="running", incident_pause=False)
+                    env._event("shift_auto_resumed", "Ca tự tiếp tục khi các sự cố giữ ca đã được xử lý",
+                               severity="info")
+            if session["control"] == "running":
+                env.dispatch_pending()
 
         await mutate_workflow(env, edit)
         return operation_status()

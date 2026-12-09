@@ -1,6 +1,9 @@
 export const workflowMarkup = `
   <div id="workflow-tabs" class="intake-switch workspace-nav" hidden>
     <button type="button" data-workspace="orders">Missions</button>
+    <button type="button" data-workspace="fleet">Đội UAV</button>
+    <button type="button" data-workspace="alerts">Cảnh báo</button>
+    <button type="button" data-workspace="logs">Nhật ký</button>
     <button type="button" data-workspace="system">System</button>
   </div>`;
 
@@ -44,9 +47,9 @@ export const systemMarkup = `
 const $ = id => document.getElementById(id);
 const phases = {
   accepted: "Tiếp nhận", checked: "Kiểm tra kiện",
-  queued: "Chờ điều phối", approval: "Chờ duyệt tuyến", approved: "Đã duyệt",
+  queued: "Chờ điều phối", approval: "Chờ điều phối", approved: "Đã duyệt",
   to_pickup: "Đi lấy kiện", pickup: "Đang lấy kiện",
-  in_flight: "Đang giao", receipt: "Chờ xác nhận giao",
+  in_flight: "Đang giao", receipt: "Chờ ghi biên nhận",
   confirmed: "Đã xác nhận", failed: "Giao thất bại", canceled: "Đã hủy", expired: "Quá hạn",
 };
 const priorities = {normal: "Bình thường", important: "Quan trọng", urgent: "Khẩn cấp"};
@@ -108,7 +111,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     if (["offline", "battery"].includes(kind)) data.uav_id = incidentForm.elements.uav_id.value;
     if (kind === "obstacle") {
       if (!incidentForm.elements.edge.value) {
-        $("system-result").textContent = "Cần có tuyến đã đề xuất hoặc đang bay để chọn đoạn hành lang.";
+        $("system-result").textContent = "Cần có tuyến đang điều phối để chọn đoạn hành lang.";
         return;
       }
       data.edge = JSON.parse(incidentForm.elements.edge.value);
@@ -116,9 +119,9 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     command(data, "system-result");
   };
 
-  function renderOrders(snapshot, writable, online) {
+  function renderOrders(snapshot, writable) {
     const { workflow } = snapshot;
-    const cache = JSON.stringify([snapshot.orders, workflow.orders, writable, online]);
+    const cache = JSON.stringify([snapshot.orders, workflow.orders, writable]);
     if (cache === orderCache) return;
     orderCache = cache;
     const cards = snapshot.orders.map(order => {
@@ -143,17 +146,14 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
       if (flow.plan) {
         const p = flow.plan;
         detail.append(element("p", `${p.uav_id} · ${labels.get(p.pickup_node)} · ${p.distance_m} m · ${p.estimated_wh} Wh`));
-        if (p.alternate || flow.phase === "approval") detail.append(element("p", p.alternate
-          ? `Dự phòng có ${p.alternate.edges.length} đoạn · ETA t=${p.alternate.eta_s}s`
-          : "Chưa có tuyến dự phòng khả thi."));
+        if (p.alternate) detail.append(element("p",
+          `Dự phòng có ${p.alternate.edges.length} đoạn · ETA t=${p.alternate.eta_s}s`));
         detail.append(element("p", p.eta_s == null ? `Về bãi t=${p.return_s}s`
           : `ETA t=${p.eta_s}s · Về bãi t=${p.return_s}s`));
         const route = element("button", "Xem tuyến 3D");
         route.type = "button";
         route.onclick = () => showRoute(id);
         toolbar.append(route);
-        if (flow.phase === "approval") toolbar.append(actionButton("Duyệt & điều phối",
-          {action: "approve", order_id: id, plan_id: p.id}, "order-result", writable));
       }
       if (["queued", "approval"].includes(flow.phase)) {
         const select = element("select");
@@ -166,20 +166,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
         change.onclick = () => command({action:"priority", order_id:id, priority:select.value}, "order-result");
         toolbar.append(select, change, actionButton("Hủy đơn", {action:"cancel", order_id:id}, "order-result", writable));
       }
-      if (flow.phase === "receipt") {
-        const condition = element("select");
-        condition.setAttribute("aria-label", `Tình trạng kiện ${id}`);
-        for (const [value, text] of Object.entries(conditionNames)) condition.add(new Option(text, value));
-        for (const [outcome, text] of [["accepted", "Xác nhận đã nhận"], ["rejected", "Ghi nhận giao thất bại"]]) {
-          const node = element("button", text);
-          node.disabled = !online;
-          node.onclick = () => command({action:"receipt", order_id:id, outcome, condition:condition.value}, "order-result");
-          if (outcome === "accepted") node.className = "order-primary";
-          toolbar.append(node);
-        }
-        toolbar.prepend(condition);
-      }
-      if (flow.receipt) detail.append(element("p", `Biên nhận t=${flow.receipt.time_s}s · ${conditionNames[flow.receipt.condition]}`));
+      if (flow.receipt) detail.append(element("p", `Biên nhận${flow.receipt.source === "simulation" ? " tự động" : ""} t=${flow.receipt.time_s}s · ${conditionNames[flow.receipt.condition]}`));
       detail.append(toolbar);
       const steps = element("ol", null, "workflow-steps");
       for (const stage of flow.history) {
@@ -197,7 +184,8 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     const percent = m.confirmed ? `${Math.round(100*m.on_time/m.confirmed)}%` : "—";
     const metrics = [
       ["Đã xác nhận", `${m.confirmed}/${m.received}`],
-      ["Chờ biên nhận", m.awaiting_confirmation], ["Lỗi / quá hạn", m.failed],
+      ["Đang chờ điều phối", Object.values(workflow.orders).filter(o => ["queued","approval"].includes(o.phase)).length],
+      ["Lỗi / quá hạn", m.failed],
       ["Đúng hạn (đơn đã nhận)", percent],
       ["Thời gian giao TB", m.avg_delivery_s == null ? "—" : `${m.avg_delivery_s.toFixed(1)} s`],
       ["Năng lượng", `${core.energy_wh.toFixed(2)} Wh`],
@@ -256,8 +244,6 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     if (v.collection) return v.state === "pickup" ? "Đang lấy kiện" : "Đi lấy kiện";
     if (v.cargo.length) return "Đang giao";
     if (v.node !== v.home || v.edge || v.target || v.service) return "Đang về bãi";
-    if (Object.values(workflow.orders).some(order => order.phase === "approval" && order.plan?.uav_id === v.uav_id))
-      return "Giữ cho đơn chờ duyệt";
     return "Sẵn sàng";
   }
 

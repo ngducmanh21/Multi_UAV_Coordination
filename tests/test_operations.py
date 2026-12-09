@@ -19,12 +19,16 @@ class OperationsTests(unittest.TestCase):
         from backend.operations import awaiting_work
         from core.online.contracts import validate_export
 
+        async def freeze_clock():
+            await asyncio.Event().wait()
+
         headers = {"Authorization": "Bearer operations-test-token"}
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ):
             os.environ.pop("DATABASE_URL", None)
             # Production DB is never used by this test.
             with patch.multiple(service, TOKEN="operations-test-token", session=None,
-                                repository=service.FileStore(folder), lock=asyncio.Lock()):
+                                repository=service.FileStore(folder), lock=asyncio.Lock(),
+                                worker=freeze_clock):
                 with TestClient(service.app) as client:
                     self.assertEqual(client.post("/api/operations/open", json={}).status_code, 401)
                     opened = client.post("/api/operations/open", headers=headers, json={})
@@ -70,6 +74,8 @@ class OperationsTests(unittest.TestCase):
                     sent = client.post("/api/operations/orders", headers=headers, json=body)
                     self.assertEqual(sent.status_code, 200, sent.text)
                     self.assertEqual(sent.json()["added"], 2)
+                    self.assertEqual(sent.json()["dispatched"], 0)
+                    self.assertEqual(sent.json()["queued"], 2)
                     self.assertEqual(client.post("/api/operations/orders", headers=headers, json=body).json()["existing"], 2)
                     self.assertEqual(client.post("/api/operations/orders", headers=headers, json={
                         "run_id": run_id, "orders": [dict(manual, mass_kg=0.3)]
@@ -85,7 +91,7 @@ class OperationsTests(unittest.TestCase):
 
                     current = status()
                     self.assertNotIn("stock", current["workflow"])
-                    self.assertEqual(current["workflow"]["orders"]["UI-001"]["phase"], "approval")
+                    self.assertEqual(current["workflow"]["orders"]["UI-001"]["phase"], "queued")
                     self.assertFalse(current["vehicles"][0]["cargo"])
                     pickups = {pad["code"]: pad["node"] for pad in info["pickups"]}
                     self.assertEqual(command("stock", status=422).status_code, 422)
@@ -94,30 +100,27 @@ class OperationsTests(unittest.TestCase):
                         set(current["scenario"]["campus"]["operations_hub"]["stands"]),
                         {v["home"] for v in current["vehicles"]},
                     )
-                    first_plans = {order_id: flow["plan"]["id"] for order_id, flow in current["workflow"]["orders"].items()}
-                    self.assertTrue(all(flow["phase"] == "approval" for flow in current["workflow"]["orders"].values()))
                     protected = command("incident", kind="weather")
                     self.assertEqual(protected.status_code, 200, protected.text)
                     self.assertEqual(client.post(path + "/control/resume", headers=headers).status_code, 409)
-                    self.assertEqual(command("approve", order_id="UI-001", plan_id=first_plans["UI-001"]).status_code, 409)
                     self.assertEqual(command("resolve", incident_id=1).status_code, 200)
-                    self.assertEqual(command("receipt", order_id="UI-001", outcome="accepted", condition="intact").status_code, 409)
-
-                    for order_id in ("UI-001", "EX-001"):
-                        plan = status()["workflow"]["orders"][order_id]["plan"]
-                        self.assertIsNotNone(plan, order_id)
-                        approved = command("approve", order_id=order_id, plan_id=plan["id"])
-                        self.assertEqual(approved.status_code, 200, approved.text)
+                    self.assertEqual(status()["control_state"], "paused")
+                    self.assertEqual(client.post(path + "/control/resume", headers=headers).status_code, 200)
                     assigned = [o["plan"]["uav_id"] for o in status()["workflow"]["orders"].values()]
                     self.assertEqual(len(set(assigned)), 2)
+                    self.assertTrue(all(o["phase"] == "to_pickup" for o in status()["workflow"]["orders"].values()))
                     self.assertTrue(all(o["state"] == "pending" for o in status()["orders"]))
                     self.assertTrue(all(not v["cargo"] for v in status()["vehicles"]))
+                    self.assertEqual(client.post(path + "/control/stop", headers=headers).status_code, 409)
                     for _ in range(30):
                         service.advance()
+                    self.assertEqual(command("incident", kind="weather").json()["paused_by_incident"], True)
+                    self.assertEqual(command("resolve", incident_id=2).json()["control_state"], "running")
 
                     service.session = None
                     service.restore()
                     self.assertEqual(service.snapshot()["control_state"], "paused")
+                    self.assertEqual(client.post(path + "/control/resume", headers=headers).status_code, 200)
                     for _ in range(720):
                         service.advance()
                         if awaiting_work(service.session["env"]):
@@ -139,22 +142,20 @@ class OperationsTests(unittest.TestCase):
                         prior[uid] = frame["energy_wh"]
                     self.assertTrue(any(i["event_type"] == "charge_complete" for i in result["events"]))
                     self.assertTrue(all(v["energy_wh"] == v["battery_wh"] for v in status()["vehicles"]))
-                    self.assertEqual(status()["business_metrics"]["awaiting_confirmation"], 2)
-                    self.assertEqual(client.post(path + "/control/stop", headers=headers).status_code, 409)
-                    self.assertEqual(command("receipt", order_id="UI-001", outcome="accepted", condition="intact").status_code, 200)
-                    self.assertEqual(command("receipt", order_id="EX-001", outcome="rejected", condition="damaged").status_code, 200)
-                    self.assertEqual(status()["business_metrics"]["confirmed"], 1)
-                    self.assertEqual(status()["business_metrics"]["failed"], 1)
-                    late_batch = {"run_id": run_id, "orders": [dict(manual, order_id="UI-002")]}
-                    self.assertEqual(client.post("/api/operations/orders", headers=headers, json=late_batch).json()["added"], 1)
+                    self.assertEqual(status()["business_metrics"]["confirmed"], 2)
+                    self.assertEqual(status()["business_metrics"]["failed"], 0)
+                    self.assertEqual(len(status()["monitor"]["fleet"]), 4)
+                    for flow in status()["workflow"]["orders"].values():
+                        self.assertEqual(flow["receipt"]["source"], "simulation")
+                        self.assertEqual(flow["receipt"]["time_s"], flow["receipt"]["arrival_s"])
                     self.assertEqual(client.post(path + "/control/stop", headers=headers).status_code, 200)
-                    closed = status()["workflow"]["orders"]["UI-002"]
-                    self.assertEqual(closed["phase"], "canceled")
-                    self.assertIsNone(closed["plan"])
                     next_shift = client.post("/api/operations/open", headers=headers, json={})
                     self.assertEqual(next_shift.status_code, 200, next_shift.text)
                     self.assertNotEqual(next_shift.json()["run_id"], run_id)
                     self.assertNotIn("stock", status()["workflow"])
+                    late_batch = {"run_id": next_shift.json()["run_id"], "orders": [dict(manual, order_id="UI-002")]}
+                    reply = client.post("/api/operations/orders", headers=headers, json=late_batch).json()
+                    self.assertEqual((reply["added"], reply["dispatched"], reply["queued"]), (1, 1, 0))
 
     def test_hub_can_collect_next_parcel_before_returning(self):
         from backend.operations import check_orders
@@ -174,33 +175,30 @@ class OperationsTests(unittest.TestCase):
         for order, details in parsed:
             env.orders.append(order)
             env.add_order_details(order["order_id"], details)
-        env.plan_pending()
+        self.assertEqual(env.dispatch_pending(), ["FIRST"])
         first, second = (env.workflow["orders"][order_id] for order_id in ("FIRST", "SECOND"))
-        env.approve("FIRST", first["plan"]["id"])
         for _ in range(500):
             env.prepare()
             env.step(env.heuristic())
-            if first["phase"] == "receipt":
+            if first["phase"] == "confirmed":
                 break
-        self.assertEqual(first["phase"], "receipt")
-        self.assertEqual(second["phase"], "approval")
+        self.assertEqual(first["phase"], "confirmed")
+        self.assertEqual(second["phase"], "pickup")
         vehicle = env.vehicles[0]
         self.assertNotEqual(vehicle["node"], vehicle["home"])
         self.assertEqual(vehicle["node"], second["pickup_node"])
-        env.approve("SECOND", second["plan"]["id"])
-        self.assertEqual(second["phase"], "pickup")
         for _ in range(750):
             env.prepare()
             env.step(env.heuristic())
             if env.idle():
                 break
-        self.assertEqual(second["phase"], "receipt")
+        self.assertEqual(second["phase"], "confirmed")
         self.assertEqual(env.trips[0]["order_ids"], ["FIRST", "SECOND"])
         self.assertEqual(env.assignments[-1]["pickup_node"], second["pickup_node"])
         self.assertEqual(env.metrics()["separation_violation_steps"], 0)
         self.assertEqual(vehicle["node"], vehicle["home"])
 
-    def test_urgent_order_replaces_draft_and_incidents_block_dispatch(self):
+    def test_urgent_batch_waits_for_eligible_uav_and_charges(self):
         from core.online.campus import campus_hub_scenario
         from core.online.hub_workflow import HubWorkflowEnv
 
@@ -219,21 +217,15 @@ class OperationsTests(unittest.TestCase):
                 pickup_node=pickup, priority=priority, quantity=1, sku="MED",
                 dimensions_cm=[20, 15, 10],
             ))
-            env.plan_pending()
 
         receive("NORMAL", "normal")
-        normal_plan = env.workflow["orders"]["NORMAL"]["plan"]["id"]
         receive("MEDICAL", "urgent")
-        self.assertEqual(env.workflow["orders"]["NORMAL"]["phase"], "queued")
-        self.assertIsNotNone(env.workflow["orders"]["MEDICAL"]["plan"])
-        self.assertFalse(vehicle["cargo"])
-        with self.assertRaisesRegex(ValueError, "đã thay đổi"):
-            env.approve("NORMAL", normal_plan)
-
         env.set_maintenance(vehicle["uav_id"], True)
+        self.assertEqual(env.dispatch_pending(), [])
         self.assertIsNone(env.workflow["orders"]["MEDICAL"]["plan"])
         env.set_maintenance(vehicle["uav_id"], False)
         env.inject("offline", vehicle["uav_id"])
+        self.assertEqual(env.dispatch_pending(), [])
         self.assertIsNone(env.workflow["orders"]["MEDICAL"]["plan"])
         env.resolve(1)
         env.inject("battery", vehicle["uav_id"])
@@ -241,26 +233,15 @@ class OperationsTests(unittest.TestCase):
         self.assertIsNone(env.workflow["orders"]["MEDICAL"]["plan"])
         env.resolve(2)
         self.assertEqual(vehicle["energy_wh"], vehicle["reserve_wh"])
-        for _ in range(90):
+        for _ in range(120):
             env.prepare()
             env.step(env.heuristic())
+            if env.workflow["orders"]["MEDICAL"]["plan"]:
+                break
         self.assertGreater(vehicle["energy_wh"], vehicle["reserve_wh"])
         self.assertLess(vehicle["energy_wh"], vehicle["battery_wh"])
-        before = env.workflow["orders"]["MEDICAL"]["plan"]
-        edge = before["edges"][len(before["edges"])//3]
-        env.inject("obstacle", edge=edge)
-        self.assertIn(tuple(sorted(edge)), env.closed)
-        after = env.workflow["orders"]["MEDICAL"]["plan"]
-        if after:
-            self.assertNotIn(tuple(sorted(edge)), [tuple(sorted(e)) for e in after["edges"]])
-        env.resolve(3)
-        self.assertNotIn(tuple(sorted(edge)), env.closed)
-        urgent = env.workflow["orders"]["MEDICAL"]["plan"]
-        initial_alternate_eta = urgent["alternate"]["eta_s"]
-        for _ in range(20):
-            env.step(env.heuristic())
-        env.approve("MEDICAL", urgent["id"])
-        self.assertEqual(env.workflow["orders"]["MEDICAL"]["plan"]["alternate"]["eta_s"], initial_alternate_eta + 20)
+        self.assertEqual(env.workflow["orders"]["MEDICAL"]["phase"], "to_pickup")
+        self.assertEqual(env.workflow["orders"]["NORMAL"]["phase"], "queued")
         self.assertEqual(vehicle["cargo"], [])
         for _ in range(300):
             env.prepare()
@@ -270,3 +251,25 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(vehicle["cargo"][0]["order_id"], "MEDICAL")
         self.assertEqual(vehicle["node"], pickup)
         self.assertEqual(len(env.assignments), 1)
+
+    def test_conflict_alert_distinguishes_prevention_and_actual_clearance(self):
+        from core.online.campus import campus_hub_scenario
+        from core.online.hub_workflow import HubWorkflowEnv
+        from core.online.monitoring import observe_conflicts
+
+        env = HubWorkflowEnv(campus_hub_scenario())
+        guarded = {"conflicts": {(0, 1): (4.0, 1)}, "clearances": {(0, 1): 8.0},
+                   "executed": [0, 0, 0, 0]}
+        active = {"UAV-01", "UAV-02"}
+        observe_conflicts(env, guarded, active)
+        env.time += 1
+        observe_conflicts(env, guarded, active)
+        alerts = env.snapshot()["monitor"]["alerts"]
+        self.assertEqual({a["kind"] for a in alerts}, {"shield", "near"})
+        self.assertEqual([a["count"] for a in alerts], [2, 2])
+        self.assertEqual(sum(e["event_type"] == "conflict_opened" for e in env.events), 2)
+        env.time += 3
+        observe_conflicts(env, {"conflicts": {}, "clearances": {(0, 1): 10.0},
+                               "executed": [0, 0, 0, 0]}, active)
+        self.assertFalse(env.snapshot()["monitor"]["alerts"])
+        self.assertEqual(sum(e["event_type"] == "conflict_cleared" for e in env.events), 2)
