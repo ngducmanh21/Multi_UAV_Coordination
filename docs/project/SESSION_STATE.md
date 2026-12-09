@@ -1,6 +1,24 @@
 # Trạng thái bàn giao
 
-Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
+Cập nhật: 2026-12-10. Đây là ghi nhận có thời điểm, không phải health check live.
+
+## Ca Excel tải dồn và đóng hành lang P-A1
+
+- Thêm sáu workbook 05–10 trong [bộ ca Excel](../../scenarios/excel/README.md).
+  Các ca phủ đóng cạnh khi đang bay, 30 đơn trùng P-A1, giới hạn 50/51,
+  khóa trục duy nhất của bãi, đơn thuốc khẩn và đơn hết hạn.
+- Backend giữ bảng tra tuyến trong bộ nhớ. Khi đóng trục duy nhất, số
+  vô cực trong bảng tra không còn làm ca lỗi lúc lưu JSON hay PostgreSQL.
+  Đã kiểm tra lưu khi ca giữ UAV trước bãi, khôi phục, mở đoạn và giao tiếp.
+- Đạt 73 test Python với PostgreSQL kiểm thử. Backend local đã khởi động
+  với bản sửa và đọc lại ca đang tạm dừng lúc `t=0`.
+- Lô 30 và 50 đơn giao đúng hạn toàn bộ, không có bước vi phạm khoảng
+  cách. Gửi lại lô 50 giữ nguyên số đơn. File 51 dòng bị từ chối ở bước
+  xem trước.
+- Đóng cạnh 129 ↔ 130 ở giây 105 của ca 05. Bốn nhiệm vụ tự lập lại
+  tuyến, không có lượt bay mới vào cạnh đóng. Cả 12 đơn đúng hạn và
+  khoảng cách nhỏ nhất 20 m. Ca 08 giữ khi khóa trục P-A1 và hoàn tất
+  10/10 sau khi mở. Cả hai ca có 0 bước vi phạm khoảng cách.
 
 ## Tự kết nối backend local
 

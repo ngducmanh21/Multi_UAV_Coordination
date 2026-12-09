@@ -224,10 +224,11 @@ def export_run():
 def save():
     if not session:
         return
-    # Atomic file store for local prototype; PostgreSQL is not claimed here.
-    data = dict(export_run(), engine=copy.deepcopy(session["env"].__dict__))
-    data["engine"]["closed"] = list(data["engine"]["closed"])
-    repository.save(data)
+    # Routing tables are rebuilt on demand and can contain infinity for isolated nodes.
+    engine = copy.deepcopy({key: value for key, value in vars(session["env"]).items()
+                            if key != "route_cache"})
+    engine["closed"] = list(engine["closed"])
+    repository.save(dict(export_run(), engine=engine))
 
 
 def restore():
@@ -277,7 +278,8 @@ def restore_data(data):
             data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
         )
     if not clean_start:
-        env.__dict__.update(data["engine"])
+        env.__dict__.update((key, value) for key, value in data["engine"].items()
+                            if key != "route_cache")
     env.closed = {tuple(edge) for edge in env.closed}
     orders = {o["order_id"]: o for o in env.orders}
     for v in env.vehicles:

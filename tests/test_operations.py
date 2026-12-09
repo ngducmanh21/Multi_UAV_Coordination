@@ -12,6 +12,56 @@ required = ("fastapi", "httpx", "openpyxl", "defusedxml", "jsonschema")
 
 @unittest.skipUnless(all(importlib.util.find_spec(module) for module in required), "Online dependencies required")
 class OperationsTests(unittest.TestCase):
+    def test_closing_only_access_to_a1_can_be_saved_and_reopened(self):
+        from fastapi.testclient import TestClient
+        from backend import app as service
+
+        async def freeze_clock():
+            await asyncio.Event().wait()
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ):
+            os.environ.pop("DATABASE_URL", None)
+            with patch.multiple(service, TOKEN="operations-test-token", session=None,
+                                repository=service.FileStore(folder), lock=asyncio.Lock(),
+                                worker=freeze_clock):
+                with TestClient(service.app, headers={"Authorization": "Bearer operations-test-token"}) as client:
+                    shift = client.post("/api/operations/open", json={}).json()
+                    run_id = shift["run_id"]
+                    path = f"/api/operations/{run_id}"
+                    a1 = next(p["node"] for p in shift["pads"] if p["code"] == "P-A1")
+                    order = dict(order_id="SOLE-ACCESS", pad_code="P-A1", mass_kg=1, due_in_min=20)
+                    accepted = client.post("/api/operations/orders", json={"run_id": run_id, "orders": [order]})
+                    self.assertEqual(accepted.json()["dispatched"], 1)
+                    env = service.session["env"]
+                    shaft, = [e for e in env.config["edges"] if a1 in e]
+                    for _ in range(120):
+                        service.advance()
+                        if any(v["edge"] and v["cargo"] for v in env.vehicles):
+                            break
+                    else:
+                        self.fail("UAV chưa cất cánh với kiện hàng")
+
+                    closed = client.post(path + "/workflow", json={
+                        "action": "incident", "kind": "obstacle", "edge": shaft,
+                    })
+                    self.assertEqual(closed.status_code, 200, closed.text)
+                    self.assertTrue(closed.json()["paused_by_incident"])
+                    self.assertNotIn("route_cache", service.repository.load()["engine"])
+                    self.assertEqual(client.post(path + "/control/resume").status_code, 409)
+                    service.restore()
+                    env = service.session["env"]
+                    self.assertIn(tuple(sorted(shaft)), env.closed)
+                    self.assertEqual(client.post(path + "/control/resume").status_code, 409)
+                    resolved = client.post(path + "/workflow", json={"action": "resolve", "incident_id": 1})
+                    self.assertEqual(resolved.status_code, 200, resolved.text)
+                    self.assertEqual(client.post(path + "/control/resume").status_code, 200)
+                    for _ in range(300):
+                        service.advance()
+                        if env.metrics()["delivered"]:
+                            break
+                    self.assertEqual(env.metrics()["delivered"], 1)
+                    self.assertEqual(env.metrics()["separation_violation_steps"], 0)
+
     def test_native_browser_can_operate_only_on_the_local_origin(self):
         from fastapi.testclient import TestClient
         from backend import app as service
