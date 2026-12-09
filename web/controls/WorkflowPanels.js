@@ -1,15 +1,14 @@
 export const workflowMarkup = `
   <div id="workflow-tabs" class="intake-switch workspace-nav" hidden>
     <button type="button" data-workspace="orders">Missions</button>
-    <button type="button" data-workspace="warehouse">Kho hàng</button>
     <button type="button" data-workspace="system">System</button>
   </div>`;
 
 export const orderFields = `
   <fieldset id="workflow-order-fields" hidden>
-    <label>Kho lấy hàng<select name="pickup_code"></select></label>
+    <label>Điểm lấy hàng<select name="pickup_code"></select></label>
     <div class="order-fields">
-      <label>Mã hàng (SKU)<input name="sku" maxlength="32" value="HANG-LE" required></label>
+      <label>Mã kiện<input name="sku" maxlength="32" value="HANG-LE" required></label>
       <label>Số lượng<input name="quantity" type="number" min="1" max="50" value="1" required></label>
     </div>
     <div class="parcel-dimensions">
@@ -23,25 +22,6 @@ export const orderFields = `
       <option value="urgent">Khẩn cấp</option>
     </select></label>
   </fieldset>`;
-
-export const warehouseMarkup = `
-  <section id="warehouse-view" hidden>
-    <div class="order-workbench">
-      <section class="order-intake">
-        <h3>Điều chỉnh tồn kho</h3>
-        <form id="stock-form">
-          <label>Kho<select name="warehouse" required></select></label>
-          <label>Mã hàng (SKU)<input name="sku" maxlength="32" value="HANG-LE" required></label>
-          <label>Tên hàng<input name="name" maxlength="80" placeholder="Cần khi tạo mã mới"></label>
-          <label>Số lượng điều chỉnh<input name="amount" type="number" min="-10000" max="10000" required value="1"></label>
-          <p class="workflow-note">Số dương để nhập, số âm để giảm tồn.</p>
-          <button type="submit" class="order-primary" data-write>Cập nhật tồn</button>
-        </form>
-        <p id="stock-feedback" class="workspace-feedback" role="status"></p>
-      </section>
-      <section><h3>Tồn theo kho</h3><div id="stock-list"></div></section>
-    </div>
-  </section>`;
 
 export const systemMarkup = `
   <section id="workflow-system" hidden>
@@ -65,6 +45,7 @@ const $ = id => document.getElementById(id);
 const phases = {
   accepted: "Tiếp nhận", checked: "Kiểm tra kiện",
   queued: "Chờ điều phối", approval: "Chờ duyệt tuyến", approved: "Đã duyệt",
+  to_pickup: "Đi lấy kiện", pickup: "Đang lấy kiện",
   in_flight: "Đang giao", receipt: "Chờ xác nhận giao",
   confirmed: "Đã xác nhận", failed: "Giao thất bại", canceled: "Đã hủy", expired: "Quá hạn",
 };
@@ -74,7 +55,7 @@ const incidentNames = {weather: "Thời tiết bất lợi", offline: "Mất k�
 const conditionNames = {intact: "Nguyên kiện", damaged: "Hư hỏng", not_received: "Không nhận được"};
 
 export function describeIntake(order) {
-  const pickup = order.pickup_code || "Tự chọn kho";
+  const pickup = order.pickup_code || "P-HUB";
   return `${order.order_id} · ${pickup} → ${order.pad_code} · ${order.sku ?? "HANG-LE"} × ${order.quantity ?? 1} · ${order.mass_kg} kg · ${priorities[order.priority ?? "normal"]}`;
 }
 
@@ -95,14 +76,13 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
   $("workflow-system").hidden = !active;
   if (!active) return null;
 
-  const manual = $("manual-order"), stockForm = $("stock-form"), incidentForm = $("incident-form");
+  const manual = $("manual-order"), incidentForm = $("incident-form");
   const opened = new Set();
-  let orderCache, stockCache, incidentCache;
-  manual.elements.pickup_code.add(new Option("Tự chọn kho có hàng", ""));
+  let orderCache, incidentCache;
   for (const pad of info.pickups) {
     manual.elements.pickup_code.add(new Option(labels.get(pad.node), pad.code));
-    stockForm.elements.warehouse.add(new Option(labels.get(pad.node), pad.node));
   }
+  manual.elements.pickup_code.value = "P-HUB";
   for (const v of run.scenario.fleet) {
     incidentForm.elements.uav_id.add(new Option(v.uav_id, v.uav_id));
   }
@@ -114,11 +94,6 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     node.onclick = () => command(data, feedback);
     return node;
   }
-
-  stockForm.onsubmit = event => {
-    event.preventDefault();
-    command({action: "stock", ...Object.fromEntries(new FormData(stockForm))}, "stock-feedback");
-  };
 
   function updateIncidentFields() {
     const kind = incidentForm.elements.kind.value;
@@ -162,7 +137,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
       heading.append(title, priority, state);
       const detail = element("div", null, "workflow-order-body");
       detail.append(element("p", `${flow.sku} × ${flow.quantity} · ${order.mass_kg} kg · ${flow.dimensions_cm.join(" × ")} cm`));
-      detail.append(element("p", `${flow.pickup_node ? labels.get(flow.pickup_node) : "Kho tự chọn"} → ${labels.get(order.goal)} · Hạn t=${order.deadline_s}s`));
+      detail.append(element("p", `${labels.get(flow.pickup_node) ?? "P-HUB"} → ${labels.get(order.goal)} · Hạn t=${order.deadline_s}s`));
       if (flow.reason) detail.append(element("p", flow.reason, "workflow-note"));
       const toolbar = element("div", null, "workflow-actions");
       if (flow.plan) {
@@ -170,14 +145,14 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
         detail.append(element("p", `${p.uav_id} · ${labels.get(p.pickup_node)} · ${p.distance_m} m · ${p.estimated_wh} Wh`));
         if (p.alternate || flow.phase === "approval") detail.append(element("p", p.alternate
           ? `Dự phòng có ${p.alternate.edges.length} đoạn · ETA t=${p.alternate.eta_s}s`
-          : "Dự phòng: giữ tại bãi nếu tuyến chưa đạt kiểm tra."));
+          : "Chưa có tuyến dự phòng khả thi."));
         detail.append(element("p", p.eta_s == null ? `Về bãi t=${p.return_s}s`
           : `ETA t=${p.eta_s}s · Về bãi t=${p.return_s}s`));
         const route = element("button", "Xem tuyến 3D");
         route.type = "button";
         route.onclick = () => showRoute(id);
         toolbar.append(route);
-        if (flow.phase === "approval") toolbar.append(actionButton("Duyệt & xuất kho",
+        if (flow.phase === "approval") toolbar.append(actionButton("Duyệt & điều phối",
           {action: "approve", order_id: id, plan_id: p.id}, "order-result", writable));
       }
       if (["queued", "approval"].includes(flow.phase)) {
@@ -217,27 +192,6 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     $("order-list").replaceChildren(...cards);
   }
 
-  function renderStock(workflow) {
-    const cache = JSON.stringify([workflow.stock, Object.values(workflow.orders).map(o => [
-      o.phase, o.plan?.pickup_node, o.sku, o.quantity,
-    ])]);
-    if (cache === stockCache) return;
-    stockCache = cache;
-    $("stock-list").replaceChildren(...Object.entries(workflow.stock).map(([home, entries]) => {
-      const box = element("article", null, "stock-card");
-      box.append(element("strong", labels.get(home)));
-      const rows = Object.entries(entries);
-      if (!rows.length) box.append(element("p", "Chưa có mã hàng."));
-      for (const [sku, item] of rows) {
-        const reserved = Object.values(workflow.orders).filter(o =>
-          o.phase === "approval" && o.sku === sku && o.plan.pickup_node === home,
-        ).reduce((n,o) => n + o.quantity, 0);
-        box.append(element("p", `${sku} · ${item.name} · Tồn ${item.quantity} · Giữ ${reserved} · Khả dụng ${item.quantity - reserved}`));
-      }
-      return box;
-    }));
-  }
-
   function renderSystem(snapshot, writable) {
     const m = snapshot.business_metrics, core = snapshot.metrics, workflow = snapshot.workflow;
     const percent = m.confirmed ? `${Math.round(100*m.on_time/m.confirmed)}%` : "—";
@@ -265,7 +219,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     select.replaceChildren(new Option("Chọn đoạn trên tuyến", ""));
     const added = new Set(snapshot.closed_edges.map(edge => JSON.stringify([...edge].sort())));
     for (const [id, order] of Object.entries(workflow.orders)) {
-      if (!["approval", "in_flight"].includes(order.phase)) continue;
+      if (!["approval", "to_pickup", "pickup", "in_flight"].includes(order.phase)) continue;
       for (const [a, b] of order.plan?.edges ?? []) {
         const key = JSON.stringify([a,b].sort());
         if (added.has(key)) continue;
@@ -275,10 +229,11 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     }
     if ([...select.options].some(o => o.value === chosen)) select.value = chosen;
     $("incident-list").replaceChildren(...workflow.incidents.slice().reverse().map(i => {
-      const box = element("article", null, "stock-card");
+      const box = element("article", null, "incident-card");
       box.append(element("strong", `#${i.id} · ${incidentNames[i.kind]}${i.uav_id ? " · " + i.uav_id : ""}`));
       box.append(element("p", i.resolved_at == null ? "Đang xử lý" : `Đã đóng t=${i.resolved_at}s`));
-      if (i.resolved_at == null) box.append(actionButton(i.kind === "battery" ? "Thay pin & xử lý" : "Đánh dấu đã xử lý",
+      if (i.resolved_at == null) box.append(actionButton(i.kind === "battery"
+        ? "Cho phép sạc" : "Đánh dấu đã xử lý",
         {action:"resolve", incident_id:i.id}, "system-result", writable));
       return box;
     }));
@@ -297,6 +252,8 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "offline")) return "Mất kết nối";
     if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "battery")) return "Pin thấp";
     if (incidents.some(i => i.hold)) return "Tạm giữ ca";
+    if (v.charging) return "Đang sạc tại hub";
+    if (v.collection) return v.state === "pickup" ? "Đang lấy kiện" : "Đi lấy kiện";
     if (v.cargo.length) return "Đang giao";
     if (v.node !== v.home || v.edge || v.target || v.service) return "Đang về bãi";
     if (Object.values(workflow.orders).some(order => order.phase === "approval" && order.plan?.uav_id === v.uav_id))
@@ -304,5 +261,5 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     return "Sẵn sàng";
   }
 
-  return {renderOrders, renderStock, renderSystem, vehicleControl, vehicleStatus};
+  return {renderOrders, renderSystem, vehicleControl, vehicleStatus};
 }

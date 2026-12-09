@@ -140,14 +140,14 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .phase-tag.confirmed { color: #126148; background: #d9f6eb; }
 .phase-tag.in_flight, .phase-tag.receipt { color: #174e84; background: #e0efff; }
 .workflow-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.workflow-actions button:not(.order-primary), #replan-orders, .stock-card button, #system-fleet button {
+.workflow-actions button:not(.order-primary), #replan-orders, .incident-card button, #system-fleet button {
   border: 1px solid #c4d4e5; background: #f3f7fb; color: #163a60;
   padding: 7px 9px; min-height: 38px; border-radius: 6px; font-size: 12px; font-weight: 650;
 }
 #workspace .workflow-actions select { width: auto; max-width: 100%; }
 .workflow-steps { color: #4a627a; padding-left: 18px; margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
-.stock-card { border-top: 1px solid #dbe6f0; padding: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
-.stock-card p { margin: 5px 0; color: #465c74; font-size: 12px; }
+.incident-card { border-top: 1px solid #dbe6f0; padding: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
+.incident-card p { margin: 5px 0; color: #465c74; font-size: 12px; }
 #workflow-system h3 { margin-top: 18px; }
 .business-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 7px; }
 .business-kpi { display: grid; gap: 3px; border-radius: 8px; background: #eef5fb; padding: 10px; }

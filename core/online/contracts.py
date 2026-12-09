@@ -31,7 +31,7 @@ def validate_export(data):
     require(len(fleet) == len(data["config"]["fleet"]), "Duplicate UAV IDs")
     require(len(orders) == len(data["snapshot"]["orders"]), "Duplicate order IDs")
     require(data["snapshot"]["run_id"] == data["run_id"], "Snapshot run mismatch")
-    latest, seen = {}, set()
+    latest, seen, samples = {}, set(), {}
     for row in data["telemetry"]:
         key = (row["uav_id"], row["time_s"])
         require(
@@ -49,6 +49,7 @@ def validate_export(data):
             )
         latest[row["uav_id"]] = row
         seen.add(key)
+        samples[key] = [row[k] for k in ("x", "y", "z")]
     require(set(latest) == set(fleet), "Missing vehicle telemetry")
     for vehicle in data["snapshot"]["vehicles"]:
         row = latest[vehicle["uav_id"]]
@@ -79,14 +80,22 @@ def validate_export(data):
     for decision in data["policy_decisions"]:
         require(0 <= decision["proposed_action"] < data["config"].get("action_size",5) and 0 <= decision["executed_action"] < data["config"].get("action_size",5), "Action outside scenario layout")
     assigned = set()
+    campus = data["config"].get("campus", {})
+    hub = campus.get("operations_hub")
+    lockers = {pad["node"] for pad in campus.get("pads", []) if pad.get("role") != "charge"}
     for row in data["assignments"]:
         require(
             row["order_id"] in orders and row["uav_id"] in fleet, "Unknown assignment"
         )
         require(row["order_id"] not in assigned, "Duplicate pickup assignment")
-        require(
-            row["pickup_node"] == fleet[row["uav_id"]]["home"],
-            "Pickup outside warehouse pad",
-        )
+        if hub:
+            node = row["pickup_node"]
+            flow = data["snapshot"]["workflow"]["orders"].get(row["order_id"], {})
+            point = samples.get((row["uav_id"], row["time_s"]))
+            require(node in lockers and node == flow.get("pickup_node")
+                    and point is not None and math.dist(point, data["config"]["nodes"][node]) < 1e-6,
+                    "Pickup outside assigned locker")
+        else:
+            require(row["pickup_node"] == fleet[row["uav_id"]]["home"], "Pickup outside warehouse pad")
         assigned.add(row["order_id"])
     return data

@@ -1,5 +1,10 @@
 # Ca diễn tập điều phối từ Excel
 
+> Bộ file này ghi lại các ca kiểm tra của phiên bản trước. Để diễn tập
+> các kết quả dưới đây, dùng [commit 24cbd3a](https://github.com/ngducmanh21/Multi_UAV_Coordination/tree/24cbd3a).
+> Với ca hub chung hiện hành, tải mẫu từ **Missions → Nhập Excel** và
+> dùng hướng dẫn [chọn điểm lấy, điểm giao](../../HOW_TO_RUN.md#diễn-tập-một-ca-giao-hàng).
+
 Mỗi file có trang `Orders` theo mẫu của Missions. Mở một ca Campus trống,
 nhập tồn theo bảng của ca, rồi vào **Missions → Nhập Excel**, chọn file,
 bấm **Kiểm tra file** và **Nhập đơn**. Thao tác sự cố thực hiện trong **System**.

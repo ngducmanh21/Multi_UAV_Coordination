@@ -2,7 +2,25 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
-## Quy trình kho, điều phối và biên nhận trên Campus
+## Điều phối Campus với một hub và điểm hẹn lấy kiện
+
+- Ca mới dùng hub `P-HUB` và bốn ô H1–H4, mỗi ô có trục tiếp cận
+  kiểm tra theo hình học Campus. Các điểm hẹn lấy/giao dùng chung danh
+  sách bãi, còn bốn ô hub dùng để đỗ và sạc. Không có tab, lệnh API
+  hay dữ liệu tồn kho trong ca mới.
+- Duyệt xong UAV bay rỗng đến điểm lấy. Kiện lên UAV khi hoàn tất hai
+  giây phục vụ tại bãi. Sau giao, UAV quay về hub nếu chưa nhận chuyến
+  tiếp, và sạc 0,05 Wh/giây mô phỏng khi đỗ đúng ô. Đề xuất chuyến tiếp
+  có thể được duyệt khi UAV đang về hub.
+- Web thử trên PostgreSQL riêng: UAV-04 lấy kiện ở Trung tâm y tế
+  t=68 s, giao Tòa A t=184 s, về H4 và bắt đầu sạc ở t=256 s, đầy pin
+  t=293 s. Xác nhận 1/1, System không tràn ở 390 px. 55 test Python
+  và 23 test JS đạt, có kiểm tra khôi phục giữa hành trình, hai UAV bay
+  đồng thời, lấy kiện liên tiếp và sạc tại hub.
+- Ca vận hành đời cũ có dữ liệu vẫn đọc được từ lịch sử. Ca rỗng có
+  thể nâng cấp tại chỗ. Quy trình Git/Docker/local ở `HOW_TO_RUN.md`.
+
+## Kiểm thử ca điều phối phiên bản trước
 
 - Thêm bộ nhập Excel trong `scenarios/excel/`, gồm ba ca hợp lệ và một lô
   lỗi. Chạy qua API preview/import và mô phỏng ca riêng. Ca tranh hàng và

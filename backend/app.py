@@ -30,11 +30,11 @@ from pydantic import BaseModel, Field
 from core.online.environment import scenario, OBS_VERSION, ENGINE_VERSION
 from backend.storage import FileStore, PostgresStore
 from core.online.history_features import environment_for_observation
-from core.online.workflow import WorkflowEnv, WORKFLOW_VERSION
+from core.online.hub_workflow import HUB_WORKFLOW_VERSION, HubWorkflowEnv
 
 from backend.operations import (
     MAX_ORDERS, MAX_UPLOAD_BYTES, awaiting_work, check_orders,
-    delivery_pads, excel_template, pickup_pads, read_excel,
+    delivery_pads, excel_template, read_excel,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,14 +95,10 @@ class SubmitOrders(BaseModel):
 
 
 class WorkflowCommand(BaseModel):
-    action: Literal["stock", "maintenance", "priority", "replan", "approve", "cancel",
+    action: Literal["maintenance", "priority", "replan", "approve", "cancel",
                     "receipt", "incident", "resolve"]
     order_id: str | None = Field(default=None, max_length=48)
     plan_id: int | None = Field(default=None, gt=0)
-    warehouse: str | None = Field(default=None, max_length=32)
-    sku: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-    name: str | None = Field(default=None, max_length=80)
-    amount: int = Field(default=0, ge=-10000, le=10000)
     uav_id: str | None = Field(default=None, max_length=32)
     enabled: bool | None = None
     priority: Literal["normal", "important", "urgent"] | None = None
@@ -170,7 +166,7 @@ def snapshot():
         scenario=session["env"].config,
         run_metadata=session.get("metadata", {}),
         **({"business_metrics": session["env"].business_metrics()}
-           if isinstance(session["env"], WorkflowEnv) else {}),
+           if isinstance(session["env"], HubWorkflowEnv) else {}),
     )
 
 
@@ -228,24 +224,39 @@ def restore_data(data):
         raise ValueError(
             "Engine version changed; keep this run as replay and create a new run"
         )
+    persisted_workflow = data["engine"].get("workflow")
+    old = persisted_workflow or {}
+    hub_workflow = old.get("version") == HUB_WORKFLOW_VERSION
+    from core.online.campus import campus_scenario, campus_hub_scenario
+
     if data["config"].get("campus"):
-        from core.online.campus import campus_scenario
-        current = campus_scenario(1, 4, 1, 1200, "greedy")
+        current = campus_hub_scenario() if hub_workflow else campus_scenario(1, 4, 1, 1200, "greedy")
         if data["snapshot"]["policy"]["name"] not in ("heuristic",*CAMPUS_POLICIES) or data["config"]["campus"]["sha256"] != current["campus"]["sha256"] or data["config"]["nodes"] != current["nodes"] or data["config"]["edges"] != current["edges"]:
             raise ValueError("Campus geometry or policy changed; create a new run")
-    persisted_workflow = data["engine"].get("workflow")
     empty_operation = (data.get("run_metadata", {}).get("operation")
                        and not data["engine"].get("orders"))
-    if persisted_workflow or empty_operation:
-        if persisted_workflow and persisted_workflow.get("version") != WORKFLOW_VERSION:
-            raise ValueError("Unsupported operations workflow version")
-        env = WorkflowEnv(data["config"])
+    if persisted_workflow and old.get("version") not in (1, HUB_WORKFLOW_VERSION):
+        raise ValueError("Unsupported operations workflow version")
+    clean_start = (empty_operation and not hub_workflow and data["engine"]["time"] == 0
+                   and data["snapshot"]["control_state"] in ("ready", "running", "paused")
+                   and not any(old.get("stock", {}).values()) and not old.get("incidents")
+                   and not any(v.get("maintenance") for v in old.get("fleet", {}).values()))
+    if clean_start:
+        env = HubWorkflowEnv(campus_hub_scenario())
+        env.sequence = data["engine"]["sequence"]
+        env.status = data["engine"]["status"]
+        env.events = data["engine"]["events"]
+    elif hub_workflow:
+        env = HubWorkflowEnv(data["config"])
+    elif data.get("run_metadata", {}).get("operation"):
+        raise ValueError("Ca cũ được lưu trong lịch sử. Mở ca mới với hub chung.")
     else:
         env = environment_for_observation(
             data["config"],
             data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
         )
-    env.__dict__.update(data["engine"])
+    if not clean_start:
+        env.__dict__.update(data["engine"])
     env.closed = {tuple(edge) for edge in env.closed}
     orders = {o["order_id"]: o for o in env.orders}
     for v in env.vehicles:
@@ -287,11 +298,21 @@ def validate_recovery(env, data):
     ):
         raise ValueError("Snapshot clock mismatch")
     cargo_ids = []
+    collections = set()
     for v in env.vehicles:
         if not all(math.isfinite(n) for n in [*v["position"], v["energy_wh"]]):
             raise ValueError("Non-finite recovered vehicle")
         if sum(o["mass_kg"] for o in v["cargo"]) > v["capacity_kg"] + 1e-8:
             raise ValueError("Recovered overload")
+        if v.get("collection"):
+            ident = v["collection"]
+            if not isinstance(env, HubWorkflowEnv):
+                raise ValueError("Pickup on unsupported workflow")
+            order, flow = env._order(ident)
+            if (ident in collections or order["state"] != "pending" or v["cargo"]
+                    or v["target"] != flow["pickup_node"] or flow["phase"] not in ("to_pickup", "pickup")):
+                raise ValueError("Recovered pickup mismatch")
+            collections.add(ident)
         for o in v["cargo"]:
             if o["assigned_uav"] != v["uav_id"] or o["state"] != "onboard":
                 raise ValueError("Recovered cargo ownership mismatch")
@@ -300,6 +321,10 @@ def validate_recovery(env, data):
         o["order_id"] for o in env.orders if o["state"] == "onboard"
     }:
         raise ValueError("Recovered cargo duplication or loss")
+    if isinstance(env, HubWorkflowEnv) and collections != {
+        ident for ident, flow in env.workflow["orders"].items() if flow["phase"] in ("to_pickup", "pickup")
+    }:
+        raise ValueError("Recovered pickup duplication or loss")
 
 
 def advance():
@@ -314,18 +339,17 @@ def advance():
 
         actions = infer(session["model"], observation)
     session["inference_ms"] = (time.perf_counter() - start) * 1000
-    flow_phases = tuple(o["phase"] for o in env.workflow["orders"].values()) if isinstance(env, WorkflowEnv) else ()
+    flow_phases = tuple(o["phase"] for o in env.workflow["orders"].values()) if isinstance(env, HubWorkflowEnv) else ()
     _, _, terminated, truncated, _ = env.step(actions)
     if (session["metadata"].get("operation") and env.status == "completed"
             and env.time < env.config["horizon_s"]):
         # This shift can receive another batch once the fleet has returned.
         env.status = "running"
-        save()
-        return
+        terminated = False
     if terminated or truncated:
         session["control"] = "ended"
-    workflow_changed = isinstance(env, WorkflowEnv) and (
-        flow_phases != tuple(o["phase"] for o in env.workflow["orders"].values()) or env.idle()
+    workflow_changed = isinstance(env, HubWorkflowEnv) and (
+        flow_phases != tuple(o["phase"] for o in env.workflow["orders"].values()) or awaiting_work(env)
     )
     if workflow_changed or env.sequence % 10 == 0 or session["control"] == "ended":
         save()
@@ -586,12 +610,14 @@ def operation_status(*, include_pads=False):
     if operation:
         result.update(
             horizon_s=env.config["horizon_s"],
-            workflow=isinstance(env, WorkflowEnv),
+            workflow=isinstance(env, HubWorkflowEnv),
+            single_hub=isinstance(env, HubWorkflowEnv),
             waiting=session["control"] == "running" and awaiting_work(env),
+            charging=isinstance(env, HubWorkflowEnv) and env.idle() and env.needs_charge(),
         )
         if include_pads:
             result["pads"] = delivery_pads(env)
-            result["pickups"] = pickup_pads(env)
+            result["pickups"] = result["pads"]
     return result
 
 
@@ -620,14 +646,14 @@ async def open_operations(request: OpenShift):
                 raise HTTPException(409, "Tạm dừng phiên thử trong Simulation Lab trước khi mở ca.")
             if str(request.switch_from) != session["id"]:
                 raise HTTPException(409, "Xác nhận chuyển khỏi phiên thử đang được lưu.")
-        from core.online.campus import campus_scenario
+        from core.online.campus import campus_hub_scenario
 
         prev = session
-        if prev and isinstance(prev["env"], WorkflowEnv) and prev["env"].has_pending_receipt():
+        if prev and isinstance(prev["env"], HubWorkflowEnv) and prev["env"].has_pending_receipt():
             raise HTTPException(409, "Ghi đủ biên nhận trong Missions trước khi mở ca mới.")
-        config = await asyncio.to_thread(campus_scenario, 1, 4, 0, 3600, "greedy")
-        prior_workflow = prev["env"].workflow if prev and isinstance(prev["env"], WorkflowEnv) else None
-        env = WorkflowEnv(config, previous=prior_workflow)
+        config = await asyncio.to_thread(campus_hub_scenario)
+        prior_workflow = prev["env"].workflow if prev and isinstance(prev["env"], HubWorkflowEnv) else None
+        env = HubWorkflowEnv(config, previous=prior_workflow)
         session = dict(
             id=str(uuid.uuid4()), env=env, model=None, control="running",
             policy_info={"name": "heuristic", "checkpoint_sha256": None},
@@ -663,8 +689,8 @@ async def preview_orders(run_id: uuid.UUID, request: Request):
 async def order_template(run_id: uuid.UUID):
     async with lock:
         env = require_shift(run_id)
-        pads, pickups = delivery_pads(env), pickup_pads(env)
-    data = await asyncio.to_thread(excel_template, pads, pickups)
+        pads = delivery_pads(env)
+    data = await asyncio.to_thread(excel_template, pads)
     return Response(
         data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="campus-orders.xlsx"'},
@@ -681,10 +707,9 @@ async def submit_orders(request: SubmitOrders):
         if orders:
             def accept():
                 env.orders.extend(order for order, _ in orders)
-                if isinstance(env, WorkflowEnv):
-                    for order, details in orders:
-                        env.add_order_details(order["order_id"], details)
-                    env.plan_pending()
+                for order, details in orders:
+                    env.add_order_details(order["order_id"], details)
+                env.plan_pending()
                 env._event("orders_received", f"Đã nhận {len(orders)} đơn", severity="info",
                            payload={"order_ids": [o["order_id"] for o, _ in orders]})
 
@@ -698,17 +723,16 @@ async def control_shift(run_id: uuid.UUID, command: str):
         env = require_shift(run_id, accepting=True)
         if command not in ("pause", "resume", "stop"):
             raise HTTPException(422, "Thao tác không hợp lệ.")
-        if command == "resume" and isinstance(env, WorkflowEnv) and env.has_hold():
+        if command == "resume" and env.has_hold():
             raise HTTPException(409, "Xử lý sự cố đang giữ ca trước khi tiếp tục.")
-        if command == "stop" and any(v["node"] != v["home"] or v["edge"] or v["cargo"] for v in env.vehicles):
+        if command == "stop" and not env.idle():
             raise HTTPException(409, "Đợi UAV quay về bãi trước khi kết thúc ca.")
-        if command == "stop" and isinstance(env, WorkflowEnv) and env.has_pending_receipt():
+        if command == "stop" and env.has_pending_receipt():
             raise HTTPException(409, "Ghi đủ biên nhận trong Missions trước khi kết thúc ca.")
 
         def edit():
             if command == "stop":
-                if isinstance(env, WorkflowEnv):
-                    env.finish_unserved("canceled", "Ca đã kết thúc trước khi xuất kho.")
+                env.finish_unserved("canceled", "Ca đã kết thúc trước khi được điều phối.")
                 env.status = "stopped"
             session["control"] = {"pause": "paused", "resume": "running", "stop": "stopped"}[command]
 
@@ -741,15 +765,8 @@ async def mutate_workflow(env, edit):
 async def update_workflow(run_id: uuid.UUID, cmd: WorkflowCommand):
     async with lock:
         env = require_shift(run_id, accepting=cmd.action != "receipt")
-        if not isinstance(env, WorkflowEnv):
-            raise HTTPException(409, "Đóng ca cũ và mở ca mới để dùng quy trình nghiệp vụ.")
-
         def edit():
-            if cmd.action == "stock":
-                if not cmd.sku or not cmd.amount:
-                    raise ValueError("Cần mã hàng và số lượng điều chỉnh.")
-                env.adjust_stock(cmd.warehouse, cmd.sku.upper(), (cmd.name or "").strip(), cmd.amount)
-            elif cmd.action == "maintenance":
+            if cmd.action == "maintenance":
                 if cmd.enabled is None:
                     raise ValueError("Chọn trạng thái bảo trì.")
                 env.set_maintenance(cmd.uav_id, cmd.enabled)

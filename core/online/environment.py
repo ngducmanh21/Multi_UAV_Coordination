@@ -289,7 +289,6 @@ class CorridorEnv:
 
     def _refresh_reservations(self):
         from core.simulation.trajectory import position
-        from .reservations import itinerary
 
         # Keep a valid committed schedule. A policy deviation or external event
         # invalidates it explicitly; never assume an unexecuted policy action.
@@ -309,17 +308,15 @@ class CorridorEnv:
             self.vehicles, key=lambda v: (bool(v["cargo"]), v["energy_wh"], v["uav_id"])
         ):
             if v["target"] and v["uav_id"] not in self.reservations:
-                plan = itinerary(
-                    self,
-                    v,
-                    v["cargo"],
-                    self._reservation_paths(v),
-                    start=v["node"],
-                    pickup=False,
-                    deadlines=False,
-                )
+                plan = self._plan_active(v)
                 if plan:
                     self.reservations[v["uav_id"]] = plan
+
+    def _plan_active(self, v):
+        from .reservations import itinerary
+
+        return itinerary(self, v, v["cargo"], self._reservation_paths(v),
+                         start=v["node"], pickup=False, deadlines=False)
 
     def _dispatch(self):
         start_clock = time.perf_counter()
@@ -452,8 +449,6 @@ class CorridorEnv:
             if not v["edge"] and not v["service"] and v["target"] is not None:
                 for slot, nxt in enumerate(self.adj[v["node"]], 1):
                     speed = v["speed_mps"] * v["slow"]
-                    from .dispatch import route_cost
-
                     duration = self.travel_ticks(self.distance(v["node"], nxt), speed)
                     remaining = dict(
                         v,
@@ -466,12 +461,15 @@ class CorridorEnv:
                             other["home"] == nxt and other is not v
                             for other in self.vehicles
                         )
-                        and math.isfinite(
-                            route_cost(self, remaining, v["cargo"], nxt, False)
-                        )
+                        and math.isfinite(self._remaining_route_cost(remaining, nxt))
                     )
             masks.append(mask)
         return masks
+
+    def _remaining_route_cost(self, v, start):
+        from .dispatch import route_cost
+
+        return route_cost(self, v, v["cargo"], start, False)
 
     def observe(self):
         masks = self.masks()
@@ -611,6 +609,29 @@ class CorridorEnv:
         segments.append((ticks, max(horizon, ticks) + 1, end, end, "waiting"))
         return segments
 
+    def _flight_state(self, v):
+        return "flying" if v["cargo"] else "returning"
+
+    def _arrive(self, v):
+        if v["cargo"]:
+            v.update(service=2, state="delivery")
+            return
+        v.update(target=None, state="idle")
+        for trip in reversed(self.trips):
+            if trip["uav_id"] == v["uav_id"] and trip["end_time_s"] is None:
+                trip["end_time_s"] = self.time + 1
+                break
+
+    def _finish_service(self, v):
+        if v["state"] == "delivery":
+            delivered = [o for o in v["cargo"] if o["goal"] == v["node"]]
+            for o in delivered:
+                o.update(state="delivered", delivered_at=self.time + 1)
+                self._event("delivered", o["order_id"], uav_id=v["uav_id"], time_s=self.time + 1)
+            v["cargo"] = [o for o in v["cargo"] if o not in delivered]
+        v["target"] = v["cargo"][0]["goal"] if v["cargo"] else v["home"]
+        v["state"] = "waiting"
+
     def step(self, proposed):
         if self.status in ("completed", "truncated", "failed", "stopped"):
             raise ValueError("Episode has ended")
@@ -693,39 +714,17 @@ class CorridorEnv:
                     a + (b - a) * fraction for a, b in zip(v["position"], end)
                 ]
                 edge["remaining"] -= 1
-                v["state"] = "returning" if not v["cargo"] else "flying"
+                v["state"] = self._flight_state(v)
                 if edge["remaining"] <= 1e-8:
                     v["recent_nodes"] = (v.get("recent_nodes", []) + [v["node"]])[-6:]
                     v["node"] = edge["to"]
                     v["edge"] = None
                     if v["node"] == v["target"]:
-                        if v["cargo"]:
-                            v.update(service=2, state="delivery")
-                        else:
-                            v.update(target=None, state="idle")
-                            for trip in reversed(self.trips):
-                                if (
-                                    trip["uav_id"] == v["uav_id"]
-                                    and trip["end_time_s"] is None
-                                ):
-                                    trip["end_time_s"] = self.time + 1
-                                    break
+                        self._arrive(v)
             elif v["service"]:
                 v["service"] -= 1
                 if not v["service"]:
-                    if v["state"] == "delivery":
-                        delivered = [o for o in v["cargo"] if o["goal"] == v["node"]]
-                        for o in delivered:
-                            o.update(state="delivered", delivered_at=self.time + 1)
-                            self._event(
-                                "delivered",
-                                o["order_id"],
-                                uav_id=v["uav_id"],
-                                time_s=self.time + 1,
-                            )
-                        v["cargo"] = [o for o in v["cargo"] if o not in delivered]
-                    v["target"] = v["cargo"][0]["goal"] if v["cargo"] else v["home"]
-                    v["state"] = "waiting"
+                    self._finish_service(v)
             elif v["target"]:
                 v["state"] = "waiting"
                 self.wait_s += 1

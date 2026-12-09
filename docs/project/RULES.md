@@ -8,7 +8,8 @@
   plan versions, state frames và policy decisions.
 - Thay đổi không tương thích cần version/schema migration và kiểm tra
   replay cũ. Không đổi ý nghĩa field cũ một cách âm thầm.
-- Cargo chỉ được lấy ở kho; không teleport, trùng chủ hoặc mất hàng.
+- Ca điều phối chỉ lấy kiện tại điểm hẹn và sạc khi UAV đỗ đúng ô tại hub.
+  Kiện và UAV giữ vị trí liên tục, mỗi kiện chỉ thuộc một UAV tại một thời điểm.
   Kiểm tra tải, pin, deadline, quay về và sự hiện diện của UAV đã đỗ.
 - Giữ cùng engine và cơ chế mask/shield khi train và inference. Lưu cả
   proposed action, executed action và lý do can thiệp.

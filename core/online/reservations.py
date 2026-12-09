@@ -179,13 +179,15 @@ def leg(env, vehicle, start, goal, time, reservations, service=0):
 
 
 def itinerary(
-    env, vehicle, orders, reservations, start=None, pickup=True, deadlines=True
+    env, vehicle, orders, reservations, start=None, pickup=True, deadlines=True,
+    collection=None,
 ):
     node = start or vehicle["home"]
     at = env.time
-    load = sum(o["mass_kg"] for o in orders)
-    if load > vehicle["capacity_kg"] + 1e-9:
+    parcel_mass = sum(o["mass_kg"] for o in orders)
+    if parcel_mass > vehicle["capacity_kg"] + 1e-9:
         return None
+    load = 0.0 if collection is not None else parcel_mass
     energy = 0.0
     segments, actions, deliveries, edges = [], {}, {}, []
     if not pickup:
@@ -198,7 +200,7 @@ def itinerary(
             at += prefix[-1][1]
             energy += env.power(vehicle, True) * prefix[-1][1] / 3600
             node = vehicle["edge"]["to"]
-        elif vehicle["service"] and vehicle["state"] == "pickup":
+        elif vehicle["service"] and vehicle["state"] == "pickup" and collection is None:
             at += vehicle["service"]
             segments.append((env.time, at, env.nodes[node], env.nodes[node], "pickup"))
             energy += (20 + 8 * load) * vehicle["service"] / 3600
@@ -210,14 +212,11 @@ def itinerary(
             return None
         energy += (20 + 8 * load) * 2 / 3600
         at += 2
-    goals = list(dict.fromkeys(o["goal"] for o in orders)) + [vehicle["home"]]
-    for index, goal in enumerate(goals):
-        final = index == len(goals) - 1
-        path, arrival = leg(
-            env, vehicle, node, goal, at, reservations, 0 if final else 2
-        )
+    def travel(goal, service):
+        nonlocal node, at, energy
+        path, arrival = leg(env, vehicle, node, goal, at, reservations, service)
         if path is None:
-            return None
+            return False
         for depart, a, b, parts in path:
             duration = parts[-1][1] - depart
             moving = a != b
@@ -229,6 +228,21 @@ def itinerary(
             actions[str(depart)] = 0 if not moving else env.adj[a].index(b) + 1
             segments.extend(parts)
         node, at = goal, arrival
+        return True
+
+    if collection is not None:
+        handling = vehicle["service"] if vehicle["state"] == "pickup" else 2
+        if not travel(collection, handling):
+            return None
+        segments.append((at, at + handling, env.nodes[node], env.nodes[node], "pickup"))
+        energy += 20 * handling / 3600
+        load = parcel_mass
+        at += handling
+    goals = list(dict.fromkeys(o["goal"] for o in orders)) + [vehicle["home"]]
+    for index, goal in enumerate(goals):
+        final = index == len(goals) - 1
+        if not travel(goal, 0 if final else 2):
+            return None
         if not final:
             delivered = [o for o in orders if o["goal"] == goal]
             at += 2
@@ -253,7 +267,7 @@ def itinerary(
         (20 + 8 * sum(o["mass_kg"] for o in orders))
         * env.config.get("planning_wait_budget_s", 0)
         / 3600
-        if pickup
+        if pickup or collection is not None and deadlines
         else 0
     )
     if energy + buffer + vehicle["reserve_wh"] > vehicle["energy_wh"] + 1e-9:

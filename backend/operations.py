@@ -7,8 +7,8 @@ from zipfile import BadZipFile, ZipFile
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from core.online.dispatch import route_cost
-from core.online.workflow import MAX_DIM_CM, WorkflowEnv
+from core.online.hub_workflow import HubWorkflowEnv
+from core.online.workflow import MAX_DIM_CM
 
 MAX_ORDERS = 50
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
@@ -49,22 +49,15 @@ def delivery_pads(env):
     return [p for p in env.config["campus"]["pads"] if p["node"] not in homes]
 
 
-def pickup_pads(env):
-    homes = {v["home"] for v in env.vehicles}
-    return [p for p in env.config["campus"]["pads"] if p["node"] in homes]
-
-
 def order_details(entry, pickup_node):
     return dict(sku=entry.sku.upper(), quantity=entry.quantity, pickup_node=pickup_node,
                 dimensions_cm=[entry.length_cm, entry.width_cm, entry.height_cm],
                 priority=entry.priority)
 
 
-def check_orders(env, items):
+def check_orders(env: HubWorkflowEnv, items):
     """Validate all rows before committing any. Retries with the same inputs are safe."""
     pads = {p["code"].upper(): p["node"] for p in delivery_pads(env)}
-    pickups = {p["code"].upper(): p["node"] for p in pickup_pads(env)}
-    is_workflow = isinstance(env, WorkflowEnv)
     existing = {o["order_id"].upper(): o for o in env.orders}
     seen, added, errors = set(), [], []
     for row, raw in items:
@@ -83,9 +76,12 @@ def check_orders(env, items):
         if goal is None:
             errors.append({"row": row, "message": f"Bãi {entry.pad_code} không phải điểm giao của ca này."})
             continue
-        pickup = pickups.get(entry.pickup_code.upper()) if entry.pickup_code else None
-        if entry.pickup_code and not pickup:
-            errors.append({"row": row, "message": "Mã kho lấy hàng không thuộc danh sách kho của ca."})
+        pickup = pads.get((entry.pickup_code or "P-HUB").upper())
+        if pickup is None:
+            errors.append({"row": row, "message": "Mã điểm lấy hàng không thuộc ca này."})
+            continue
+        if pickup == goal:
+            errors.append({"row": row, "message": "Điểm lấy và điểm giao phải khác nhau."})
             continue
         details = order_details(entry, pickup)
         if any(x > limit for x, limit in zip(sorted(details["dimensions_cm"]), sorted(MAX_DIM_CM))):
@@ -95,10 +91,9 @@ def check_orders(env, items):
         if prior:
             same = (prior["goal"] == goal and prior["mass_kg"] == entry.mass_kg
                     and prior["deadline_s"] - prior["release_time_s"] == entry.due_in_min * 60)
-            if is_workflow:
-                original = env.workflow["orders"][prior["order_id"]]
-                same = same and all(original[k] == details[k] for k in details if k != "priority")
-                same = same and original.get("intake_priority", original["priority"]) == details["priority"]
+            original = env.workflow["orders"][prior["order_id"]]
+            same = same and all(original[k] == details[k] for k in details if k != "priority")
+            same = same and original["intake_priority"] == details["priority"]
             if not same:
                 errors.append({"row": row, "message": f"Mã {entry.order_id} đã dùng cho đơn khác."})
             continue
@@ -109,8 +104,10 @@ def check_orders(env, items):
         order = dict(order_id=entry.order_id, goal=goal, mass_kg=entry.mass_kg,
                      release_time_s=env.time, deadline_s=deadline, state="pending",
                      assigned_uav=None, delivered_at=None)
-        if not any(math.isfinite(route_cost(env, dict(v, energy_wh=v["battery_wh"]), [order]))
-                   for v in env.vehicles if pickup in (None, v["home"])):
+        candidates = [dict(v, energy_wh=v["battery_wh"]) for v in env.vehicles]
+        reachable = any(math.isfinite(env.collection_cost(v, order, v["home"], pickup, deadline=True))
+                        for v in candidates)
+        if not reachable:
             errors.append({"row": row, "message": "Không có UAV nào đáp ứng tải, hành lang và hạn giao này."})
             continue
         added.append((order, details))
@@ -170,7 +167,7 @@ def read_excel(data):
         raise ValueError("Không đọc được file Excel .xlsx.") from error
 
 
-def excel_template(pads, pickups):
+def excel_template(pads):
     """Generate a blank import workbook with the current delivery pad codes."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -184,16 +181,16 @@ def excel_template(pads, pickups):
     codes.append(("pad_code", "Tên điểm giao"))
     for pad in pads:
         codes.append((pad["code"], pad["name"]))
-    warehouses = book.create_sheet("Kho lay hang")
-    warehouses.append(("pickup_code", "Tên kho"))
-    for pad in pickups:
-        warehouses.append((pad["code"], pad["name"]))
+    pickup_sheet = book.create_sheet("Diem lay hang")
+    pickup_sheet.append(("pickup_code", "Tên điểm lấy"))
+    for pad in pads:
+        pickup_sheet.append((pad["code"], pad["name"]))
     guide = book.create_sheet("Huong dan")
     for row in [
         ("Cột", "Cách nhập"),
         ("order_id, pad_code, mass_kg, due_in_min", "Mã đơn, bãi giao, tổng kg, phút mô phỏng"),
-        ("pickup_code", "Mã kho, để trống để tự chọn kho khả dụng"),
-        ("sku, quantity", "Mã hàng đã nhập kho và số lượng; mặc định HANG-LE và 1"),
+        ("pickup_code", "Điểm lấy kiện, để trống dùng P-HUB"),
+        ("sku, quantity", "Mã kiện và số lượng, mặc định HANG-LE và 1"),
         ("length_cm, width_cm, height_cm", "Kích thước cả kiện, mặc định 20 × 15 × 10 cm"),
         ("priority", "normal, important hoặc urgent"),
     ]:
@@ -207,7 +204,7 @@ def excel_template(pads, pickups):
     guide.column_dimensions["A"].width = 48
     guide.column_dimensions["B"].width = 64
     codes.column_dimensions["B"].width = 38
-    warehouses.column_dimensions["B"].width = 38
+    pickup_sheet.column_dimensions["B"].width = 38
     for row in range(2, MAX_ORDERS + 2):
         orders.cell(row, 1).number_format = "@"
     output = BytesIO()
@@ -216,8 +213,8 @@ def excel_template(pads, pickups):
 
 
 def awaiting_work(env):
-    if isinstance(env, WorkflowEnv):
-        return env.idle()
+    if isinstance(env, HubWorkflowEnv):
+        return env.idle() and not env.needs_charge()
     return all(v["node"] == v["home"] and not (v["edge"] or v["target"] or v["service"])
                for v in env.vehicles) and not any(
         o["state"] == "pending" and o["deadline_s"] > env.time for o in env.orders

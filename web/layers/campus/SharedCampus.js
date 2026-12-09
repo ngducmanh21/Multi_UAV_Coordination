@@ -70,16 +70,17 @@ export function addCorridorNetwork(C, scene, edges, nodes, levels, world, opacit
 
 export function addCampusPad(C, viewer, world, pad) {
   const color = value => C.Color.fromCssColorString(value);
+  const charging = pad.role === "charge";
   const marker = viewer.entities.add({
     position: world([pad.position[0], pad.position[1], pad.surface_z]),
     point: {
-      pixelSize: pad.id === "hub" ? 12 : 7,
-      color: color(pad.id === "hub" ? "#e8bb63" : "#edf7d8"),
+      pixelSize: pad.id === "hub" ? 12 : charging ? 9 : 7,
+      color: color(pad.id === "hub" ? "#e8bb63" : charging ? "#79dafa" : "#edf7d8"),
       outlineColor: color("#366f59"),
       outlineWidth: 2,
     },
     label: {
-      text: pad.code,
+      text: charging ? `${pad.code} • Sạc` : pad.code,
       font: "11px sans-serif",
       fillColor: color("#345f49"),
       showBackground: true,
@@ -118,9 +119,10 @@ export async function addSharedCampus(C, viewer, config, world, {routes: showRou
   const pads = config.campus.pads.map(pad => addCampusPad(C, viewer, world, pad));
   const routes = [];
   if (showRoutes) {
-    routes.push(addCorridorNetwork(C, scene, current.edge_metadata.map(edge => ({
-      ...edge, level: current.layout.levels.findIndex(level => level.z === current.nodes[edge.a][2]),
-    })), id => current.nodes[id], current.layout.levels, world, 0.14));
+    const approach = config.campus.operations_hub?.approaches.map(([a,b]) => ({a,b,kind:"vertical"})) ?? [];
+    routes.push(addCorridorNetwork(C, scene, [...current.edge_metadata, ...approach].map(edge => ({
+      ...edge, level: current.layout.levels.findIndex(level => level.z === config.nodes[edge.a][2]),
+    })), id => config.nodes[id], current.layout.levels, world, 0.14));
   }
   return {
     buildings: [...models, ...pads],

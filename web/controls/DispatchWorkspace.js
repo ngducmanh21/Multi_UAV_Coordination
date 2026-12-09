@@ -1,4 +1,4 @@
-import { bindWorkflowPanels, describeIntake, workflowMarkup, orderFields, warehouseMarkup, systemMarkup } from "./WorkflowPanels.js";
+import { bindWorkflowPanels, describeIntake, workflowMarkup, orderFields, systemMarkup } from "./WorkflowPanels.js";
 import { icon } from "./icons.js";
 
 const $ = id => document.getElementById(id);
@@ -7,6 +7,7 @@ const formatState = (info, connected) => {
   if (info.control_state === "paused") return "Tạm dừng";
   if (info.control_state === "stopped") return "Đã đóng ca";
   if (info.control_state === "ended") return info.status === "failed" ? "Ca lỗi" : "Hết ca";
+  if (info.charging) return "Đang sạc tại hub";
   return info.waiting ? "Chờ đơn" : "Đang điều phối";
 };
 
@@ -93,7 +94,6 @@ export function bindDispatchWorkspace(connection) {
           </section>
         </div>
       </section>
-      ${warehouseMarkup}
       <section id="system-view" hidden>
         <h3>Ca điều phối</h3>
         <p id="system-state" role="status"></p>
@@ -127,14 +127,14 @@ export function bindDispatchWorkspace(connection) {
   $("replan-orders").onclick = () => command({action: "replan"}, "workflow-feedback");
   function setView(type) {
     view = type;
-    for (const section of ["orders", "warehouse", "system"]) {
+    for (const section of ["orders", "system"]) {
       $(section + "-view").hidden = type !== section;
     }
     for (const button of $("workflow-tabs").querySelectorAll("[data-workspace]")) {
       button.setAttribute("aria-pressed", String(button.dataset.workspace === type));
     }
     $("workspace-title").textContent = {
-      orders: "Missions · Đơn giao", warehouse: "Kho hàng", system: "System · Điều phối live",
+      orders: "Missions · Đơn giao", system: "System · Điều phối live",
     }[type];
     if (!dialog.open) dialog.showModal();
     render();
@@ -197,7 +197,7 @@ export function bindDispatchWorkspace(connection) {
     withFeedback(feedback, async () => {
       await request(path + "/workflow", {method: "POST", body: data});
       return ({
-        stock: "Đã cập nhật tồn kho.", approve: "Đã duyệt tuyến và xuất kho.",
+        approve: "Đã điều phối UAV đến điểm lấy kiện.",
         receipt: "Đã lưu biên nhận.", incident: "Đã ghi nhận sự cố mô phỏng.",
         resolve: "Đã xử lý sự cố.", replan: "Đã rà lại điều kiện cho các đơn đang chờ.",
         cancel: "Đã hủy đơn.", maintenance: "Đã cập nhật bảo trì.", priority: "Đã cập nhật ưu tiên.",
@@ -256,7 +256,7 @@ export function bindDispatchWorkspace(connection) {
     link.download = "campus-orders.xlsx";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return "Điền đơn ở trang Orders, tra mã kho và bãi giao trong file.";
+    return "Điền đơn ở trang Orders và tra mã điểm lấy, điểm giao trong file.";
   });
 
   for (const [id, command] of [["pause-shift","pause"],["resume-shift","resume"],["end-shift","stop"]]) {
@@ -299,8 +299,6 @@ export function bindDispatchWorkspace(connection) {
         card.append(title, status, detail);
         return card;
       }));
-    } else if (view === "warehouse") {
-      workflow.renderStock(snapshot.workflow);
     } else {
       $("system-state").textContent = `${formatState(info, connected)} · ${snapshot.sim_time} s mô phỏng · ${info.storage === "postgresql" ? "PostgreSQL" : "Lưu trên máy chủ"}`;
       $("system-fleet").replaceChildren(...snapshot.vehicles.map(vehicle => {
@@ -309,7 +307,8 @@ export function bindDispatchWorkspace(connection) {
         const altitude = vehicle.position[2].toFixed(1);
         const payload = vehicle.cargo.reduce((kg, order) => kg + order.mass_kg, 0);
         const condition = workflow ? ` · ${workflow.vehicleStatus(vehicle, snapshot.workflow)}` : "";
-        row.append(`${vehicle.uav_id} · Pin ${battery}% · Z ${altitude} m · ${Number(payload.toFixed(2))}/${vehicle.capacity_kg} kg${condition}`);
+        const stand = info.single_hub ? run.scenario.campus.pads.find(p => p.node === vehicle.home)?.code : "";
+        row.append(`${vehicle.uav_id}${stand ? " · " + stand : ""} · Pin ${battery}% · Z ${altitude} m · ${Number(payload.toFixed(2))}/${vehicle.capacity_kg} kg${condition}`);
         if (workflow) row.append(workflow.vehicleControl(vehicle, snapshot.workflow, accepting() && !submitting));
         return row;
       }));

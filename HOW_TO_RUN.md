@@ -34,41 +34,36 @@ Giữ token và cấu hình database trong máy chạy backend.
 
 ## Diễn tập một ca giao hàng
 
-Mở một ca trống để dùng các mã đơn mẫu bên dưới.
-Để thử nhiều loại xung đột qua Excel, dùng [bộ ca diễn tập và bảng tồn mẫu](scenarios/excel/README.md).
+Ca mới có một hub với bốn ô đỗ và sạc. Mỗi bãi trên Campus có thể làm điểm
+hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã có sẵn ở điểm lấy.
 
-1. Vào **Missions → Kho hàng**. Nhập mỗi dòng dưới đây với số lượng +1.
+1. Vào **Missions → Tạo thủ công**. Thử hai đơn dưới đây, mỗi đơn 1 kg,
+   số lượng 1, hạn giao 20 phút mô phỏng.
 
-   | Kho | Mã hàng | Tên hàng |
-   | --- | --- | --- |
-   | `P-MEDICAL` | `DOC` | Hồ sơ |
-   | `P-MEDICAL` | `MED` | Thuốc |
-   | `P-LOGISTICS` | `DOC` | Tài liệu |
-
-2. Vào **Missions → Tạo thủ công**. Tạo ba đơn theo thứ tự dưới đây, mỗi đơn
-   1 kg, số lượng 1, hạn giao 20 phút mô phỏng. Mở chi tiết đơn để xem đề
-   xuất trước khi duyệt.
-
-   | Mã đơn | Kho lấy hàng | Điểm giao | Mã hàng | Ưu tiên |
+   | Mã đơn | Điểm lấy | Điểm giao | Mã kiện | Ưu tiên |
    | --- | --- | --- | --- | --- |
-   | `DOC-B` | `P-MEDICAL` | `P-B` | `DOC` | Bình thường |
    | `MED-A1` | `P-MEDICAL` | `P-A1` | `MED` | Khẩn cấp |
-   | `DOC-SPORT` | `P-LOGISTICS` | `P-SPORTS` | `DOC` | Bình thường |
+   | `DOC-SPORT` | `P-LIBRARY` | `P-SPORTS` | `DOC` | Bình thường |
 
-   Sau khi tạo đơn thuốc, đơn hồ sơ cùng kho sẽ trở về **Chờ điều phối**.
-   Với lô có sẵn, vào **Nhập Excel → Tải Excel mẫu**, điền trang `Orders`,
-   chọn file `.xlsx`, kiểm tra kết quả xem trước rồi bấm **Nhập đơn**.
+   Nếu dùng Excel, chọn **Nhập Excel → Tải Excel mẫu**. Điền trang
+   `Orders`. Cột `pickup_code` chỉ điểm lấy, `pad_code` chỉ điểm giao.
+   Để trống `pickup_code` thì điểm lấy là hộp kiện tại `P-HUB`.
+   Chọn file `.xlsx`, bấm **Kiểm tra file** rồi **Nhập đơn**.
 
-3. Mở đơn thuốc và đơn tài liệu, chọn **Xem tuyến 3D** để xem hành lang,
-   sau đó **Duyệt & xuất kho** từng đơn. Khi UAV chở thuốc quay về bãi,
-   hệ thống lập lại đề xuất cho đơn hồ sơ để bạn duyệt tiếp.
-4. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
+2. Mở chi tiết từng đơn, chọn **Xem tuyến 3D**, sau đó **Duyệt & điều phối**.
+   Theo dõi **Đi lấy kiện → Đang lấy kiện → Đang giao**. Nếu có chuyến tiếp
+   và UAV còn đủ pin, bạn có thể duyệt chuyến mới khi UAV đang về hub.
+3. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
    Chọn một đoạn còn ở phía trước trên tuyến đang hoạt động rồi bấm **Tạo
    sự cố**. Xem nhật ký lập lại tuyến trong System. Nếu ca bị giữ vì mất
    tuyến, xử lý sự cố rồi bấm **Tiếp tục**.
-5. Khi mỗi đơn chuyển thành **Chờ xác nhận giao**, chọn tình trạng kiện
+4. Khi mỗi đơn chuyển thành **Chờ xác nhận giao**, chọn tình trạng kiện
    và ghi biên nhận trong **Missions**. Kiểm tra KPI trong **System**.
-   Sau khi ghi đủ biên nhận và mọi UAV đã về bãi, chọn **Kết thúc ca**.
+   UAV tự về ô được giao nếu chưa có chuyến kế tiếp, rồi sạc tại hub.
+   Sau khi ghi đủ biên nhận và mọi UAV đã về, chọn **Kết thúc ca**.
+
+Ca điều phối từ phiên bản cũ vẫn xem được qua lịch sử. Mở ca mới để chạy
+quy trình hub chung.
 
 ## Kiểm tra khi không kết nối được
 

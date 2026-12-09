@@ -50,3 +50,40 @@ def campus_scenario(seed,uavs,orders,horizon,dispatcher):
         battery_wh=30.0,reserve_wh=2.0,speed_mps=3.0) for i,k in enumerate(home_ids)],
       orders=[dict(order_id=f'ORD-{i+1:03}',goal=(pads['a1'] if i==0 else rng.choice(goals))['node'],
         mass_kg=1.5,release_time_s=0,deadline_s=max(1,horizon-60)) for i in range(orders)])
+
+
+def campus_hub_scenario():
+    """One operational hub with separate stands on checked vertical approaches."""
+    config = campus_scenario(1, 4, 0, 3600, "greedy")
+    campus = config["campus"]
+    locker = next(pad for pad in campus["pads"] if pad["code"] == "P-HUB")
+    nodes, edges = dict(config["nodes"]), list(config["edges"])
+    stands, approaches = [], []
+    floor = locker["surface_z"]
+    for index, (vehicle, corridor) in enumerate(zip(config["fleet"], ("156", "181", "180", "179")), 1):
+        node = str(2100 + index)
+        x, y, _ = nodes[corridor]
+        position = [x, y, floor + locker["uav_center_offset_m"]]
+        if not edge_clear(campus, position, nodes[corridor]):
+            raise ValueError("Hub approach crosses campus geometry")
+        nodes[node] = position
+        edge = [node, corridor]
+        edges.append(edge)
+        approaches.append(edge)
+        stands.append(dict(id=f"hub-stand-{index}", code=f"H{index}", name=f"Ô sạc {index}",
+                           role="charge", position=position, surface_z=floor,
+                           building_id=locker["building_id"], node=node))
+        vehicle["home"] = node
+    if any(math.dist(a["position"], b["position"]) < config["separation_m"]
+           for a in stands for b in [locker, *stands] if a is not b):
+        raise ValueError("Hub stands are too close")
+    degree = {node: 0 for node in nodes}
+    for a, b in edges:
+        degree[a] += 1
+        degree[b] += 1
+    campus["pads"] = [*campus["pads"], *stands]
+    campus["operations_hub"] = {"locker_node": locker["node"], "stands": [p["node"] for p in stands],
+                                "approaches": approaches, "charge_wh_per_s": 0.05}
+    config.update(scenario_id="utc-campus-single-hub", nodes=nodes, edges=edges,
+                  action_size=max(degree.values()) + 1, learned_policy_supported=False)
+    return config
