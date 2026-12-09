@@ -1,5 +1,11 @@
 # Cấu trúc core
 
+## Core online
+
+Ca điều phối dùng `online/hub_workflow.py`, graph Campus và bộ đặt chỗ. Simulation Lab dùng `online/environment.py` cùng các module phân công, policy và huấn luyện. Xem [kiến trúc](../docs/architecture/OVERVIEW.md) để lần từ API tới core.
+
+## Cấu trúc baseline v1/v2
+
 Các package được tách theo trách nhiệm thực tế; không tạo folder rỗng cho tính năng chưa triển khai. `python3 -m core` vẫn là entry point từ repo root.
 
 | Package | Chức năng | Không đặt ở đây |
@@ -24,7 +30,7 @@ telemetry.sampling → simulation.trajectory
 evaluation.metrics → coordination.separation
 ```
 
-`geometry` và `simulation` không import `application` hoặc `coordination`. Không tạo vòng import. Frontend không được gọi trực tiếp vào Python: ranh giới là run JSON.
+`geometry` và `simulation` không import `application` hoặc `coordination`. Không tạo vòng import. Baseline trao đổi với frontend qua run JSON.
 
 ## Import mẫu
 

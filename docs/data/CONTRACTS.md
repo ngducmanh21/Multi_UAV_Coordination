@@ -1,6 +1,6 @@
 # Hợp đồng dữ liệu v1.0
 
-**Bản hiện hành: [v2.0](SCHEMA_V2.md).** Phần dưới lưu quy ước v1 để tương thích. Python hiện xuất run v2, frontend đọc cả v1/v2; bảy cột telemetry vẫn giữ nguyên.
+Tài liệu này mô tả dữ liệu v1 cho tương thích và hồi quy. Baseline xuất run v2. Ca điều phối và Simulation Lab dùng v3. Bảy cột telemetry được giữ qua các [phiên bản schema](../../schemas/README.md).
 
 ## Telemetry CSV / JSON
 

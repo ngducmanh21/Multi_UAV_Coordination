@@ -1,10 +1,13 @@
-# Schemas
+# Hợp đồng dữ liệu
 
-Hợp đồng mới: **v2.0**, xem [tài liệu tiếng Việt](../docs/data/SCHEMA_V2.md). Các schema trong `v2/` gồm scenario, mission, segment, plan, telemetry, event, metrics và run. Chạy `node scripts/generate-contracts.mjs` để tái tạo schema từ định nghĩa có kiểm soát; chạy `npm run test:contracts` để kiểm tra schema và quan hệ liên dòng. Các file phía dưới là hợp đồng v1 được giữ để tham khảo và chuyển đổi.
+Telemetry giữ nguyên bảy cột qua các phiên bản. Dữ liệu bổ sung được lưu riêng theo loại record, ví dụ đơn hàng, trạng thái phương tiện, kế hoạch và sự kiện.
 
-- `scenario/scenario.schema.json`: cấu hình đầu vào, graph, vật cản, quy tắc và mission.
-- `telemetry/telemetry.schema.json`: một dòng vị trí/trạng thái.
+| Phiên bản | Sử dụng | Nguồn |
+| --- | --- | --- |
+| **v3.0** | Ca điều phối và phiên Simulation Lab, có `vehicle_state` cho dữ liệu pin, tải và chuyển động | [Schema kết quả v3](v3/run.schema.json) · [API và lưu trữ](../docs/online/IMPLEMENTATION.md#api-và-contract) |
+| **v2.0** | Hợp đồng đề xuất cho baseline và replay, gồm scenario, mission, plan, telemetry, event và metrics | [Từ điển và chuyển đổi](../docs/data/SCHEMA_V2.md) · [Schema v2](v2/) |
+| **v1.0** | Đầu vào baseline cũ, dùng cho tương thích và hồi quy | [Quy ước v1 và hệ tọa độ](../docs/data/CONTRACTS.md) |
 
-Dùng JSON Schema Draft 2020-12. Đây là hợp đồng cho nhóm; runtime Python chưa gọi JSON Schema validator đầy đủ. Các điều kiện như ID tham chiếu hợp lệ, min < max, tọa độ hữu hạn và khóa duy nhất theo thời gian cần logic bổ sung.
+V2 sử dụng JSON Schema Draft 2020-12. Các quy tắc liên dòng như khóa telemetry duy nhất, thứ tự thời gian và quan hệ ID cần thêm validator. Khi sửa hợp đồng, cập nhật schema, core, fixture, frontend và kiểm thử liên quan. Thay đổi không tương thích cần tăng phiên bản và mô tả cách chuyển đổi.
 
-Khi thay đổi hợp đồng: cập nhật schema, core validation, fixture, consumer web, test và tài liệu cùng nhau. Đổi không tương thích cần tăng schema_version và hướng dẫn migration. V2 đã có schema cho toàn bộ run JSON.
+Chạy `node scripts/generate-contracts.mjs` để tái tạo bộ schema v2 và `npm run test:contracts` để kiểm tra hợp đồng trên frontend.

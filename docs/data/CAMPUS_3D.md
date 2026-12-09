@@ -1,6 +1,6 @@
 # Mô hình campus UTC từ Drive
 
-Trang xem: `/campus.html`, liên kết **Campus 3D** từ dashboard.
+Trang xem: `/campus.html`, liên kết **Không phận 3D** từ Live Map.
 Mô hình này độc lập với campus dựng bằng khối hộp và đường bay demo cũ.
 Lớp mở rộng và hành lang giả lập được bổ sung theo yêu cầu người dùng; xem
 [CAMPUS_AIRSPACE.md](CAMPUS_AIRSPACE.md). Model nguồn được giữ nguyên.
@@ -51,7 +51,8 @@ Outputs:
 Giữ hệ tọa độ local của model, chưa có CRS, datum, mốc khống chế hoặc phép
 đối chiếu kích thước khảo sát. Anchor của Cesium chỉ phục vụ render, không
 phải tọa độ địa lý của trường. Góc nhìn từ trên cao cũng không khẳng định
-hướng Bắc thực địa. Chưa chuyển model thành obstacle/collision mesh cho core.
+hướng Bắc thực địa. Core dùng hộp bao trích từ mô hình để kiểm tra tuyến.
+Xem [tích hợp Campus](../online/CAMPUS_INTEGRATION.md) để biết cách xuất graph.
 
 GLB thể hiện vật liệu PBR được chuyển từ FBX; không cam kết shader phức tạp
 của Blender giống từng pixel. Model/texture là dữ liệu được người dùng cung

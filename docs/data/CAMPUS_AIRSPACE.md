@@ -18,36 +18,33 @@ Ví dụ A1 H=18.7 m, A8 H=42.0 m, Giảng đường H=81.1 m / mái Z=83.6 m.
 Các khối mới từ 10 đến 72 m. Nhãn và danh mục cho biết nguồn, H và Z.
 Một đơn vị model được dùng như một mét mô phỏng, chưa đối chiếu khảo sát.
 
-## Mạng hành lang
+## Mạng hành lang và bãi
 
-2.047 nút, 3.999 cạnh hai chiều; ba tầng 35/65/105 m và các đoạn đổi tầng.
-Hành lang rộng 6 m. Kiểm tra đường tâm liên tục với hộp bao mở rộng 6 m
-(3 m nửa bề rộng + 3 m đệm). Bao công trình mới gồm cả thiết bị trên mái.
-Các proxy nguồn là hộp bảo thủ, không phải collision mesh tam giác chính xác.
-Ẩn lớp vùng cấm trên màn hình không bỏ ràng buộc khi tìm đường.
+- Graph Campus dùng chung có 2.045 nút, 3.991 cạnh hai chiều và ba tầng
+  35/65/105 m. Ca vận hành bổ sung bốn ô sạc H1–H4 và bốn cạnh đứng.
+  [Tích hợp Campus với core](../online/CAMPUS_INTEGRATION.md)
+- Hành lang rộng 6 m. Đường tâm được kiểm tra liên tục với hộp bao mở
+  rộng 6 m, gồm nửa bề rộng 3 m và đệm 3 m. Hộp khu mở rộng bao cả thiết bị
+  trên mái. Lưới ngang cách 20 m. Điểm đổi tầng và trục tiếp cận bãi đi
+  theo phương đứng.
+- Bãi giao ở mặt đất, kể cả điểm của tòa cao. Mỗi bãi 8 × 8 m có mã P
+  và `building_id`. Mặt bãi được đặt cao hơn nền tối đa 0,12 m sau khi
+  raycast ở tâm và tám điểm quanh chân bãi. Tâm UAV khi đậu nằm cao hơn
+  mặt bãi 0,55 m. Ngoại lệ tiếp xúc nền chỉ áp dụng đúng trục bãi, giữ
+  đầy đủ ràng buộc với công trình, vật cản và vùng cấm.
 
-Tìm đường Dijkstra theo thời gian, tốc độ quy ước ngang 8 m/s và đổi cao độ
-3 m/s. Không quá cảnh qua điểm giao không liên quan. Đóng một cạnh sẽ tính
-lại tuyến; khi mất kết nối sẽ báo không có tuyến, không nối thẳng qua vật cản.
+## Xem tuyến minh họa
 
-Ví dụ mặc định: Trung tâm y tế → Tòa A / A1, khoảng 326 m, 15 chặng,
-cao độ tối đa 35 m, 54 s theo tốc độ quy ước. Các điểm giao đều ở dưới đất, kể cả tòa cao. Bãi 8 × 8 m có chữ H,
-mã P và quan hệ building_id; vị trí cố định trong airspace.json, không đổi
-khi chọn tuyến hoặc tải lại. Cao độ nền đo bằng raycast xuống geometry GLB
-ở tâm và tám điểm trên footprint; mặt bãi cao hơn nền tối đa 0.12 m.
-Tâm UAV khi đậu = mặt bãi + 0.55 m, đáy thân hàng tiếp xúc nền bãi.
-Ngoại lệ tiếp xúc nền chỉ áp dụng cho Plane mặt đất nguồn tại đúng trục bãi;
-công trình, vật cản, vùng cấm vẫn bắt buộc tránh. Chưa mô phỏng trao hàng,
-pin, gió hoặc quản lý chiếm chỗ đa UAV.
-Đây là thiết kế không phận và chuyến minh họa, chưa nối mạng này vào engine
-Graph-MAPPO/corridor-4 và không phải kết quả policy học hoặc chứng nhận bay.
+Trên trang **Không phận 3D**, chọn điểm lấy/giao rồi dùng **Theo tuyến**.
+Ví dụ Trung tâm y tế → Tòa A/A1. Trang này định tuyến minh họa bằng Dijkstra
+theo thời gian, với tốc độ quy ước 8 m/s theo phương ngang và 3 m/s theo
+phương đứng. Mở **Các chặng & cao độ** để kiểm tra đường đi và thử đóng đoạn.
+Trong **Khu vực**, chọn tòa rồi nhấn **Xem bãi đỗ** để xem vị trí hạ cánh.
+Dùng **Không phận** để đổi lớp hiển thị hoặc xuất mạng và tuyến đã chọn.
+Việc ẩn lớp vùng cấm chỉ đổi hiển thị.
 
-## Sử dụng
-
-1. Chọn điểm lấy và giao trong tab Giao hàng; bấm Theo tuyến để xem gần.
-2. Bay thử hoặc tua thời gian; mở Các chặng & cao độ để xem và đóng đoạn.
-3. Tab Khu vực: tìm công trình, xem chiều cao, chọn làm điểm giao.
-4. Tab Không phận: bật/tắt các lớp; xuất JSON gồm mạng và tuyến đang chọn.
+Để xem đặt chỗ giữa nhiều UAV, tải, pin và đổi tuyến của một ca, dùng
+[Live Map và System](../../HOW_TO_RUN.md).
 
 ## Dữ liệu và tái tạo
 
@@ -57,23 +54,26 @@ Graph-MAPPO/corridor-4 và không phải kết quả policy học hoặc chứng
 - `airspace.json`: công trình, vật cản, vùng cấm, điểm giao, tầng và lưới.
 - `web/app/campus-network.js`: sinh cạnh khả dụng, tìm đường, nội suy thời gian.
 
-Chạy từ thư mục repo, cần model Blender đã chuẩn bị theo `CAMPUS_3D.md`:
+Chạy từ thư mục repo, cần model Blender đã chuẩn bị theo [hướng dẫn nguồn GLB](CAMPUS_3D.md).
 
 ```powershell
 blender --background --disable-autoexec --python-exit-code 1 --python scripts/extract-campus-collision.py
 python scripts/build-campus-airspace.py
 blender --background --disable-autoexec --python-exit-code 1 --python scripts/build-campus-extension.py
+blender --background --disable-autoexec --python-exit-code 1 --python scripts/build-campus-stands.py
 node scripts/check-campus-network.mjs
 node --test scripts/checks/campus.test.mjs
 node scripts/build.mjs
 ```
 
 Blender mở rộng lưu riêng tại `runs/utc-campus-extension.blend`.
-Kiểm tra tự động: mọi cạnh tránh hộp bao/vùng cấm, cả 210 cặp điểm có hướng
+Kiểm tra tự động gồm tránh hộp bao/vùng cấm, cả 506 cặp điểm có hướng
 đều có tuyến, tuyến tới tòa cao đổi tầng, đóng đoạn tính lại hoặc mất kết nối,
 nội suy đến đúng điểm cuối. Kiểm tra trình duyệt 390×844 không tràn ngang.
 
-## Sửa hành lang v2: đồng nhất hình học và tọa độ
+## Kiểm tra hình học theo phiên bản
+
+### v2 — Đồng nhất hình học và tọa độ
 
 Bản đầu để Cesium dùng Z-forward mặc định: ngoài đổi Y-up sang Z-up còn
 xoay model 90° so với tọa độ Blender dùng cho planner. Đã đặt explicit
@@ -91,11 +91,11 @@ Nút Theo UAV đưa camera lên góc quan sát gần phía trên hành trình.
 Kiểm tra độc lập import chính hai GLB phát hành, dựng BVH 1.001.310 tam giác:
 3.959 cạnh × 27 tia ở tâm và offset ±3 m = 106.893 tia, không giao cắt.
 Đây là kiểm tra lấy mẫu bổ sung, không thay thế kiểm tra thể tích hộp bao
-hoặc chứng nhận an toàn. Báo cáo: `docs/data/campus-geometry-audit.json`.
+hoặc chứng nhận an toàn. Xem [báo cáo kiểm tra hình học](campus-geometry-audit.json).
 Tái tạo: `node scripts/check-campus-network.mjs --export`, sau đó Blender
 `--background --disable-autoexec --python-exit-code 1 --python scripts/audit-campus-geometry.py`.
 
-## Bãi đỗ dưới đất, v3
+### v3 — Bãi đỗ dưới đất
 
 Chạy `build-campus-airspace.py` rồi Blender `--python scripts/build-campus-stands.py`
 để đo nền và xuất `stands.glb`. Luôn chạy bước đo nền sau khi sinh layout.

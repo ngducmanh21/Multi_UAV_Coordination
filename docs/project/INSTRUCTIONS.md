@@ -16,16 +16,8 @@ Phương án tham chiếu: `Phuong_an_Multi_UAV_Graph_MAPPO_7_ngay.docx` và
 Các file gốc không nằm trong repo. Nếu cần đối chiếu nguyên văn mà file
 không còn truy cập được, nêu rõ giới hạn; không bịa lại nội dung.
 
-Tài liệu triển khai có trong repo:
-
-- `docs/online/ACCEPTANCE.md`: đối chiếu yêu cầu phương án.
-- `docs/online/IMPLEMENTATION.md`: cài đặt, local, database, train và deploy.
-- `docs/online/ACCEPTANCE_RESULTS.md`: kết quả thực nghiệm và giới hạn.
-- `docs/data/SCHEMA_V2.md`, `schemas/v2/`, `schemas/v3/`: hợp đồng dữ liệu.
-
-README chứa cả mô tả baseline lịch sử. Khi làm phần online v3, đọc tài liệu
-`docs/online/` và code hiện hành, không coi bảng trạng thái baseline là
-mô tả đầy đủ của toàn hệ thống.
+Tìm tài liệu theo mục tiêu tại [mục lục](../README.md). Các mốc cũ và kết quả
+kiểm tra theo phiên bản nằm trong [lịch sử kỹ thuật](HISTORY.md).
 
 ## Bắt đầu một phiên
 

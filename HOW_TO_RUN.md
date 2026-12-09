@@ -1,12 +1,8 @@
-# Chạy Multi UAV Coordination
+# Chạy một ca điều phối UAV
 
-Trang điều phối nhận đơn và chạy mô phỏng UAV theo thời gian thực. Đơn hàng,
-biên nhận và trạng thái ca được lưu trong PostgreSQL.
+## 1. Khởi động trên Windows
 
-## Chạy local trên Windows
-
-Dùng PowerShell, Git, Python 3.12 và Node.js từ 22.17.0 kèm npm. Nếu đã có repo,
-mở PowerShell tại thư mục gốc repo và cập nhật nhánh `main`.
+Cần Git, Python 3.12, Node.js từ 22.17.0 và trình duyệt hỗ trợ WebGL. Chạy PowerShell tại gốc repo. Nếu đã clone, dùng thư mục hiện có.
 
 ```powershell
 git clone https://github.com/ngducmanh21/Multi_UAV_Coordination.git
@@ -20,89 +16,45 @@ npm.cmd run build
 ./scripts/start-local.ps1
 ```
 
-Nếu Python 3.12 đã nằm trong PATH mà máy thiếu launcher `py`, dùng
-`python -m venv .venv`. Chạy script PostgreSQL vào lần đầu và sau khi khởi động
-lại máy nếu database chưa chạy. Khi mở lại backend với dependencies và
-frontend đã build, chỉ cần `./scripts/start-local.ps1`. Sau khi cập nhật code
-giao diện, chạy lại `npm.cmd run build`.
+Nếu thiếu launcher `py`, có thể dùng `python -m venv .venv` khi `python --version` đã là 3.12. Các lần sau, chạy `start-local.ps1`. Chạy lại script PostgreSQL nếu database chưa khởi động, và build lại sau khi đổi frontend. Giữ terminal backend mở trong lúc dùng.
 
-Giữ terminal backend mở. [Live Map](http://127.0.0.1:8000/app/) và
-[System](http://127.0.0.1:8000/app/system.html) tự kết nối khi mở trên máy
-chạy backend, không cần nhập URL hay API token. Nếu chưa có ca, chọn
-**Mở ca điều phối**. Nếu ca khôi phục ở trạng thái **Tạm dừng**, vào
-**System → Tiếp tục**. Nút **Ngắt kết nối** tắt tự kết nối trong tab đó
-cho đến khi chọn **Kết nối lại**.
+Mở [Live Map](http://127.0.0.1:8000/app/) hoặc [System](http://127.0.0.1:8000/app/system.html) trên máy chạy backend. Hai trang tự kết nối. Chọn **Mở ca điều phối** nếu chưa có ca. Ca khôi phục ở trạng thái tạm dừng, dùng **System → Tiếp tục** để chạy.
 
-## Diễn tập một ca giao hàng
+## 2. Tạo đơn hoặc nhập Excel
 
-Ca mới có một hub với bốn ô đỗ và sạc. Mỗi bãi trên Campus có thể làm điểm
-hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã có sẵn ở điểm lấy.
+Vào **Missions → Tạo thủ công**. Thử hai đơn, mỗi đơn là một kiện 1 kg, hạn giao 20 phút mô phỏng.
 
-1. Vào **Missions → Tạo thủ công**. Thử hai đơn dưới đây, mỗi đơn 1 kg,
-   số lượng 1, hạn giao 20 phút mô phỏng.
+| Mã đơn | Điểm lấy | Điểm giao | Mã kiện | Ưu tiên |
+| --- | --- | --- | --- | --- |
+| `MED-A1` | `P-MEDICAL` | `P-A1` | `MED` | Khẩn cấp |
+| `DOC-SPORT` | `P-LIBRARY` | `P-SPORTS` | `DOC` | Bình thường |
 
-   | Mã đơn | Điểm lấy | Điểm giao | Mã kiện | Ưu tiên |
-   | --- | --- | --- | --- | --- |
-   | `MED-A1` | `P-MEDICAL` | `P-A1` | `MED` | Khẩn cấp |
-   | `DOC-SPORT` | `P-LIBRARY` | `P-SPORTS` | `DOC` | Bình thường |
+Để nhập lô, vào **Missions → Nhập Excel → Tải Excel mẫu**. Điền trang `Orders`, chọn file `.xlsx`, bấm **Kiểm tra file** rồi **Nhập đơn**. Mã bãi lấy nằm ở `pickup_code`, có thể để trống để lấy tại `P-HUB`. Mã bãi giao nằm ở `pad_code`. Bộ Excel có sẵn ca 6 đơn, ca tranh bãi và ca tải dồn. [Mẫu và kịch bản Excel](scenarios/excel/README.md)
 
-   Nếu dùng Excel, chọn **Nhập Excel → Tải Excel mẫu**. Điền trang
-   `Orders`. Cột `pickup_code` chỉ điểm lấy, `pad_code` chỉ điểm giao.
-   Để trống `pickup_code` thì điểm lấy là hộp kiện tại `P-HUB`.
-   Chọn file `.xlsx`, bấm **Kiểm tra file** rồi **Nhập đơn**.
-   Có thể dùng trực tiếp [bộ file Excel diễn tập](scenarios/excel/README.md).
+Ca đang chạy tự kiểm tra đơn, chọn UAV và khởi hành khi có tuyến an toàn. Đơn đang chờ được tự xét lại. Ca tạm dừng chỉ xử lý tiếp sau khi chọn **Tiếp tục**.
 
-2. Sau khi tạo hoặc nhập đơn, ca đang chạy tự chọn UAV, kiểm tra tuyến
-   và khởi hành khi an toàn. Đơn chưa có tuyến hoặc UAV phù hợp ở lại
-   hàng đợi và được xét lại tự động. Với ca tạm dừng, chọn
-   **System → Tiếp tục** để bắt đầu xử lý hàng đợi.
-3. Trên Live Map, lọc **Đang bay** hoặc **Có cảnh báo** rồi chọn một UAV.
-   Dùng **Bám UAV** để camera theo chuyển động, **Xem trọn tuyến** để
-   thu cả tuyến vào khung nhìn và **Toàn cảnh** để quay lại Campus.
-   Chọn **Lớp · Toàn bộ không phận** để xem cả mạng hành lang và vùng cấm.
-   Tab **Chỉ số** hiển thị số liệu chi tiết của ca.
-   Mở **System** trên header để chọn UAV, xem biểu đồ và theo dõi
-   **Cảnh báo xung đột** và **Nhật ký**. Nhật ký lọc theo UAV, nhóm sự kiện,
-   mức độ và mã đơn.
-4. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
-   Chọn một đoạn còn ở phía trước trên tuyến đang hoạt động rồi bấm **Tạo
-   sự cố**. Theo dõi đặt lại tuyến trong **Nhật ký**. Nếu mất tuyến, ca
-   sẽ được giữ và tự chạy tiếp khi đã xử lý hết sự cố giữ ca.
-5. Khi UAV đặt kiện đúng bãi giao, hệ thống tự lưu biên nhận mô phỏng
-   trong **Missions**. UAV tự về ô được giao nếu chưa có chuyến kế tiếp
-   và sạc tại hub. Kiểm tra KPI trong **System** rồi chọn **Kết thúc ca**
-   sau khi mọi UAV đã về.
+## 3. Theo dõi và thử sự cố
 
-Ca điều phối từ phiên bản cũ vẫn xem được qua lịch sử. Mở ca mới để chạy
-quy trình hub chung.
+- **Live Map** — Chọn UAV rồi nhấn **Bám UAV** hoặc **Xem trọn tuyến**. Cuộn để zoom quanh vị trí con trỏ. **Toàn cảnh** đưa camera về toàn Campus. Dùng lớp **Toàn bộ không phận** để xem mạng hành lang và vùng cấm.
+- **Cảnh báo và Nhật ký** — Ngay trên Live Map, chọn cảnh báo để định vị UAV hoặc đoạn đóng. Chọn **Xem toàn bộ** để mở System và lọc nhật ký theo UAV, sự kiện, mức độ hoặc mã đơn.
+- **Sự cố mô phỏng** — Trong System, chọn **Đóng đoạn hành lang** và chọn một đoạn còn ở phía trước UAV. Xem nhật ký để phân biệt đổi tuyến và giữ ca vì mất tuyến. Xử lý hết sự cố gây giữ ca để tự chạy tiếp. Có thể dùng workbook số 05 và 08 cùng các cạnh/mốc thời gian đã ghi sẵn. [Diễn tập sự cố có kịch bản](scenarios/excel/README.md#ca-tải-dồn-tranh-bãi-p-a1-và-giới-hạn-nhập)
 
-Live Map và System dùng chung phiên backend trong cùng tab. Chọn **Ngắt
-kết nối** trong menu trạng thái để xóa phiên trình duyệt. Dùng **Xuất báo
-cáo JSON** trong System để lấy dữ liệu ca, và **Mở replay** để xem lại
-luồng nghiên cứu ở `system.html?archive=1`.
+## 4. Xác nhận và kết thúc
 
-## Kiểm tra khi không kết nối được
+Kiểm tra biên nhận tự động trong **Missions** sau khi kiện được đặt đúng bãi giao. Khi rảnh, UAV về hub và sạc tại ô được giao. Xem KPI trong **System**, dùng **Xuất báo cáo JSON** nếu cần, rồi chọn **Kết thúc ca** sau khi đội bay về. Đơn còn chờ được ghi hủy khi kết thúc thủ công.
 
-- Mở [`/health`](http://127.0.0.1:8000/health). Kết quả `"status": "ok"`
-  xác nhận backend đã chạy. Trường `"storage": "postgresql"` xác nhận
-  kết nối được database.
-- Nếu cổng 8000 đã được dùng bởi backend của repo, mở trang từ tiến trình đó.
-  Nếu server không lên, xem lỗi trong terminal chạy `start-local.ps1`.
-- Nếu vừa đổi frontend, build lại rồi tải lại trang. Nếu cài Node.js trong
-  lúc PowerShell đang mở, mở terminal mới để nhận PATH.
+Các ca cũ xem qua lịch sử. Replay nghiên cứu có ở [System archive](http://127.0.0.1:8000/app/system.html?archive=1). **Ngắt kết nối** xóa phiên trình duyệt và tắt tự kết nối trong tab đến khi chọn **Kết nối lại**.
 
-## Chạy bằng Docker hoặc mở bản Vercel
+## Khi không kết nối được
 
-Với Docker Compose, sao chép `.env.example` thành `.env`, đặt mật khẩu
-PostgreSQL và API token ngẫu nhiên dùng ký tự an toàn trong URL, rồi chạy
-`docker compose up -d --build db api` ở gốc repo. Mở
-[điều phối local](http://127.0.0.1:8000/app/), chọn **Kết nối backend khác**
-và dùng `UAV_API_TOKEN` trong `.env`.
+| Kiểm tra | Cách xử lý |
+| --- | --- |
+| [`/health`](http://127.0.0.1:8000/health) không mở được | Xem log terminal của `start-local.ps1`. Nếu cổng 8000 đã có đúng backend của repo, dùng tiến trình đó. |
+| Health báo lỗi lưu trữ | Kiểm tra PostgreSQL. Health của ca local trả `"status": "ok"` và `"storage": "postgresql"` khi kết nối được. |
+| Giao diện cũ hoặc thiếu file | Chạy lại `npm.cmd run build` rồi tải lại trang. Nếu mới cài Node.js, mở PowerShell mới để nhận PATH. |
 
-Bản Vercel phục vụ frontend. Chọn **Kết nối backend khác** để dùng backend
-HTTPS và token của backend đó. Với backend chạy trên máy, mở trang local
-để tự kết nối.
-[Mở Vercel](https://uav-delivery-utc.vercel.app/)
+## Docker, Vercel và Simulation Lab
 
-Thiết lập PyTorch, Simulation Lab, huấn luyện NVIDIA và triển khai server
-được mô tả trong [tài liệu triển khai](docs/online/IMPLEMENTATION.md).
+- **Docker** — Sao chép `.env.example` thành `.env`, đặt mật khẩu PostgreSQL và token ngẫu nhiên dùng ký tự an toàn trong URL. Chạy `docker compose up -d --build db api` tại gốc repo, mở [Live Map local](http://127.0.0.1:8000/app/) và dùng **Kết nối backend khác** với `UAV_API_TOKEN`. [Triển khai Docker và HTTPS](docs/online/IMPLEMENTATION.md#dockerhttps-và-rollback)
+- **Vercel** — Chọn **Kết nối backend khác** rồi nhập địa chỉ backend HTTPS và token. Với backend chạy trên máy, dùng trang local để tự kết nối. [Mở frontend Vercel](https://uav-delivery-utc.vercel.app/)
+- **Simulation Lab** — Dùng cho Grid, Campus nghiên cứu và policy học. [Thiết lập Lab và checkpoint](docs/online/IMPLEMENTATION.md#simulation-lab-trên-windows)
