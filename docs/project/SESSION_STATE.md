@@ -2,6 +2,21 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Live Map và trang System riêng
+
+- Live Map có thanh sáu cụm chỉ số và hai tab Fleet/Metrics trong bảng
+  đội bay. Popup Missions dùng để tạo đơn thủ công, nhập Excel và
+  theo dõi danh sách đơn.
+- Trang `system.html` có điều khiển ca, 10 KPI, biểu đồ SVG chọn tín hiệu
+  theo UAV, sự cố, cảnh báo và nhật ký. Trang đo cả thời gian cập nhật
+  đặt chỗ khi đóng hoặc mở hành lang. `system.html?archive=1` vẫn tải
+  replay. Live Map và System dùng phiên kết nối trong `sessionStorage`.
+- Kiểm tra cổng 8080 với DB riêng. Đơn thuốc được điều phối và giao đúng
+  hạn. Đã thử xuất JSON, bảo trì, sự cố thời tiết, đóng/mở hành lang,
+  mất kết nối rồi tự kết nối lại và xóa phiên khi ngắt kết nối. Bố cục
+  không tràn trang ở viewport 1440 px và 390 px. 56 test Python, 25 test
+  JS, kiểm tra cú pháp và build đạt.
+
 ## Điều phối tự động và giám sát đội bay
 
 - Ca đang chạy tự kiểm tra, đặt chỗ hành lang và điều phối ngay sau khi nhận

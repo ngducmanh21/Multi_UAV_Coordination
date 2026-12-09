@@ -30,12 +30,14 @@ hẹn kiện mặc định và nằm cạnh cụm ô sạc.
    được giao nếu chưa có chuyến tiếp theo. Khi nhận chuyến trong lúc
    quay về, UAV đổi đích sau cạnh đã cam kết. Pin chỉ tăng khi UAV đỗ
    đúng ô hub, với tốc độ 0,05 Wh mỗi giây mô phỏng tới mức đầy.
-4. Trong **System**, mở **Đội UAV** để xem tốc độ, độ cao, tải, pin, khoảng
-   cách tới UAV gần nhất, lệnh điều hướng, điểm kế tiếp, ETA và lịch sử.
+4. Trên Live Map, thanh chỉ số và tab **Metrics** dùng số liệu của ca.
+   Trang **System** có điều khiển ca, 10 KPI, đội bay và biểu đồ 300 giây
+   gần nhất. Chọn UAV để xem pin, độ cao, tốc độ, tải, khoảng cách tới
+   UAV gần nhất, lệnh điều hướng, điểm kế tiếp và ETA.
    **Cảnh báo** phân biệt chờ lượt đặt chỗ, hành động dự kiến bị sửa để
    giữ khoảng cách, khoảng cách tiếp cận gần và vi phạm đã đo được.
-   Mỗi cảnh báo có UAV liên quan, thời điểm mở/cập nhật và thời điểm
-   kết thúc nếu đã xử lý. **Nhật ký** có bộ lọc và chi tiết từng sự kiện.
+   Cảnh báo đang mở hiển thị UAV liên quan và thời điểm cập nhật.
+   **Nhật ký** có bộ lọc và ghi cả mốc mở lẫn hết cảnh báo.
 5. Đặt bảo trì khi UAV ở bãi, tạo và xử lý sự cố trong **System**.
    Thời tiết bất lợi giữ ca. Mất kết nối chặn UAV và giữ ca nếu đang
    có chuyến. Pin thấp có thể chặn xuất phát. Đóng đoạn hành lang lập lại

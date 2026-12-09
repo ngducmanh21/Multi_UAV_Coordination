@@ -1,14 +1,5 @@
-export const workflowMarkup = `
-  <div id="workflow-tabs" class="intake-switch workspace-nav" hidden>
-    <button type="button" data-workspace="orders">Missions</button>
-    <button type="button" data-workspace="fleet">Đội UAV</button>
-    <button type="button" data-workspace="alerts">Cảnh báo</button>
-    <button type="button" data-workspace="logs">Nhật ký</button>
-    <button type="button" data-workspace="system">System</button>
-  </div>`;
-
 export const orderFields = `
-  <fieldset id="workflow-order-fields" hidden>
+  <fieldset id="workflow-order-fields" hidden disabled>
     <label>Điểm lấy hàng<select name="pickup_code"></select></label>
     <div class="order-fields">
       <label>Mã kiện<input name="sku" maxlength="32" value="HANG-LE" required></label>
@@ -26,10 +17,7 @@ export const orderFields = `
     </select></label>
   </fieldset>`;
 
-export const systemMarkup = `
-  <section id="workflow-system" hidden>
-    <h3>Hiệu quả của ca</h3><div id="business-kpis" class="business-kpis"></div>
-    <h3>Sự cố mô phỏng</h3>
+export const incidentMarkup = `
     <form id="incident-form">
       <label>Tình huống<select name="kind">
         <option value="weather">Thời tiết bất lợi</option>
@@ -41,8 +29,7 @@ export const systemMarkup = `
       <label id="incident-edge-label" hidden>Đoạn tuyến<select name="edge"></select></label>
       <button type="submit" data-write class="order-primary">Tạo sự cố</button>
     </form>
-    <div id="incident-list"></div>
-  </section>`;
+    <div id="incident-list"></div>`;
 
 const $ = id => document.getElementById(id);
 const phases = {
@@ -69,55 +56,25 @@ function element(tag, text, className) {
   return node;
 }
 
-export function bindWorkflowPanels({run, info, command, showRoute}) {
-  const active = Boolean(info.workflow);
+function actionButton(title, action, enabled) {
+  const node = element("button", title);
+  node.type = "button";
+  node.disabled = !enabled;
+  node.onclick = action;
+  return node;
+}
+
+export function bindOrderPanel({run, info, command, showRoute}) {
+  if (!info.workflow) return null;
   const labels = new Map(run.scenario.campus.pads.map(p => [p.node, `${p.code} · ${p.name}`]));
-  const sections = $("workflow-order-fields");
-  sections.hidden = !active;
-  sections.disabled = !active;
-  $("workflow-tabs").hidden = !active;
-  $("workflow-system").hidden = !active;
-  if (!active) return null;
-
-  const manual = $("manual-order"), incidentForm = $("incident-form");
+  const fields = $("workflow-order-fields");
+  fields.hidden = false;
+  fields.disabled = false;
+  const pickup = $("manual-order").elements.pickup_code;
+  for (const pad of info.pickups) pickup.add(new Option(labels.get(pad.node), pad.code));
+  pickup.value = "P-HUB";
   const opened = new Set();
-  let orderCache, incidentCache;
-  for (const pad of info.pickups) {
-    manual.elements.pickup_code.add(new Option(labels.get(pad.node), pad.code));
-  }
-  manual.elements.pickup_code.value = "P-HUB";
-  for (const v of run.scenario.fleet) {
-    incidentForm.elements.uav_id.add(new Option(v.uav_id, v.uav_id));
-  }
-
-  function actionButton(title, data, feedback, enabled) {
-    const node = element("button", title);
-    node.type = "button";
-    node.disabled = !enabled;
-    node.onclick = () => command(data, feedback);
-    return node;
-  }
-
-  function updateIncidentFields() {
-    const kind = incidentForm.elements.kind.value;
-    $("incident-uav-label").hidden = !["offline", "battery"].includes(kind);
-    $("incident-edge-label").hidden = kind !== "obstacle";
-  }
-  incidentForm.elements.kind.onchange = updateIncidentFields;
-  incidentForm.onsubmit = event => {
-    event.preventDefault();
-    const kind = incidentForm.elements.kind.value;
-    const data = {action: "incident", kind};
-    if (["offline", "battery"].includes(kind)) data.uav_id = incidentForm.elements.uav_id.value;
-    if (kind === "obstacle") {
-      if (!incidentForm.elements.edge.value) {
-        $("system-result").textContent = "Cần có tuyến đang điều phối để chọn đoạn hành lang.";
-        return;
-      }
-      data.edge = JSON.parse(incidentForm.elements.edge.value);
-    }
-    command(data, "system-result");
-  };
+  let orderCache;
 
   function renderOrders(snapshot, writable) {
     const { workflow } = snapshot;
@@ -164,7 +121,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
         const change = element("button", "Lưu ưu tiên");
         change.disabled = !writable;
         change.onclick = () => command({action:"priority", order_id:id, priority:select.value}, "order-result");
-        toolbar.append(select, change, actionButton("Hủy đơn", {action:"cancel", order_id:id}, "order-result", writable));
+        toolbar.append(select, change, actionButton("Hủy đơn", () => command({action:"cancel", order_id:id}, "order-result"), writable));
       }
       if (flow.receipt) detail.append(element("p", `Biên nhận${flow.receipt.source === "simulation" ? " tự động" : ""} t=${flow.receipt.time_s}s · ${conditionNames[flow.receipt.condition]}`));
       detail.append(toolbar);
@@ -179,25 +136,42 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     $("order-list").replaceChildren(...cards);
   }
 
-  function renderSystem(snapshot, writable) {
-    const m = snapshot.business_metrics, core = snapshot.metrics, workflow = snapshot.workflow;
-    const percent = m.confirmed ? `${Math.round(100*m.on_time/m.confirmed)}%` : "—";
-    const metrics = [
-      ["Đã xác nhận", `${m.confirmed}/${m.received}`],
-      ["Đang chờ điều phối", Object.values(workflow.orders).filter(o => ["queued","approval"].includes(o.phase)).length],
-      ["Lỗi / quá hạn", m.failed],
-      ["Đúng hạn (đơn đã nhận)", percent],
-      ["Thời gian giao TB", m.avg_delivery_s == null ? "—" : `${m.avg_delivery_s.toFixed(1)} s`],
-      ["Năng lượng", `${core.energy_wh.toFixed(2)} Wh`],
-      ["Thời gian chờ UAV", `${core.wait_s} s`],
-      ["Bước vi phạm khoảng cách", core.separation_violation_steps],
-    ];
-    $("business-kpis").replaceChildren(...metrics.map(([title, value]) => {
-      const metric = element("div", null, "business-kpi");
-      metric.append(element("strong", value), element("small", title));
-      return metric;
-    }));
-    const cache = JSON.stringify([workflow.incidents, Object.values(workflow.orders).map(o => [
+  return {renderOrders};
+}
+
+export function bindIncidents(config, command) {
+  const incidentForm = $("incident-form");
+  let incidentCache;
+  incidentForm.elements.uav_id.replaceChildren(...config.fleet.map(v => new Option(v.uav_id, v.uav_id)));
+  updateIncidentFields();
+
+  function updateIncidentFields() {
+    const kind = incidentForm.elements.kind.value;
+    $("incident-uav-label").hidden = !["offline", "battery"].includes(kind);
+    $("incident-edge-label").hidden = kind !== "obstacle";
+  }
+  incidentForm.elements.kind.onchange = updateIncidentFields;
+  incidentForm.onsubmit = event => {
+    event.preventDefault();
+    const kind = incidentForm.elements.kind.value;
+    const data = {action: "incident", kind};
+    if (["offline", "battery"].includes(kind)) data.uav_id = incidentForm.elements.uav_id.value;
+    if (kind === "obstacle") {
+      if (!incidentForm.elements.edge.value) {
+        $("system-result").textContent = "Cần có tuyến đang điều phối để chọn đoạn hành lang.";
+        return;
+      }
+      data.edge = JSON.parse(incidentForm.elements.edge.value);
+    }
+    command(data);
+  };
+
+  return (snapshot, writable) => {
+    const workflow = snapshot.workflow;
+    const incidents = (workflow?.incidents ?? []).filter(i => i.resolved_at == null).reverse();
+    incidentForm.hidden = !workflow;
+    incidentForm.querySelector("button[type=submit]").disabled = !writable;
+    const cache = JSON.stringify([incidents, snapshot.closed_edges, Object.values(workflow?.orders ?? {}).map(o => [
       o.phase, o.plan?.id, o.plan?.edges,
     ]), writable]);
     if (cache === incidentCache) return;
@@ -206,7 +180,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
     const chosen = select.value;
     select.replaceChildren(new Option("Chọn đoạn trên tuyến", ""));
     const added = new Set(snapshot.closed_edges.map(edge => JSON.stringify([...edge].sort())));
-    for (const [id, order] of Object.entries(workflow.orders)) {
+    for (const [id, order] of Object.entries(workflow?.orders ?? {})) {
       if (!["approval", "to_pickup", "pickup", "in_flight"].includes(order.phase)) continue;
       for (const [a, b] of order.plan?.edges ?? []) {
         const key = JSON.stringify([a,b].sort());
@@ -216,36 +190,21 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
       }
     }
     if ([...select.options].some(o => o.value === chosen)) select.value = chosen;
-    $("incident-list").replaceChildren(...workflow.incidents.slice().reverse().map(i => {
+    $("incident-list").replaceChildren(...(incidents.length ? incidents.map(i => {
       const box = element("article", null, "incident-card");
       box.append(element("strong", `#${i.id} · ${incidentNames[i.kind]}${i.uav_id ? " · " + i.uav_id : ""}`));
       box.append(element("p", i.resolved_at == null ? "Đang xử lý" : `Đã đóng t=${i.resolved_at}s`));
-      if (i.resolved_at == null) box.append(actionButton(i.kind === "battery"
-        ? "Cho phép sạc" : "Đánh dấu đã xử lý",
-        {action:"resolve", incident_id:i.id}, "system-result", writable));
+      if (i.edge) box.append(element("p", i.edge.join(" → ")));
+      box.append(actionButton(i.kind === "battery" ? "Cho phép sạc" : "Đánh dấu đã xử lý",
+        () => command({action:"resolve", incident_id:i.id}), writable));
       return box;
-    }));
-  }
+    }) : [element("p", "Chưa có sự cố đang mở.", "monitor-muted")]));
+  };
+}
 
-  function vehicleControl(v, workflow, writable) {
-    const maintenance = workflow.fleet[v.uav_id].maintenance;
-    return actionButton(maintenance ? "Xong bảo trì" : "Bảo trì",
-      {action:"maintenance", uav_id:v.uav_id, enabled:!maintenance}, "system-result",
-      writable && !v.edge && !v.target && !v.service && v.node === v.home);
-  }
-
-  function vehicleStatus(v, workflow) {
-    if (workflow.fleet[v.uav_id].maintenance) return "Đang bảo trì";
-    const incidents = workflow.incidents.filter(i => i.resolved_at == null);
-    if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "offline")) return "Mất kết nối";
-    if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "battery")) return "Pin thấp";
-    if (incidents.some(i => i.hold)) return "Tạm giữ ca";
-    if (v.charging) return "Đang sạc tại hub";
-    if (v.collection) return v.state === "pickup" ? "Đang lấy kiện" : "Đi lấy kiện";
-    if (v.cargo.length) return "Đang giao";
-    if (v.node !== v.home || v.edge || v.target || v.service) return "Đang về bãi";
-    return "Sẵn sàng";
-  }
-
-  return {renderOrders, renderSystem, vehicleControl, vehicleStatus};
+export function maintenanceButton(v, workflow, writable, command) {
+  const maintenance = workflow?.fleet?.[v.uav_id]?.maintenance;
+  return actionButton(maintenance ? "Xong bảo trì" : "Bảo trì",
+    () => command({action: "maintenance", uav_id: v.uav_id, enabled: !maintenance}),
+    Boolean(workflow && writable && !v.edge && !v.target && !v.service && v.node === v.home));
 }

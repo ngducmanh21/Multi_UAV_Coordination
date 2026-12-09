@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDemoRun } from "../../web/data/demoRun.js";
+import { liveMetrics } from "../../web/data/liveMetrics.js";
+import { telemetryPoints } from "../../web/controls/LiveTelemetryChart.js";
 import {
   buildMonitor,
   sampleAt,
@@ -70,4 +72,42 @@ test("demo never claims verified separation and queued states use scheduled depa
 test("speed chart remains nonnegative while coordinate charts preserve negative positions", () => {
   assert.deepEqual(signalDomain([0, 0], "speed"), { min: 0, max: 5 });
   assert.deepEqual(signalDomain([-100, -100], "x"), { min: -105, max: -95 });
+});
+
+test("live KPIs count airborne orders and corridor replans from the same snapshot", () => {
+  const pad = [0, 0, 0.17];
+  const data = {
+    config: {campus: {pads: [{node: "home"}]}, nodes: {home: pad, corridor: [0, 0, 35]}},
+    plan_versions: [{reason: "locker_dispatch"}, {reason: "close_edge"}, {reason: "event_onboard_replan"}],
+    snapshot: {
+      plan_version: 3,
+      metrics: {delivered: 1, total_orders: 3, on_time_rate: 1, separation_violation_steps: 0},
+      vehicles: [
+        {node: "home", position: pad, edge: {to: "corridor"}, charging: false, cargo: [], battery_wh: 30, energy_wh: 28},
+        {node: "corridor", position: [0, 0, 35], cargo: [{order_id: "in-flight"}], battery_wh: 30, energy_wh: 18},
+      ],
+      closed_edges: [["home", "corridor"]],
+      workflow: {orders: {waiting: {phase: "queued"}, flying: {phase: "in_flight"}, complete: {phase: "confirmed"}}},
+    },
+  };
+  const {airborne, flyingOrders, onTime, queued, minimumBattery, plan, replan} = liveMetrics(data);
+  assert.deepEqual({airborne, flyingOrders, onTime, queued, minimumBattery, plan, replan},
+    {airborne: 1, flyingOrders: 1, onTime: 1, queued: 1, minimumBattery: 60, plan: 3, replan: 1});
+});
+
+test("live chart aligns the sample window and reports measured horizontal speed", () => {
+  const vehicle = {uav_id: "UAV-01", battery_wh: 30};
+  const data = {
+    snapshot: {sim_time: 400},
+    telemetry: [
+      {uav_id: "UAV-01", time_s: 99, x: 0, y: 0, z: 30},
+      {uav_id: "UAV-01", time_s: 100, x: 3, y: 4, z: 40},
+      {uav_id: "UAV-02", time_s: 101, x: 8, y: 5, z: 40},
+      {uav_id: "UAV-01", time_s: 102, x: 9, y: 12, z: 60},
+    ],
+    vehicle_state: [{uav_id: "UAV-01", time_s: 102, energy_wh: 15}],
+  };
+  assert.deepEqual(telemetryPoints(data, vehicle, "speed"), [[100, 5], [102, 5]]);
+  assert.deepEqual(telemetryPoints(data, vehicle, "altitude"), [[100, 40], [102, 60]]);
+  assert.deepEqual(telemetryPoints(data, vehicle, "battery"), [[102, 50]]);
 });

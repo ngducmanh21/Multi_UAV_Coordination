@@ -596,7 +596,7 @@ async def events(event: dict):
 
 def operation_status(*, include_pads=False):
     if not session:
-        return {"run_id": None, "operation": False, "control_state": None}
+        return {"run_id": None, "operation": False, "control_state": None, "storage": repository.kind}
     env = session["env"]
     operation = bool(session["metadata"].get("operation"))
     result = {

@@ -51,6 +51,7 @@ export function mountControlHeader(page, query) {
           <a href="./?live=1" ${live ? 'aria-current="true"' : ""}>
             ${icon("signal")}<span>Kết nối phiên live<small>Backend mô phỏng</small></span>
           </a>
+          ${!isMap ? `<a href="system.html">${systemIcon}<span>System live</span></a>` : ""}
           ${campusReplays.map(replay => `
             <a href="${campusPage(isMap ? "./" : "system.html", {policy: replay.key, archive: !isMap})}"
                ${!live && replay.key === policy ? 'aria-current="true"' : ""}>

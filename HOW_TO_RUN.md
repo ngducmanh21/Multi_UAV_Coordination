@@ -55,10 +55,11 @@ hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã
    và khởi hành khi an toàn. Đơn chưa có tuyến hoặc UAV phù hợp ở lại
    hàng đợi và được xét lại tự động. Với ca tạm dừng, chọn
    **System → Tiếp tục** để bắt đầu xử lý hàng đợi.
-3. Chọn **Đội UAV** trên Live Map hoặc trong **System**. Chọn một UAV để
-   xem vị trí, tốc độ, độ cao, pin, tải, điểm kế tiếp và tiến độ đơn.
-   **Cảnh báo** cho biết UAV liên quan và lý do chờ hoặc nhường đường.
-   **Nhật ký** lọc theo UAV, nhóm sự kiện, mức độ và mã đơn.
+3. Đọc số liệu tóm tắt trên thanh đầu Live Map. Trong bảng bên phải,
+   chọn **Fleet** để xem đội bay hoặc **Metrics** để xem chỉ số chi tiết.
+   Mở **System** trên header để chọn UAV, xem biểu đồ và theo dõi
+   **Cảnh báo xung đột** và **Nhật ký**. Nhật ký lọc theo UAV, nhóm sự kiện,
+   mức độ và mã đơn.
 4. Khi UAV đang bay, vào **System → Sự cố mô phỏng → Đóng đoạn hành lang**.
    Chọn một đoạn còn ở phía trước trên tuyến đang hoạt động rồi bấm **Tạo
    sự cố**. Theo dõi đặt lại tuyến trong **Nhật ký**. Nếu mất tuyến, ca
@@ -70,6 +71,11 @@ hẹn lấy kiện hoặc điểm giao. Khi tạo đơn, kiện giả lập đã
 
 Ca điều phối từ phiên bản cũ vẫn xem được qua lịch sử. Mở ca mới để chạy
 quy trình hub chung.
+
+Live Map và System dùng chung phiên backend trong cùng tab. Chọn **Ngắt
+kết nối** trong menu trạng thái để xóa phiên trình duyệt. Dùng **Xuất báo
+cáo JSON** trong System để lấy dữ liệu ca, và **Mở replay** để xem lại
+luồng nghiên cứu ở `system.html?archive=1`.
 
 ## Kiểm tra khi không kết nối được
 

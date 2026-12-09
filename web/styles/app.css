@@ -1848,6 +1848,25 @@ footer button .icon {
   color: #754908;
   font-size: 11px;
 }
+
+.campus-map { --hud-height: 62px; }
+.campus-map:has(.live-metrics.collapsed) { --hud-height: 38px; }
+.campus-map #viewer { top: var(--hud-height); }
+.campus-map .map-heading { top: calc(var(--hud-height) + 12px); }
+.campus-map #panel { --panel-width: clamp(300px, 26vw, 352px); }
+@media (min-width: 901px) {
+  .campus-map { --panel-width: clamp(300px, 26vw, 352px); }
+  .campus-map #panel {
+    top: calc(var(--hud-height) + 12px);
+    max-height: calc(100% - var(--hud-height) - var(--playback-height) - 24px);
+  }
+  .campus-map #open-panel { top: calc(var(--hud-height) + 12px); }
+}
+@media (max-width: 900px) {
+  .campus-map #panel.expanded {
+    height: min(590px, calc(100% - var(--hud-height) - var(--playback-height) - 16px));
+  }
+}
 @media (max-width: 480px) {
   .airspace-link { font-size: 10px; padding-inline: 8px; }
 }

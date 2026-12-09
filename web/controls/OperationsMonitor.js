@@ -1,40 +1,46 @@
+import { batteryPercent, percent, vehicleOrder, vehicleStatus } from "../data/liveMetrics.js";
+import { maintenanceButton } from "./WorkflowPanels.js";
+import { renderTelemetryChart } from "./LiveTelemetryChart.js";
+
 const $ = id => document.getElementById(id);
 const pageSize = 30;
 
 export const monitorMarkup = `
-  <section id="fleet-view" class="monitor-view" hidden>
-    <div class="monitor-layout">
-      <section aria-labelledby="fleet-monitor-title" class="monitor-card">
-        <h3 id="fleet-monitor-title">Đội bay</h3>
-        <div id="monitor-vehicles" class="monitor-vehicles"></div>
-      </section>
-      <section class="monitor-card" aria-labelledby="monitor-vehicle-name">
-        <div class="monitor-head"><div><h3 id="monitor-vehicle-name">UAV</h3><p id="monitor-vehicle-state"></p></div>
-          <div class="monitor-controls"><button id="monitor-locate" type="button">Định vị trên bản đồ</button>
-            <div id="monitor-maintenance"></div></div>
-        </div>
+  <section id="fleet-view" class="monitor-card" aria-labelledby="fleet-monitor-title">
+    <div class="live-section-heading"><div><h2 id="fleet-monitor-title">Đội UAV & hub sạc</h2>
+      <p>Chọn UAV để xem telemetry và nhiệm vụ.</p></div><span class="live-label">P-HUB</span></div>
+    <div id="monitor-vehicles" class="monitor-vehicles"></div>
+    <section class="live-telemetry" aria-labelledby="monitor-vehicle-name">
+      <div class="monitor-head"><div><h3 id="monitor-vehicle-name">UAV</h3><p id="monitor-vehicle-state"></p></div>
+        <a id="monitor-locate" class="system-link" href="./">Định vị trên Live Map ↗</a>
+      </div>
+      <div class="chart-header">
+        <label>Tín hiệu<select id="monitor-signal">
+          <option value="battery">Pin (%)</option><option value="energy">Pin (Wh)</option>
+          <option value="altitude">Độ cao (m)</option><option value="speed">Tốc độ ngang (m/s)</option>
+        </select></label>
+        <small>300 giây mô phỏng gần nhất</small>
+      </div>
+      <div id="monitor-chart"></div>
+      <p id="monitor-chart-note" class="monitor-muted"></p>
+      <details class="live-inspector"><summary>Chi tiết tín hiệu, tuyến và hoạt động</summary>
         <dl id="monitor-telemetry" class="monitor-telemetry"></dl>
-        <div class="monitor-detail">
-          <section><h4>Nhiệm vụ và tuyến</h4><dl id="monitor-route"></dl></section>
-          <section><h4>Pin trong 300 giây mô phỏng</h4>
-            <canvas id="monitor-chart" width="720" height="156" role="img" aria-label="Lịch sử phần trăm pin"></canvas>
-            <p id="monitor-chart-note" class="monitor-muted"></p>
-          </section>
-        </div>
-        <h4>Hoạt động gần nhất</h4>
-        <ol id="monitor-activity" class="monitor-events"></ol>
-      </section>
-    </div>
-  </section>
-  <section id="alerts-view" class="monitor-view" hidden>
-    <div class="monitor-kpis" id="alert-summary"></div>
-    <div class="monitor-detail">
-      <section class="monitor-card"><h3>Cảnh báo đang mở</h3><div id="monitor-alerts"></div></section>
-      <section class="monitor-card"><h3>Đơn chờ điều phối</h3><div id="monitor-queue"></div></section>
-    </div>
-    <section class="monitor-card"><h3>Lịch sử cảnh báo</h3><ol id="monitor-alert-history" class="monitor-events"></ol></section>
-  </section>
-  <section id="logs-view" class="monitor-view monitor-card" hidden>
+        <h4>Nhiệm vụ và tuyến</h4><dl id="monitor-route" class="monitor-telemetry"></dl>
+        <h4>Hoạt động gần nhất</h4><ol id="monitor-activity" class="monitor-events"></ol>
+      </details>
+    </section>
+  </section>`;
+
+export const alertMarkup = `
+  <section id="alerts" class="monitor-card" aria-labelledby="alerts-heading">
+    <div class="live-section-heading"><h2 id="alerts-heading">Cảnh báo xung đột</h2><span id="alert-count" class="live-label"></span></div>
+    <div id="monitor-alerts"></div>
+    <details id="monitor-queued-details" class="live-inspector"><summary id="monitor-queue-count">Đơn chờ điều phối</summary>
+      <div id="monitor-queue"></div></details>
+  </section>`;
+
+export const logsMarkup = `
+  <section id="live-logs" class="monitor-card" aria-label="Nhật ký điều phối">
     <div class="monitor-head"><h3>Nhật ký ca</h3><small id="monitor-log-count" class="monitor-muted"></small></div>
     <div class="monitor-filters">
       <label>UAV<select id="monitor-log-uav"><option value="">Tất cả UAV</option></select></label>
@@ -104,61 +110,37 @@ function eventList(target, events, empty) {
   }) : [el("li", empty, "monitor-muted")]));
 }
 
-function chart(canvas, samples, capacity) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const {width, height} = canvas;
-  const left = 38, bottom = height - 24, top = 13, right = width - 12;
-  ctx.clearRect(0, 0, width, height);
-  ctx.font = "12px system-ui";
-  ctx.lineWidth = 1;
-  for (const percent of [0, 25, 50, 75, 100]) {
-    const y = bottom - (bottom - top) * percent / 100;
-    ctx.strokeStyle = "#dbe5ef";
-    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
-    ctx.fillStyle = "#52677c"; ctx.fillText(percent.toString(), 4, y + 4);
-  }
-  if (!samples.length || !capacity) return;
-  const first = samples[0].time_s, last = samples.at(-1).time_s;
-  const duration = Math.max(1, last - first);
-  ctx.strokeStyle = "#087b98";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  for (const [i, frame] of samples.entries()) {
-    const x = left + (right - left) * (frame.time_s - first) / duration;
-    const y = bottom - (bottom - top) * Math.max(0, Math.min(1, frame.energy_wh / capacity));
-    if (i) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-    if (i === samples.length - 1) {
-      ctx.stroke();
-      ctx.beginPath(); ctx.fillStyle = "#087b98"; ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  ctx.fillStyle = "#52677c";
-  ctx.fillText(sim(first), left, height - 5);
-  if (last !== first) ctx.fillText(sim(last), right - ctx.measureText(sim(last)).width, height - 5);
-}
-
-export function bindOperationsMonitor(run, workflow) {
-  const names = new Map(run.scenario.campus.pads.map(p => [p.node, p.code]));
+export function bindOperationsMonitor(run, command) {
+  const names = new Map(run.config.campus.pads.map(p => [p.node, p.code]));
   const location = node => node == null ? "—" : names.get(node) ?? `Nút ${node}`;
-  const crew = run.scenario.fleet.map(v => v.uav_id);
+  const crew = run.config.fleet.map(v => v.uav_id);
   let selected = crew[0], page = 0, lastSnapshot, lastWritable;
-  for (const uid of crew) $("monitor-log-uav").add(new Option(uid, uid));
+  const filter = $("monitor-log-uav");
+  filter.replaceChildren(new Option("Tất cả UAV", ""), ...crew.map(uid => new Option(uid, uid)));
+  reusedEvents.delete($("monitor-log"));
+  reusedEvents.delete($("monitor-activity"));
   const crewButtons = new Map();
-  $("monitor-locate").onclick = () => {
-    window.dispatchEvent(new CustomEvent("locate-monitor-uav", {detail: selected}));
-    $("workspace").close();
-  };
+  $("monitor-vehicles").replaceChildren();
   for (const uid of crew) {
+    const card = el("article", null, "monitor-vehicle-card");
     const button = el("button", null, "monitor-vehicle");
     button.type = "button";
-    const title = el("strong", uid), status = el("small"), battery = el("span", null, "monitor-battery");
-    button.append(title, status, battery);
+    const title = el("strong", uid);
+    const status = el("small");
+    const bay = el("small", null, "monitor-bay");
+    const battery = el("span", null, "monitor-battery");
+    const meter = el("progress");
+    meter.max = 100;
+    meter.setAttribute("aria-label", `Pin ${uid}`);
+    const cargo = el("p", null, "monitor-payload");
+    const maintenance = el("div");
+    button.append(title, bay, status, battery, meter, cargo);
+    card.append(button, maintenance);
     button.onclick = () => { selected = uid; renderFleet(lastSnapshot, lastWritable); };
-    crewButtons.set(uid, {button,status,battery});
-    $("monitor-vehicles").append(button);
+    crewButtons.set(uid, {button, status, bay, battery, meter, cargo, maintenance});
+    $("monitor-vehicles").append(card);
   }
+  $("monitor-signal").onchange = () => renderFleet(lastSnapshot, lastWritable);
 
   function renderFleet(snapshot, writable) {
     lastSnapshot = snapshot;
@@ -168,21 +150,28 @@ export function bindOperationsMonitor(run, workflow) {
     for (const v of snapshot.vehicles) {
       const row = crewButtons.get(v.uav_id);
       row.button.setAttribute("aria-pressed", String(v.uav_id === selected));
-      row.status.textContent = workflow.vehicleStatus(v, snapshot.workflow);
-      row.battery.textContent = `${Math.round(100 * v.energy_wh / v.battery_wh)}%`;
+      const {id, load} = vehicleOrder(snapshot, v);
+      const charge = batteryPercent(v);
+      row.bay.textContent = location(v.home);
+      row.status.textContent = vehicleStatus(v, snapshot.workflow);
+      row.battery.textContent = `${percent(charge)} · ${fixed(v.energy_wh,2)} Wh`;
+      row.meter.value = charge ?? 0;
+      row.meter.dataset.low = String(charge < 20);
+      row.cargo.textContent = `${fixed(v.position[2])} m · ${fixed(load,2)} kg · ${id ?? "Trống"}`;
+      const maintenance = maintenanceButton(v, snapshot.workflow, writable, command);
+      const previous = row.maintenance.firstChild;
+      if (!previous || previous.textContent !== maintenance.textContent) row.maintenance.replaceChildren(maintenance);
+      else {
+        previous.disabled = maintenance.disabled;
+        previous.onclick = maintenance.onclick;
+      }
     }
     const sample = monitor?.fleet[vehicle.uav_id] ?? {};
-    const mass = vehicle.cargo.reduce((sum, o) => sum + o.mass_kg, 0);
+    const {id, order, flow, load} = vehicleOrder(snapshot, vehicle);
     const heading = sample.heading_deg == null ? "—" : `${fixed(sample.heading_deg,0)}°`;
-    $("monitor-vehicle-name").textContent = `${selected} · Ô ${location(vehicle.home)}`;
-    $("monitor-vehicle-state").textContent = `${workflow.vehicleStatus(vehicle, snapshot.workflow)} · Mẫu ${sim(sample.sample_s)}`;
-    const maintenance = workflow.vehicleControl(vehicle, snapshot.workflow, writable);
-    const previous = $("monitor-maintenance").firstChild;
-    if (!previous || previous.textContent !== maintenance.textContent) $("monitor-maintenance").replaceChildren(maintenance);
-    else {
-      previous.disabled = maintenance.disabled;
-      previous.onclick = maintenance.onclick;
-    }
+    $("monitor-vehicle-name").textContent = selected;
+    $("monitor-vehicle-state").textContent = `${vehicleStatus(vehicle, snapshot.workflow)} · Mẫu ${sim(sample.sample_s ?? snapshot.sim_time)}`;
+    $("monitor-locate").href = `./?${new URLSearchParams({uav: selected})}`;
     const metric = (value, unit, digits = 1) => Number.isFinite(value) ? `${fixed(value,digits)} ${unit}` : "—";
     setPairs($("monitor-telemetry"), [
       ["Pin", `${fixed(vehicle.energy_wh,2)} / ${fixed(vehicle.battery_wh,0)} Wh`],
@@ -193,16 +182,13 @@ export function bindOperationsMonitor(run, workflow) {
       ["Hướng", heading],
       ["Độ cao ENU", metric(vehicle.position[2], "m")],
       ["Tọa độ X / Y", `${fixed(vehicle.position[0])} / ${fixed(vehicle.position[1])} m`],
-      ["Tải", `${fixed(mass,2)} / ${fixed(vehicle.capacity_kg,0)} kg`],
+      ["Tải", `${fixed(load,2)} / ${fixed(vehicle.capacity_kg,0)} kg`],
     ]);
-    const orderIds = sample.order_ids ?? [];
-    const order = snapshot.orders.find(o => o.order_id === orderIds[0]);
-    const flow = snapshot.workflow.orders[orderIds[0]];
     const decision = snapshot.policy_decisions.find(entry => entry.uav_id === selected);
     const decisionReason = {action_mask:"Không đáp ứng điều kiện bay", joint_reservation:"Nhường vì khoảng cách dự kiến"};
     setPairs($("monitor-route"), [
-      ["Mã đơn", orderIds.join(", ") || "—"],
-      ["Lấy → giao", order ? `${location(flow.pickup_node)} → ${location(order.goal)}` : "—"],
+      ["Mã đơn", id ?? "—"],
+      ["Lấy → giao", order ? `${location(flow?.pickup_node)} → ${location(order.goal)}` : "—"],
       ["Vị trí trên graph", vehicle.edge ? `${location(vehicle.node)} → ${location(vehicle.edge.to)}` : location(vehicle.node)],
       ["Đích hiện tại", location(vehicle.target)],
       ["Hạn giao", sim(order?.deadline_s)],
@@ -214,28 +200,17 @@ export function bindOperationsMonitor(run, workflow) {
       ["Lệnh vừa chạy", decision ? decision.executed_action === 0 ? "Chờ / giữ cạnh" : `Bay theo cạnh #${decision.executed_action}` : "—"],
       ["Can thiệp", decisionReason[decision?.intervention_reason] ?? "—"],
     ]);
-    const frames = run.online.vehicle_state.filter(f => f.uav_id === selected && f.time_s >= snapshot.sim_time - 300);
-    chart($("monitor-chart"), frames, vehicle.battery_wh);
-    $("monitor-chart-note").textContent = frames.length
-      ? `${sim(frames[0].time_s)} đến ${sim(frames.at(-1).time_s)} · ${frames.length} mẫu pin`
-      : "Đang chờ mẫu pin.";
-    eventList($("monitor-activity"), run.online.events.filter(e => idsOf(e).has(selected)).slice(-6).reverse(),
+    $("monitor-chart-note").textContent = renderTelemetryChart($("monitor-chart"), run, vehicle, $("monitor-signal").value);
+    eventList($("monitor-activity"), run.events.filter(e => idsOf(e).has(selected)).slice(-6).reverse(),
               "UAV chưa có sự kiện trong ca.");
   }
 
   function renderAlerts(snapshot) {
     const alerts = snapshot.monitor?.alerts ?? [];
-    const incidents = snapshot.workflow.incidents.filter(i => i.resolved_at == null);
-    const queue = Object.entries(snapshot.workflow.orders).filter(([, flow]) => ["queued","approval"].includes(flow.phase));
-    const stats = [["Cảnh báo đang mở", alerts.length], ["Sự cố đang mở", incidents.length],
-      ["Bước vi phạm", snapshot.metrics.separation_violation_steps],
-      ["Khoảng cách nhỏ nhất", Number.isFinite(snapshot.metrics.minimum_separation_m)
-        ? `${fixed(snapshot.metrics.minimum_separation_m,2)} m` : "—"]];
-    $("alert-summary").replaceChildren(...stats.map(([title, value]) => {
-      const node = el("div", null, "business-kpi");
-      node.append(el("strong", value), el("small", title));
-      return node;
-    }));
+    const queue = Object.entries(snapshot.workflow?.orders ?? {}).filter(([, flow]) => ["queued","approval"].includes(flow.phase));
+    $("alert-count").textContent = `${alerts.length} đang mở`;
+    $("alert-count").dataset.tone = alerts.some(a => a.severity === "error") ? "critical" : alerts.length ? "warning" : "";
+    $("monitor-queue-count").textContent = `Đơn chờ điều phối (${queue.length})`;
     const cards = alerts.map(alert => {
       const item = el("article", null, `monitor-alert ${alert.severity}`);
       item.append(el("strong", alert.message),
@@ -250,22 +225,13 @@ export function bindOperationsMonitor(run, workflow) {
       if (detail) item.append(el("p", detail));
       return item;
     });
-    const titles = {weather:"Thời tiết bất lợi", offline:"Mất kết nối UAV", battery:"Pin thấp",
-                    obstacle:"Đóng hành lang"};
-    for (const i of incidents) {
-      const card = el("article", null, `monitor-alert ${i.hold ? "error" : "warning"}`);
-      card.append(el("strong", titles[i.kind] ?? i.kind), el("p",
-        [i.uav_id, i.edge?.join(" → "), sim(i.time_s), i.hold ? "Đang giữ ca" : "Đang mở"].filter(Boolean).join(" · ")));
-      cards.push(card);
-    }
-    $("monitor-alerts").replaceChildren(...(cards.length ? cards : [el("p", "Hiện không có cảnh báo hoặc sự cố mở.", "monitor-muted")]));
+    $("monitor-alerts").replaceChildren(...(cards.length ? cards : [el("p", "Chưa có cảnh báo xung đột đang mở.", "monitor-muted")]));
     $("monitor-queue").replaceChildren(...(queue.length ? queue.map(([id, flow]) => {
       const group = el("article", null, "monitor-queue-item");
       group.append(el("strong", id), el("p", flow.reason ?? "Đợi ca tiếp tục để tự điều phối."));
       return group;
     }) : [el("p", "Hiện không có đơn chờ.", "monitor-muted")]));
-    eventList($("monitor-alert-history"), run.online.events.filter(e => category(e) === "safety").slice(-20).reverse(),
-              "Chưa ghi nhận cảnh báo trong ca.");
+
   }
 
   function renderLogs() {
@@ -273,7 +239,7 @@ export function bindOperationsMonitor(run, workflow) {
     const group = $("monitor-log-category").value;
     const severity = $("monitor-log-level").value;
     const term = $("monitor-log-search").value.trim().toLocaleLowerCase("vi");
-    const matches = run.online.events.filter(event =>
+    const matches = run.events.filter(event =>
       (!uid || idsOf(event).has(uid)) && (!group || category(event) === group) &&
       (!severity || (event.severity ?? "info") === severity) &&
       (!term || [event.message, event.event_type, event.order_id, event.event_id,
@@ -281,7 +247,7 @@ export function bindOperationsMonitor(run, workflow) {
     ).reverse();
     const pages = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page, pages - 1);
-    $("monitor-log-count").textContent = `${matches.length} / ${run.online.events.length} sự kiện`;
+    $("monitor-log-count").textContent = `${matches.length} / ${run.events.length} sự kiện`;
     $("monitor-log-page").textContent = `Trang ${page + 1} / ${pages}`;
     $("monitor-log-back").disabled = page === 0;
     $("monitor-log-next").disabled = page + 1 === pages;
@@ -290,7 +256,7 @@ export function bindOperationsMonitor(run, workflow) {
   }
 
   for (const id of ["monitor-log-uav", "monitor-log-category", "monitor-log-level", "monitor-log-search"]) {
-    $(id).addEventListener("input", () => { page = 0; renderLogs(); });
+    $(id).oninput = () => { page = 0; renderLogs(); };
   }
   $("monitor-log-back").onclick = () => { page--; renderLogs(); };
   $("monitor-log-next").onclick = () => { page++; renderLogs(); };

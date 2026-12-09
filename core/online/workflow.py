@@ -1,6 +1,7 @@
 """Operational Campus workflow on top of the existing corridor simulator."""
 
 from copy import deepcopy
+from time import perf_counter
 
 from .environment import CorridorEnv
 
@@ -215,13 +216,11 @@ class WorkflowEnv(CorridorEnv):
             v["energy_wh"] = min(v["energy_wh"], v["reserve_wh"])
             self.states[-len(self.vehicles) + self.vehicles.index(v)]["energy_wh"] = v["energy_wh"]
         if kind == "obstacle":
-            self.add_event({"type": "close_edge", "edge": edge})
-            self._refresh_reservations()
+            self._change_corridor("close_edge", edge)
             blocked = any(v["target"] and v["uav_id"] not in self.reservations for v in self.vehicles)
             incident["hold"] = blocked
             self._event("route_review", "Tạm dừng để kiểm tra tuyến" if blocked else "Đã cập nhật đặt chỗ theo hành lang đang mở",
                         severity="warning")
-            self._update_active_routes()
         self._event("incident_opened", f"Sự cố mô phỏng · {kind}", uav_id=uav_id,
                     severity="warning", payload={"incident_id": incident["id"]})
         return incident["hold"]
@@ -231,14 +230,19 @@ class WorkflowEnv(CorridorEnv):
         if not incident:
             raise ValueError("Sự cố đã đóng hoặc không tồn tại.")
         if incident["kind"] == "obstacle":
-            self.add_event({"type": "open_edge", "edge": incident["edge"]})
-            self._refresh_reservations()
-            self._update_active_routes()
+            self._change_corridor("open_edge", incident["edge"])
         incident["resolved_at"] = self.time
         self._event("incident_resolved", f"Đã xử lý sự cố #{incident_id}", severity="info")
 
     def has_hold(self):
         return any(i["hold"] for i in self.active_incidents())
+
+    def _change_corridor(self, kind, edge):
+        started = perf_counter()
+        self.add_event({"type": kind, "edge": edge})
+        self._refresh_reservations()
+        self._update_active_routes()
+        self.replan_latencies[-1] = (perf_counter() - started) * 1000
 
     def _update_active_routes(self):
         for v in self.vehicles:

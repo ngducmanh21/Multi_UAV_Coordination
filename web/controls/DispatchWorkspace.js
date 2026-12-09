@@ -1,31 +1,20 @@
-import { bindWorkflowPanels, describeIntake, workflowMarkup, orderFields, systemMarkup } from "./WorkflowPanels.js";
+import { bindOrderPanel, describeIntake, orderFields } from "./WorkflowPanels.js";
 import { icon } from "./icons.js";
-import { bindOperationsMonitor, monitorMarkup } from "./OperationsMonitor.js";
+import { bindDisconnect, connectionError, isActiveShift, shiftLabel } from "../data/liveOperations.js";
 
 const $ = id => document.getElementById(id);
-const formatState = (info, connected) => {
-  if (!connected) return "Mất kết nối";
-  if (info.control_state === "paused") return info.paused_by_incident ? "Đang giữ vì sự cố" : "Tạm dừng";
-  if (info.control_state === "stopped") return "Đã đóng ca";
-  if (info.control_state === "ended") return info.status === "failed" ? "Ca lỗi" : "Hết ca";
-  if (info.charging) return "Đang sạc tại hub";
-  return info.waiting ? "Chờ đơn" : "Đang điều phối";
-};
-
 export function setupDispatchNavigation() {
   const connect = $("connect-panel"), dialog = $("workspace");
-  const open = (event, type) => {
+  const open = event => {
     if (!connect.hidden) {
       $("connect-operations").elements.backend.focus();
       return;
     }
-    dialog.dispatchEvent(new CustomEvent("open-workspace", {detail: {type, trigger: event.currentTarget}}));
+    dialog.dispatchEvent(new CustomEvent("open-workspace", {detail: event.currentTarget}));
   };
-  $("open-orders").onclick = event => open(event, "orders");
-  $("open-system").onclick = event => open(event, "system");
-  $("open-fleet").onclick = event => open(event, "fleet");
-  $("open-alerts").onclick = event => open(event, "alerts");
-  $("quick-order").onclick = event => open(event, "orders");
+  $("open-orders").onclick = open;
+  $("quick-order").onclick = open;
+  bindDisconnect();
   $("reconnect").onclick = () => {
     $("session-selector").open = false;
     if (connect.hidden) location.reload();
@@ -50,13 +39,11 @@ export function bindDispatchWorkspace(connection) {
   const padName = new Map(run.scenario.campus.pads.map(p => [p.node, `${p.code} · ${p.name}`]));
   let info = connection.info, connected = true, preview = [], submitting = false;
   let trigger;
-  let view = "orders";
   dialog.innerHTML = `
-    <div class="workspace-head"><h2 id="workspace-title" tabindex="-1"></h2>
+    <div class="workspace-head"><h2 id="workspace-title" tabindex="-1">Missions · Đơn giao</h2>
       <button id="close-workspace" type="button" aria-label="Đóng">×</button>
     </div>
     <div class="workspace-body">
-      ${workflowMarkup}
       <section id="orders-view">
         <div class="order-workbench">
           <section class="order-intake" aria-labelledby="intake-title">
@@ -97,25 +84,12 @@ export function bindDispatchWorkspace(connection) {
           </section>
         </div>
       </section>
-      <section id="system-view" hidden>
-        <h3>Ca điều phối</h3>
-        <p id="system-state" role="status"></p>
-        <div class="shift-controls">
-          <button id="pause-shift" type="button">Tạm dừng</button>
-          <button id="resume-shift" type="button">Tiếp tục</button>
-          <button id="end-shift" type="button">Kết thúc ca</button>
-          <button id="next-shift" type="button" hidden>Mở ca mới</button>
-        </div>
-        <p id="system-result" class="workspace-feedback" role="status"></p>
-        ${systemMarkup}
-      </section>
-      ${monitorMarkup}
     </div>`;
   const manual = $("manual-order"), excel = $("excel-order");
   const select = manual.elements.pad_code;
   select.add(new Option("Chọn bãi giao", ""));
   for (const [code, pad] of pads) select.add(new Option(`${code} · ${pad.name}`, code));
-  const workflow = bindWorkflowPanels({
+  const workflow = bindOrderPanel({
     run, info,
     command,
     showRoute(orderId) {
@@ -123,30 +97,12 @@ export function bindDispatchWorkspace(connection) {
       dialog.close();
     },
   });
-  const monitor = workflow && bindOperationsMonitor(run, workflow);
-  function setView(type) {
-    view = type;
-    for (const section of ["orders", "system", "fleet", "alerts", "logs"]) {
-      $(section + "-view").hidden = type !== section;
-    }
-    for (const button of $("workflow-tabs").querySelectorAll("[data-workspace]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.workspace === type));
-    }
-    $("workspace-title").textContent = {
-      orders: "Missions · Đơn giao", system: "System · Điều phối live",
-      fleet: "Dashboard · Đội UAV", alerts: "Cảnh báo vận hành", logs: "Nhật ký điều phối",
-    }[type];
+  dialog.addEventListener("open-workspace", event => {
+    trigger = event.detail;
     if (!dialog.open) dialog.showModal();
     render();
     $("workspace-title").focus();
-  }
-  dialog.addEventListener("open-workspace", event => {
-    trigger = event.detail.trigger;
-    setView(event.detail.type);
   });
-  for (const button of $("workflow-tabs").querySelectorAll("[data-workspace]")) {
-    button.onclick = () => setView(button.dataset.workspace);
-  }
   $("close-workspace").onclick = () => dialog.close();
   dialog.addEventListener("close", () => trigger?.focus());
 
@@ -165,14 +121,10 @@ export function bindDispatchWorkspace(connection) {
   }
   $("order-file").onchange = clearPreview;
 
-  const accepting = () => connected && !["ended", "stopped"].includes(info.control_state);
+  const accepting = () => connected && isActiveShift(info);
   function renderButtons() {
     for (const button of dialog.querySelectorAll("[data-write]")) button.disabled = !accepting() || submitting;
     $("get-template").disabled = !connected || submitting;
-    $("pause-shift").disabled = !accepting() || info.control_state === "paused" || submitting;
-    $("resume-shift").disabled = !accepting() || info.control_state !== "paused" || info.paused_by_incident || submitting;
-    $("end-shift").disabled = !accepting() || submitting;
-    $("next-shift").hidden = !connected || accepting();
     $("quick-order").disabled = !accepting();
   }
 
@@ -184,8 +136,7 @@ export function bindDispatchWorkspace(connection) {
     try {
       target.textContent = await action();
     } catch (error) {
-      target.textContent = error.message === "Failed to fetch"
-        ? "Không kết nối được backend. Kiểm tra trạng thái ca và thử lại." : error.message;
+      target.textContent = connectionError(error);
     } finally {
       submitting = false;
       renderButtons();
@@ -197,9 +148,7 @@ export function bindDispatchWorkspace(connection) {
     withFeedback(feedback, async () => {
       await request(path + "/workflow", {method: "POST", body: data});
       return ({
-        incident: "Đã ghi nhận sự cố mô phỏng.",
-        resolve: "Đã xử lý sự cố.",
-        cancel: "Đã hủy đơn.", maintenance: "Đã cập nhật bảo trì.", priority: "Đã cập nhật ưu tiên.",
+        cancel: "Đã hủy đơn.", priority: "Đã cập nhật ưu tiên.",
       })[data.action];
     });
   }
@@ -259,68 +208,44 @@ export function bindDispatchWorkspace(connection) {
     return "Điền đơn ở trang Orders và tra mã điểm lấy, điểm giao trong file.";
   });
 
-  for (const [id, command] of [["pause-shift","pause"],["resume-shift","resume"],["end-shift","stop"]]) {
-    $(id).onclick = () => {
-      if (command === "stop" && !confirm("Kết thúc ca? Những đơn còn chờ sẽ không được điều phối trong ca này.")) return;
-      withFeedback($("system-result"), async () => {
-        info = await request(path + "/control/" + command, {method: "POST"});
-        render();
-        return formatState(info, true);
-      });
-    };
-  }
-  $("next-shift").onclick = () => location.reload();
-
   function render() {
     renderButtons();
     if (!dialog.open) return;
     const snapshot = run.online.snapshot;
-    if (view === "orders") {
-      $("order-count").textContent = `${snapshot.orders.length} / 50`;
-      $("order-empty").hidden = snapshot.orders.length > 0;
-      if (workflow) {
-        workflow.renderOrders(snapshot, accepting() && !submitting);
-        return;
-      }
-      $("order-list").replaceChildren(...snapshot.orders.map(order => {
-        const card = document.createElement("article");
-        card.className = "queued-order";
-        const title = document.createElement("strong");
-        title.textContent = order.order_id;
-        const status = document.createElement("span");
-        const s = order.state === "delivered" ? "Đã giao"
-          : order.state === "onboard" ? "Đang giao"
-          : order.deadline_s <= snapshot.sim_time ? "Quá hạn"
-          : ["ended", "stopped"].includes(info.control_state) ? "Chưa phục vụ" : "Chờ điều phối";
-        status.textContent = s;
-        status.dataset.state = order.state;
-        const detail = document.createElement("small");
-        detail.textContent = `${padName.get(order.goal)} · ${order.mass_kg} kg${order.assigned_uav ? " · " + order.assigned_uav : ""}`;
-        card.append(title, status, detail);
-        return card;
-      }));
-    } else if (view === "fleet") monitor?.renderFleet(snapshot, accepting() && !submitting);
-    else if (view === "alerts") monitor?.renderAlerts(snapshot);
-    else if (view === "logs") monitor?.renderLogs();
-    else {
-      $("system-state").textContent = `${formatState(info, connected)} · ${snapshot.sim_time} s mô phỏng · ${info.storage === "postgresql" ? "PostgreSQL" : "Lưu trên máy chủ"}`;
-      if (workflow) workflow.renderSystem(snapshot, accepting() && !submitting);
+    $("order-count").textContent = `${snapshot.orders.length} / 50`;
+    $("order-empty").hidden = snapshot.orders.length > 0;
+    if (workflow) {
+      workflow.renderOrders(snapshot, accepting() && !submitting);
+      return;
     }
+    $("order-list").replaceChildren(...snapshot.orders.map(order => {
+      const card = document.createElement("article");
+      card.className = "queued-order";
+      const title = document.createElement("strong");
+      title.textContent = order.order_id;
+      const status = document.createElement("span");
+      const s = order.state === "delivered" ? "Đã giao"
+        : order.state === "onboard" ? "Đang giao"
+        : order.deadline_s <= snapshot.sim_time ? "Quá hạn"
+        : ["ended", "stopped"].includes(info.control_state) ? "Chưa phục vụ" : "Chờ điều phối";
+      status.textContent = s;
+      status.dataset.state = order.state;
+      const detail = document.createElement("small");
+      detail.textContent = `${padName.get(order.goal)} · ${order.mass_kg} kg${order.assigned_uav ? " · " + order.assigned_uav : ""}`;
+      card.append(title, status, detail);
+      return card;
+    }));
   }
 
   return (status, isConnected, error) => {
     info = status;
     connected = isConnected;
-    const label = formatState(info, connected);
+    const label = connected ? shiftLabel(info) : "Mất kết nối";
     $("dispatch-state").textContent = label;
     $("session-label").textContent = connected ? "Live mô phỏng" : "Mất kết nối";
     $("session-selector").querySelector("summary").dataset.status = connected ? "live" : "offline";
     if (!connected) $("source").textContent = error + " · Đang giữ vị trí cuối.";
     else $("source").textContent = label + " · Campus UTC · Greedy";
-    const snap = run.online.snapshot;
-    const alerts = (snap.monitor?.alerts.length ?? 0) + (snap.workflow?.incidents.filter(i => i.resolved_at == null).length ?? 0);
-    $("open-alerts").hidden = !alerts;
-    $("open-alerts").textContent = `Cảnh báo (${alerts})`;
     render();
   };
 }

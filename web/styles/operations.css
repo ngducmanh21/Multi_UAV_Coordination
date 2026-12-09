@@ -1,4 +1,108 @@
 body { background: #e7eef2; }
+.live-metrics {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: var(--hud-height);
+  display: flex;
+  background: #f8fbfd;
+  border-bottom: 1px solid #cbdbe8;
+  color: #1b3853;
+}
+.live-metrics[hidden], .live-metrics.collapsed #metrics-strip { display: none; }
+.metrics-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex: 0 0 auto;
+  gap: 5px;
+  padding: 0 10px;
+  background: #eaf2f8;
+  border-right: 1px solid #d3e2ed;
+  font-size: 11px;
+  font-weight: 750;
+}
+#metrics-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 30px;
+  border: 1px solid #cedfe9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1b3853;
+  font-size: 17px;
+}
+.live-metrics[data-status="offline"] .metrics-heading { color: #8b3517; background: #fff0e4; }
+#metrics-strip {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6,minmax(max-content,1fr));
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+#metrics-strip > * {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 3px clamp(8px, 1vw, 15px);
+  border-right: 1px solid #e0e8ef;
+  color: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+}
+#metrics-strip span, #metrics-strip small { font-size: 10px; color: #526b7f; }
+#metrics-strip strong { font-size: 15px; line-height: 1.13; font-variant-numeric: tabular-nums; }
+#metrics-strip a:hover { background: #eaf2f8; }
+[data-tone="good"] strong, .live-label[data-tone="good"] { color: #087250; }
+[data-tone="warning"] strong, .live-label[data-tone="warning"] { color: #8b5208; }
+[data-tone="critical"] strong, .live-label[data-tone="critical"] { color: #ad292d; }
+#metrics-strip [data-tone="warning"], .stat[data-tone="warning"], .live-label[data-tone="warning"] { background: #fff0d7; }
+#metrics-strip [data-tone="critical"], .system-kpi[data-tone="critical"], .live-label[data-tone="critical"] { background: #fff0ef; }
+.fleet-tabs { display: flex; gap: 4px; background: #eaf0f5; padding: 3px; border-radius: 8px; margin: 0 0 9px; }
+.fleet-tabs button {
+  flex: 1;
+  padding: 8px 5px;
+  background: transparent;
+  color: #49667a;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.fleet-tabs button[aria-pressed="true"] { background: #fff; color: #065897; box-shadow: 0 1px 3px #183d5422; }
+#fleet-content .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#fleet-content .stat { color: inherit; text-decoration: none; }
+#fleet-content .stat small { white-space: nowrap; }
+.campus-map .live-fleet-row {
+  display: grid;
+  grid-template-columns: 24px minmax(57px,1fr) minmax(0,max-content) 36px;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 43px;
+}
+.live-fleet-row .pill { font-size: 10px; }
+.live-fleet-row .battery { font-size: 11px; justify-content: flex-end; }
+.live-aircraft-heading { display: flex; align-items: center; gap: 7px; }
+.live-aircraft-heading h3 { margin: 0 auto 0 0; font-size: 15px; }
+.live-aircraft-heading button { min-width: 31px; min-height: 31px; background: #e8f0f7; color: #204969; border-radius: 6px; }
+.live-aircraft-details dl, #map-metric-tables dl { margin: 9px 0; }
+.live-aircraft-details dl > div, #map-metric-tables dl {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,max-content);
+  gap: 7px 10px;
+  font-size: 12px;
+}
+.live-aircraft-details dl > div { border-top: 1px solid #e1eaf0; padding: 5px 0; }
+.live-aircraft-details dt, #map-metric-tables dt { color: #546f82; }
+.live-aircraft-details dd, #map-metric-tables dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+#map-metric-tables section { padding: 8px 2px; border-bottom: 1px solid #dce6ee; }
+#map-metric-tables h3 { font-size: 13px; margin: 0 0 4px; }
+@media (max-width: 900px) {
+  #metrics-strip { grid-template-columns: repeat(6,minmax(max-content,138px)); }
+  .metrics-heading { padding-inline: 7px; }
+  .live-metrics:not(.collapsed) .metrics-heading span { width: 1px; overflow: hidden; position: absolute; clip-path: inset(50%); }
+  #metrics-toggle { min-height: 36px; width: 34px; }
+}
 #connect-panel {
   position: relative;
   width: min(100% - 26px, 450px);
@@ -45,9 +149,19 @@ footer.dispatch-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 19px;
+  gap: 8px;
+  padding: 8px clamp(10px, 2vw, 19px);
 }
-.dispatch-footer small { display: block; margin-top: 3px; color: #526784; }
+.dispatch-footer small { display: block; margin: 3px 0 0; color: #526784; }
+.dispatch-footer .dispatch-shortcuts { flex-wrap: nowrap; }
+.dispatch-footer .dispatch-shortcuts button {
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  padding: 6px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 #workspace {
   width: min(1100px, calc(100% - 24px));
   max-height: min(820px, calc(100dvh - 26px));
@@ -74,7 +188,7 @@ footer.dispatch-footer {
 #close-workspace { width: 40px; height: 40px; color: #244560; border-radius: 7px; font-size: 24px; background: #eaf1f7; }
 .workspace-body { padding: 15px; }
 .order-workbench { display: grid; grid-template-columns: minmax(255px, .9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
-.order-workbench > section, #system-view {
+.order-workbench > section {
   min-width: 0;
   background: #fff;
   padding: 15px;
@@ -146,23 +260,14 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .workflow-steps { color: #4a627a; padding-left: 18px; margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
 .incident-card { border-top: 1px solid #dbe6f0; padding: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
 .incident-card p { margin: 5px 0; color: #465c74; font-size: 12px; }
-#workflow-system h3 { margin-top: 18px; }
-.business-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 7px; }
-.business-kpi { display: grid; gap: 3px; border-radius: 8px; background: #eef5fb; padding: 10px; }
-.business-kpi strong { font-size: 18px; color: #164b7a; }
-.business-kpi small { font-size: 11px; color: #49627b; }
 #incident-form { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
 #incident-form label { flex: 1 1 150px; min-width: 0; }
 .map-layer-controls { flex-wrap: wrap; }
 .dispatch-shortcuts { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
-#open-alerts { color: #762900; background: #fff0cf; font-weight: 700; }
-.monitor-view { display: grid; gap: 12px; }
-.monitor-layout { display: grid; grid-template-columns: minmax(168px,.27fr) minmax(0,1fr); gap: 12px; align-items: start; }
 .monitor-card { min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe5ef; border-radius: 11px; }
 .monitor-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
 .monitor-head h3 { margin: 0 0 5px; }
 .monitor-head p, .monitor-muted { margin: 0 0 10px; color: #536a80; font-size: 12px; }
-.monitor-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .monitor-vehicles { display: grid; gap: 6px; }
 .monitor-vehicle { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 3px 7px;
   min-height: 53px; padding: 7px 9px; text-align: left; border: 1px solid #d7e3f0; border-radius: 8px; background: #f4f8fc; color: #183653; }
@@ -171,16 +276,13 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .monitor-battery { grid-column: 2; grid-row: 1 / 3; color: #096478; font-weight: 750; font-variant-numeric: tabular-nums; }
 .monitor-telemetry { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 7px 0 10px; }
 .monitor-telemetry > div { padding: 8px; min-width: 0; border-radius: 7px; background: #edf5fa; }
-.monitor-telemetry dt, .monitor-detail dt, .monitor-event-meta dt { color: #4b6277; font-size: 11px; }
-.monitor-telemetry dd, .monitor-detail dd, .monitor-event-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
+.monitor-telemetry dt, .monitor-event-meta dt { color: #4b6277; font-size: 11px; }
+.monitor-telemetry dd, .monitor-event-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
 .monitor-telemetry dd { color: #12526d; font-weight: 700; }
-.monitor-detail { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.monitor-detail > section { min-width: 0; }
 .monitor-card h4 { margin: 12px 0 7px; font-size: 13px; }
-.monitor-detail dl, .monitor-event-meta { display: grid; gap: 5px; margin: 0; }
-.monitor-detail dl > div, .monitor-event-meta > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); align-items: baseline; gap: 8px; }
+.monitor-event-meta { display: grid; gap: 5px; margin: 0; }
+.monitor-event-meta > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); align-items: baseline; gap: 8px; }
 #monitor-chart { display: block; width: 100%; height: auto; background: #f8fbfd; border-radius: 8px; }
-.monitor-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
 .monitor-alert, .monitor-queue-item { padding: 8px 9px; border-inline-start: 3px solid #c0d5e7; margin-bottom: 7px; background: #f4f8fc; overflow-wrap: anywhere; }
 .monitor-alert.warning { border-color: #cd851b; background: #fff7e3; }
 .monitor-alert.error { border-color: #c14a58; background: #ffeff1; }
@@ -198,8 +300,7 @@ main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 .monitor-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) minmax(140px,1.4fr); gap: 7px; }
 .monitor-pagination { display: flex; gap: 10px; align-items: center; justify-content: end; margin-top: 8px; font-size: 12px; }
 @media (max-width: 680px) {
-  .monitor-layout, .monitor-detail { grid-template-columns: minmax(0,1fr); }
-  .monitor-kpis, .monitor-vehicles, .monitor-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .monitor-vehicles, .monitor-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .monitor-telemetry { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .monitor-card { padding: 10px; }
   .dispatch-footer #dispatch-state { font-size: 12px; }

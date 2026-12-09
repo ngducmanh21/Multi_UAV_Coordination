@@ -15,7 +15,8 @@
         <a href="system.html">System</a>
       </nav>
     </header>
-    <main>
+    <main id="live-system" hidden></main>
+    <main id="archive-system" hidden>
       <div class="page-heading">
         <div>
           <p class="eyebrow">CONTROL CENTER <span>/</span> SYSTEM</p>
@@ -269,7 +270,7 @@
         </section>
       </div>
     </main>
-    <footer>
+    <footer id="archive-controls" hidden>
       <div class="replay-label">
         <span class="pulse"></span><strong>Dataset replay</strong>
       </div>
@@ -292,12 +293,6 @@
         <option value="4">4×</option>
       </select>
     </footer>
-    <script type="module">
-      if (new URLSearchParams(location.search).has("archive")) {
-        await import("./app/system.js");
-      } else {
-        location.replace("./?view=system");
-      }
-    </script>
+    <script type="module" src="app/system.js"></script>
   </body>
 </html>
