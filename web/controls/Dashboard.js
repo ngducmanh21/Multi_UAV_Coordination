@@ -240,8 +240,9 @@ export function bindDashboard(C, viewer, run, start, uavs, initialView) {
       set('[data-detail="destination"]',padName(goal));
     }
     set('[data-stat="total"]', run.plans.length);
-    set('[data-stat="active"]', states.filter((s) => s.moving).length);
-    set('[data-stat="idle"]', states.filter((s) => !s.moving).length);
+    const inFlight = states.filter(s => run.live ? s.airborne : s.moving).length;
+    set('[data-stat="active"]', inFlight);
+    set('[data-stat="idle"]', states.length - inFlight);
     const alerts = (run.events ?? []).filter(event =>
       event.time_s <= currentTime && ["warning", "error"].includes(event.severity),
     ).length;

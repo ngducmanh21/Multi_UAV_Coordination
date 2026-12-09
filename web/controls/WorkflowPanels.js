@@ -168,7 +168,7 @@ export function bindWorkflowPanels({run, info, command, showRoute}) {
       if (flow.plan) {
         const p = flow.plan;
         detail.append(element("p", `${p.uav_id} · ${labels.get(p.pickup_node)} · ${p.distance_m} m · ${p.estimated_wh} Wh`));
-        detail.append(element("p", p.alternate
+        if (p.alternate || flow.phase === "approval") detail.append(element("p", p.alternate
           ? `Dự phòng có ${p.alternate.edges.length} đoạn · ETA t=${p.alternate.eta_s}s`
           : "Dự phòng: giữ tại bãi nếu tuyến chưa đạt kiểm tra."));
         detail.append(element("p", p.eta_s == null ? `Về bãi t=${p.return_s}s`

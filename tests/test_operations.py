@@ -183,7 +183,11 @@ class OperationsTests(unittest.TestCase):
         env.resolve(3)
         self.assertNotIn(tuple(sorted(edge)), env.closed)
         urgent = env.workflow["orders"]["MEDICAL"]["plan"]
+        initial_alternate_eta = urgent["alternate"]["eta_s"]
+        for _ in range(20):
+            env.step(env.heuristic())
         env.approve("MEDICAL", urgent["id"])
+        self.assertEqual(urgent["alternate"]["eta_s"], initial_alternate_eta + 20)
         self.assertEqual(env.workflow["stock"][home]["MED"]["quantity"], 0)
         self.assertEqual(vehicle["cargo"][0]["order_id"], "MEDICAL")
         self.assertEqual(len(env.assignments), 1)

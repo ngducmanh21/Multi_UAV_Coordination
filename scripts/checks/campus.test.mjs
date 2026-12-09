@@ -177,3 +177,37 @@ test("live campus interpolates received telemetry and holds across missing sampl
   assert.deepEqual(position.getValue(at(8)), new C.Cartesian3(30, 20, 35));
   assert.equal(layer.routes.length, 0);
 });
+
+test("live fleet still counts airborne UAVs at the newest telemetry sample", async () => {
+  const {flightState} = await import("../../web/data/demoPresentation.js");
+  const plan = {uav_id: "UAV-01", segments: [
+    [0, 1, [0, 0, 0.2], [0, 0, 3.2], "flying"],
+    [1, 2, [0, 0, 3.2], [0, 0, 3.2], "waiting"],
+  ]};
+  const run = {
+    live: true,
+    scenario: {nodes: {home: [0, 0, 0.2]}},
+    metrics: {duration_s: 2},
+    online: {
+      config: {
+        campus: {pads: [{node: "home"}]},
+        fleet: [{uav_id: "UAV-01", home: "home", battery_wh: 20}],
+        nodes: {home: [0, 0, 0.2]},
+      },
+      telemetry: [
+        {uav_id: "UAV-01", time_s: 0, x: 0, y: 0, z: 0.2},
+        {uav_id: "UAV-01", time_s: 1, x: 0, y: 0, z: 3.2},
+        {uav_id: "UAV-01", time_s: 2, x: 0, y: 0, z: 3.2},
+      ],
+      vehicle_state: [],
+      assignments: [],
+      snapshot: {orders: []},
+    },
+  };
+  assert.equal(flightState(run, plan, 0).airborne, false);
+  assert.equal(flightState(run, plan, 2).airborne, true);
+  assert.equal(flightState(run, plan, 2).speed, 0);
+  plan.segments.pop();
+  run.online.telemetry.pop();
+  assert.equal(flightState(run, plan, 1).speed, 3);
+});

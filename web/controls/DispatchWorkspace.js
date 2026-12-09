@@ -307,8 +307,9 @@ export function bindDispatchWorkspace(connection) {
         const row = document.createElement("li");
         const battery = Math.round(100 * vehicle.energy_wh / vehicle.battery_wh);
         const altitude = vehicle.position[2].toFixed(1);
+        const payload = vehicle.cargo.reduce((kg, order) => kg + order.mass_kg, 0);
         const condition = workflow ? ` · ${workflow.vehicleStatus(vehicle, snapshot.workflow)}` : "";
-        row.append(`${vehicle.uav_id} · Pin ${battery}% · Z ${altitude} m · ${vehicle.load_kg}/${vehicle.capacity_kg} kg${condition}`);
+        row.append(`${vehicle.uav_id} · Pin ${battery}% · Z ${altitude} m · ${Number(payload.toFixed(2))}/${vehicle.capacity_kg} kg${condition}`);
         if (workflow) row.append(workflow.vehicleControl(vehicle, snapshot.workflow, accepting() && !submitting));
         return row;
       }));

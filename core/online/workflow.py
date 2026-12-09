@@ -204,7 +204,7 @@ class WorkflowEnv(CorridorEnv):
             raise ValueError("Đường bay đã thay đổi hoặc không còn khả thi. Chọn Lập lại kế hoạch.")
         stock["quantity"] -= flow["quantity"]
         draft.update(eta_s=route["deliveries"][order_id], estimated_wh=round(route["energy_wh"], 3),
-                     return_s=route["finish"])
+                     return_s=route["finish"], alternate=self._alternative(order, v, route))
         self._stage(flow, "approved")
         self.load_trip(v, [order], route)
         self._stage(flow, "in_flight")
