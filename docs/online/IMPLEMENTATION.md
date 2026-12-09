@@ -8,19 +8,45 @@ Mở `http://127.0.0.1:8000/app/` sau khi chạy backend. Dùng API token local
 Greedy và hàng đợi trống. Nếu đang có phiên thử paused/ready, màn hình yêu
 cầu chọn mở ca mới, đồng thời giữ phiên thử trong kho run.
 
-Chọn **Missions** để tạo đơn hoặc **Nhập Excel**. Mẫu `.xlsx` trong giao diện
-có trang Orders và danh sách bãi giao hợp lệ của ca. Bốn cột đầu vào là
-`order_id`, `pad_code`, `mass_kg`, `due_in_min`. Hạn tính từ lúc nhận đơn theo
-đồng hồ mô phỏng. File tối đa 2 MB và 50 đơn, ô nhập dùng giá trị tĩnh.
-Kiểm tra file chỉ xem trước và báo số dòng. Bấm Nhập đơn mới lưu cả lô.
-Gửi lại cùng mã và nội dung trong cùng ca không tạo trùng.
+1. Trong **Missions → Kho hàng**, nhập tồn theo kho và mã hàng (SKU). Tồn
+   kho bắt đầu trống, phần giữ cho đề xuất và phần khả dụng hiển thị riêng.
+   Bốn kho Campus dùng bốn bãi xuất phát, mỗi bãi có một UAV phụ trách.
+2. Trong **Missions**, tạo thủ công hoặc nhập Excel. Bốn cột bắt buộc là
+   `order_id`, `pad_code`, `mass_kg`, `due_in_min`. Các cột bổ sung là
+   `pickup_code`, `sku`, `quantity`, `length_cm`, `width_cm`, `height_cm`,
+   `priority` (`normal`, `important`, `urgent`). Tải mẫu để tra mã kho/bãi.
+   Excel tối đa 2 MB, 50 đơn và dùng ô giá trị tĩnh. Giao diện báo lỗi theo
+   dòng trước khi lưu cả lô. Gửi lại cùng mã và dữ liệu gốc trong ca không
+   tạo trùng. Hạn giao tính từ lúc nhận đơn theo đồng hồ mô phỏng.
+3. Backend kiểm tra kiện đã đóng gói (tối đa 3 kg, 40 × 30 × 25 cm, cho
+   phép xoay). Phương án xét tồn, bảo trì, sự cố, tải, pin dự trữ, hạn và
+   hành trình cả đi lẫn về. Đơn chưa duyệt xếp theo ưu tiên, hạn và thứ tự
+   nhận. Nếu có nhiều kho phù hợp, Greedy chọn ứng viên theo thời gian giao,
+   năng lượng và quãng đường. Mỗi UAV giữ tối đa một đề xuất tại một thời
+   điểm. Đề xuất dùng hành lang và đặt chỗ đang khả dụng, có thể đổi khi
+   một đề xuất khác được duyệt.
+4. Mở chi tiết đơn để xem UAV, ETA, tuyến chính và tuyến dự phòng nếu có
+   phương án khả thi. **Duyệt & xuất kho** chạy lại kiểm tra tuyến trước
+   khi trừ tồn và nạp kiện. UAV tự chạy mô phỏng 3D trên Campus, đặt kiện
+   tại bãi giao rồi quay về bãi kho. Đơn đã xuất kho giữ nguyên UAV.
+5. Trong **System**, theo dõi đội bay và sự kiện, đặt bảo trì khi UAV ở
+   bãi, tạo và xử lý sự cố mô phỏng. Thời tiết bất lợi giữ ca. Mất kết nối
+   chặn UAV và giữ ca nếu đang có chuyến. Sự cố pin thấp kiểm tra chặn
+   xuất phát tại bãi. Đóng hành lang lập lại đặt chỗ và giữ ca nếu mất
+   tuyến. Sau khi xử lý sự cố giữ ca, chọn **Tiếp tục**. Mỗi cạnh đã cam
+   kết tuân theo quy tắc thoát cạnh của simulator.
+6. Khi đơn sang **Chờ xác nhận giao**, ghi biên nhận giả lập trong
+   **Missions**, kèm tình trạng kiện và kết quả. **System** tách số đơn đã
+   xác nhận, còn chờ, thất bại hoặc quá hạn và hiển thị tỷ lệ đúng hạn của
+   đơn đã nhận, thời gian giao, năng lượng, chờ UAV và vi phạm khoảng cách.
+   Trước khi kết thúc ca, ghi đủ biên nhận và chờ UAV quay về. Đơn chưa
+   xuất kho được ghi hủy khi kết thúc ca thủ công.
 
-Đơn lưu vào backend có sẵn (PostgreSQL mặc định trên máy hiện tại).
-Mỗi ca nhận tối đa 50 đơn và 3.600 giây mô phỏng. Đồng hồ đứng khi đội bay
-về bãi và không còn đơn có thể chờ. Ca có thể nhận lô tiếp theo trong
-giới hạn này. **System** xem UAV, sự kiện và tạm dừng/tiếp tục/kết thúc ca.
-Sau khi khôi phục từ lưu trữ, ca ở trạng thái tạm dừng. Chức năng nghiên
-cứu vẫn truy cập riêng từ Simulation Lab hoặc `system.html?archive=1`.
+Ca lưu vào PostgreSQL mặc định trên máy hiện tại. Mỗi ca nhận tối đa 50
+đơn và chạy tối đa 3.600 giây mô phỏng. Đồng hồ dừng khi đội bay về bãi
+chờ phê duyệt hoặc nhận việc. Ca kế tiếp nối tiếp trực tiếp giữ tồn kho
+và trạng thái bảo trì của ca trước. Ca khôi phục ở trạng thái tạm dừng.
+Chức năng nghiên cứu vẫn ở Simulation Lab hoặc `system.html?archive=1`.
 
 Ứng dụng nhận và lưu các đơn do người vận hành nhập. Chuyển động UAV
 được sinh bởi core mô phỏng. Vercel cần một backend HTTPS tương thích để

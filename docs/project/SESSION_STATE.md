@@ -2,7 +2,29 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
-## Điều phối từ đơn do người vận hành nhập
+## Quy trình kho, điều phối và biên nhận trên Campus
+
+- Missions nhận đơn tay/Excel với kho lấy hàng, SKU, số lượng, kích thước,
+  hạn và mức ưu tiên. Kho hàng xem tồn, lượng giữ và khả dụng theo bãi.
+- Ca Campus có bốn kho, mỗi kho một UAV. Greedy xếp đơn khẩn trước, sau đó
+  xét hạn và thứ tự nhận. Từ các UAV khả dụng, chọn theo ETA, pin và
+  quãng đường trên hành lang có đặt chỗ. Duyệt tuyến mới xuất kho.
+- System hiển thị tình trạng đội bay, bảo trì, sự kiện và KPI. Sự cố
+  thời tiết, mất kết nối, pin thấp tại bãi và đóng hành lang tác động
+  vào ca. Xử lý sự cố giữ ca xong cần bấm Tiếp tục.
+- Đặt kiện tại bãi giao chuyển đơn sang chờ xác nhận. Biên nhận lưu thời
+  điểm và tình trạng. Đơn đã xác nhận và giao thất bại được đếm riêng.
+- Browser kiểm tra trên PostgreSQL riêng: nhập thuốc ở Trung tâm y tế,
+  tạo đơn khẩn tới Tòa A, xem tuyến 3D, duyệt UAV-02, giao ở t=118 s,
+  xác nhận nguyên kiện, System lên 1/1. Missions và System không tràn
+  ngang ở viewport 390 px, không có lỗi console trong ca thử.
+- 54 Python tests với DB riêng và 22 JS tests đạt. Có kiểm thử đơn khẩn
+  đổi đề xuất, chặn sự cố, hai UAV giao đồng thời, biên nhận, đóng ca và
+  giữ tồn kho sang ca kế tiếp. Kiểm tra syntax, build và diff đạt.
+- Quy trình thao tác và giới hạn ở `docs/online/IMPLEMENTATION.md`.
+  Vercel phục vụ giao diện, backend và dữ liệu vận hành chạy local.
+
+## Điều phối từ đơn do người vận hành nhập (trước khi bổ sung kho)
 
 - Trang chính bắt đầu từ kết nối backend, bỏ bộ chọn replay và thanh tua.
   Ca Campus mở trống, 4 UAV Greedy, có trạng thái chờ/đang giao/đã giao.

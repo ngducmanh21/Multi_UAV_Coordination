@@ -187,7 +187,7 @@ def itinerary(
     if load > vehicle["capacity_kg"] + 1e-9:
         return None
     energy = 0.0
-    segments, actions, deliveries = [], {}, {}
+    segments, actions, deliveries, edges = [], {}, {}, []
     if not pickup:
         if vehicle["edge"]:
             forecast = env._forecast(vehicle, 0)
@@ -222,6 +222,8 @@ def itinerary(
             duration = parts[-1][1] - depart
             moving = a != b
             speed = vehicle["speed_mps"] * vehicle["slow"] if moving else 0
+            if moving:
+                edges.append([a, b])
             if moving or a != vehicle["home"]:
                 energy += (20 + 8 * load + 0.2 * speed**2) * duration / 3600
             actions[str(depart)] = 0 if not moving else env.adj[a].index(b) + 1
@@ -262,4 +264,5 @@ def itinerary(
         energy_wh=energy,
         finish=at,
         deliveries=deliveries,
+        edges=edges,
     )

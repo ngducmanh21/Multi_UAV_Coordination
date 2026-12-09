@@ -401,39 +401,43 @@ class CorridorEnv:
                 selected = selected[:-1]
             if selected:
                 admitted += 1
-                self.reservations[v["uav_id"]] = plan
-                self._version("warehouse_dispatch")
-                for o in selected:
-                    o.update(state="onboard", assigned_uav=v["uav_id"])
-                    self.assignments.append(
-                        dict(
-                            order_id=o["order_id"],
-                            uav_id=v["uav_id"],
-                            pickup_node=v["home"],
-                            time_s=self.time,
-                            plan_version=self.plan_version,
-                        )
-                    )
-                v.update(
-                    cargo=selected,
-                    service=2,
-                    state="pickup",
-                    target=selected[0]["goal"],
-                )
-                self.trips.append(
-                    dict(
-                        trip_id=f"trip-{len(self.trips)}",
-                        uav_id=v["uav_id"],
-                        start_time_s=self.time,
-                        end_time_s=None,
-                        order_ids=[o["order_id"] for o in selected],
-                    )
-                )
-                self._event(
-                    "orders_loaded", "Cargo loaded at warehouse pad", uav_id=v["uav_id"]
-                )
+                self.load_trip(v, selected, plan)
         if len(self.assignments) != assignments_before:
             self.replan_latencies.append((time.perf_counter() - start_clock) * 1000)
+
+    def load_trip(self, v, selected, plan):
+        """Commit a reserved trip at the aircraft's warehouse pad."""
+        self.reservations[v["uav_id"]] = plan
+        self._version("warehouse_dispatch")
+        for o in selected:
+            o.update(state="onboard", assigned_uav=v["uav_id"])
+            self.assignments.append(
+                dict(
+                    order_id=o["order_id"],
+                    uav_id=v["uav_id"],
+                    pickup_node=v["home"],
+                    time_s=self.time,
+                    plan_version=self.plan_version,
+                )
+            )
+        v.update(
+            cargo=selected,
+            service=2,
+            state="pickup",
+            target=selected[0]["goal"],
+        )
+        self.trips.append(
+            dict(
+                trip_id=f"trip-{len(self.trips)}",
+                uav_id=v["uav_id"],
+                start_time_s=self.time,
+                end_time_s=None,
+                order_ids=[o["order_id"] for o in selected],
+            )
+        )
+        self._event(
+            "orders_loaded", "Cargo loaded at warehouse pad", uav_id=v["uav_id"]
+        )
 
     def prepare(self):
         if self.status not in ("completed", "truncated", "failed", "stopped"):

@@ -11,6 +11,7 @@ import math
 import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import (
     FastAPI,
@@ -26,13 +27,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core.online.environment import CorridorEnv, scenario, OBS_VERSION, ENGINE_VERSION
+from core.online.environment import scenario, OBS_VERSION, ENGINE_VERSION
 from backend.storage import FileStore, PostgresStore
 from core.online.history_features import environment_for_observation
+from core.online.workflow import WorkflowEnv, WORKFLOW_VERSION
 
 from backend.operations import (
     MAX_ORDERS, MAX_UPLOAD_BYTES, awaiting_work, check_orders,
-    delivery_pads, excel_template, read_excel,
+    delivery_pads, excel_template, pickup_pads, read_excel,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +94,26 @@ class SubmitOrders(BaseModel):
 
 
 
+class WorkflowCommand(BaseModel):
+    action: Literal["stock", "maintenance", "priority", "replan", "approve", "cancel",
+                    "receipt", "incident", "resolve"]
+    order_id: str | None = Field(default=None, max_length=48)
+    plan_id: int | None = Field(default=None, gt=0)
+    warehouse: str | None = Field(default=None, max_length=32)
+    sku: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    name: str | None = Field(default=None, max_length=80)
+    amount: int = Field(default=0, ge=-10000, le=10000)
+    uav_id: str | None = Field(default=None, max_length=32)
+    enabled: bool | None = None
+    priority: Literal["normal", "important", "urgent"] | None = None
+    outcome: Literal["accepted", "rejected"] | None = None
+    condition: Literal["intact", "damaged", "not_received"] | None = None
+    kind: Literal["weather", "offline", "battery", "obstacle"] | None = None
+    edge: tuple[str, str] | None = None
+    incident_id: int | None = Field(default=None, gt=0)
+
+
+
 def auth(authorization: str = Header(default="")):
     if not secrets.compare_digest(authorization, "Bearer " + TOKEN):
         raise HTTPException(401, "Valid local API token required")
@@ -147,6 +169,8 @@ def snapshot():
         inference_ms=session.get("inference_ms"),
         scenario=session["env"].config,
         run_metadata=session.get("metadata", {}),
+        **({"business_metrics": session["env"].business_metrics()}
+           if isinstance(session["env"], WorkflowEnv) else {}),
     )
 
 
@@ -209,10 +233,18 @@ def restore_data(data):
         current = campus_scenario(1, 4, 1, 1200, "greedy")
         if data["snapshot"]["policy"]["name"] not in ("heuristic",*CAMPUS_POLICIES) or data["config"]["campus"]["sha256"] != current["campus"]["sha256"] or data["config"]["nodes"] != current["nodes"] or data["config"]["edges"] != current["edges"]:
             raise ValueError("Campus geometry or policy changed; create a new run")
-    env = environment_for_observation(
-        data["config"],
-        data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
-    )
+    persisted_workflow = data["engine"].get("workflow")
+    empty_operation = (data.get("run_metadata", {}).get("operation")
+                       and not data["engine"].get("orders"))
+    if persisted_workflow or empty_operation:
+        if persisted_workflow and persisted_workflow.get("version") != WORKFLOW_VERSION:
+            raise ValueError("Unsupported operations workflow version")
+        env = WorkflowEnv(data["config"])
+    else:
+        env = environment_for_observation(
+            data["config"],
+            data["snapshot"]["policy"].get("observation_version", OBS_VERSION),
+        )
     env.__dict__.update(data["engine"])
     env.closed = {tuple(edge) for edge in env.closed}
     orders = {o["order_id"]: o for o in env.orders}
@@ -282,6 +314,7 @@ def advance():
 
         actions = infer(session["model"], observation)
     session["inference_ms"] = (time.perf_counter() - start) * 1000
+    flow_phases = tuple(o["phase"] for o in env.workflow["orders"].values()) if isinstance(env, WorkflowEnv) else ()
     _, _, terminated, truncated, _ = env.step(actions)
     if (session["metadata"].get("operation") and env.status == "completed"
             and env.time < env.config["horizon_s"]):
@@ -291,7 +324,10 @@ def advance():
         return
     if terminated or truncated:
         session["control"] = "ended"
-    if env.sequence % 10 == 0 or session["control"] == "ended":
+    workflow_changed = isinstance(env, WorkflowEnv) and (
+        flow_phases != tuple(o["phase"] for o in env.workflow["orders"].values()) or env.idle()
+    )
+    if workflow_changed or env.sequence % 10 == 0 or session["control"] == "ended":
         save()
 
 
@@ -550,10 +586,12 @@ def operation_status(*, include_pads=False):
     if operation:
         result.update(
             horizon_s=env.config["horizon_s"],
+            workflow=isinstance(env, WorkflowEnv),
             waiting=session["control"] == "running" and awaiting_work(env),
         )
         if include_pads:
             result["pads"] = delivery_pads(env)
+            result["pickups"] = pickup_pads(env)
     return result
 
 
@@ -584,9 +622,12 @@ async def open_operations(request: OpenShift):
                 raise HTTPException(409, "Xác nhận chuyển khỏi phiên thử đang được lưu.")
         from core.online.campus import campus_scenario
 
-        config = await asyncio.to_thread(campus_scenario, 1, 4, 0, 3600, "greedy")
-        env = CorridorEnv(config)
         prev = session
+        if prev and isinstance(prev["env"], WorkflowEnv) and prev["env"].has_pending_receipt():
+            raise HTTPException(409, "Ghi đủ biên nhận trong Missions trước khi mở ca mới.")
+        config = await asyncio.to_thread(campus_scenario, 1, 4, 0, 3600, "greedy")
+        prior_workflow = prev["env"].workflow if prev and isinstance(prev["env"], WorkflowEnv) else None
+        env = WorkflowEnv(config, previous=prior_workflow)
         session = dict(
             id=str(uuid.uuid4()), env=env, model=None, control="running",
             policy_info={"name": "heuristic", "checkpoint_sha256": None},
@@ -621,8 +662,9 @@ async def preview_orders(run_id: uuid.UUID, request: Request):
 @app.get("/api/operations/{run_id}/template", dependencies=[Depends(auth)])
 async def order_template(run_id: uuid.UUID):
     async with lock:
-        pads = delivery_pads(require_shift(run_id))
-    data = await asyncio.to_thread(excel_template, pads)
+        env = require_shift(run_id)
+        pads, pickups = delivery_pads(env), pickup_pads(env)
+    data = await asyncio.to_thread(excel_template, pads, pickups)
     return Response(
         data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="campus-orders.xlsx"'},
@@ -637,17 +679,16 @@ async def submit_orders(request: SubmitOrders):
         if errors:
             raise HTTPException(422, errors)
         if orders:
-            env.orders.extend(orders)
-            env.sequence += 1
-            env._event("orders_received", f"Đã nhận {len(orders)} đơn", severity="info",
-                       payload={"order_ids": [o["order_id"] for o in orders]})
-            try:
-                await asyncio.to_thread(save)
-            except Exception as error:
-                del env.orders[-len(orders):]
-                env.events.pop()
-                env.sequence -= 1
-                raise HTTPException(503, "Chưa lưu được đơn. Hãy thử lại.") from error
+            def accept():
+                env.orders.extend(order for order, _ in orders)
+                if isinstance(env, WorkflowEnv):
+                    for order, details in orders:
+                        env.add_order_details(order["order_id"], details)
+                    env.plan_pending()
+                env._event("orders_received", f"Đã nhận {len(orders)} đơn", severity="info",
+                           payload={"order_ids": [o["order_id"] for o, _ in orders]})
+
+            await mutate_workflow(env, accept)
         return {"added": len(orders), "existing": len(request.orders) - len(orders)}
 
 
@@ -657,19 +698,81 @@ async def control_shift(run_id: uuid.UUID, command: str):
         env = require_shift(run_id, accepting=True)
         if command not in ("pause", "resume", "stop"):
             raise HTTPException(422, "Thao tác không hợp lệ.")
+        if command == "resume" and isinstance(env, WorkflowEnv) and env.has_hold():
+            raise HTTPException(409, "Xử lý sự cố đang giữ ca trước khi tiếp tục.")
         if command == "stop" and any(v["node"] != v["home"] or v["edge"] or v["cargo"] for v in env.vehicles):
             raise HTTPException(409, "Đợi UAV quay về bãi trước khi kết thúc ca.")
-        old_state, old_control = env.status, session["control"]
-        if command == "stop":
-            env.status = "stopped"
-        session["control"] = {"pause": "paused", "resume": "running", "stop": "stopped"}[command]
-        env.sequence += 1
+        if command == "stop" and isinstance(env, WorkflowEnv) and env.has_pending_receipt():
+            raise HTTPException(409, "Ghi đủ biên nhận trong Missions trước khi kết thúc ca.")
+
+        def edit():
+            if command == "stop":
+                if isinstance(env, WorkflowEnv):
+                    env.finish_unserved("canceled", "Ca đã kết thúc trước khi xuất kho.")
+                env.status = "stopped"
+            session["control"] = {"pause": "paused", "resume": "running", "stop": "stopped"}[command]
+
+        await mutate_workflow(env, edit)
+        return operation_status()
+
+
+async def mutate_workflow(env, edit):
+    """Execute under the session lock, including the atomic storage commit."""
+    def apply():
+        previous, control = copy.deepcopy(env.__dict__), session["control"]
         try:
-            await asyncio.to_thread(save)
-        except Exception as error:
-            env.status, session["control"] = old_state, old_control
-            env.sequence -= 1
-            raise HTTPException(503, "Chưa lưu được trạng thái ca.") from error
+            edit()
+            env.sequence += 1
+            save()
+        except Exception:
+            env.__dict__ = previous
+            session["control"] = control
+            raise
+
+    try:
+        await asyncio.to_thread(apply)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    except Exception as error:
+        raise HTTPException(503, "Không lưu được thay đổi của ca.") from error
+
+
+@app.post("/api/operations/{run_id}/workflow", dependencies=[Depends(auth)])
+async def update_workflow(run_id: uuid.UUID, cmd: WorkflowCommand):
+    async with lock:
+        env = require_shift(run_id, accepting=cmd.action != "receipt")
+        if not isinstance(env, WorkflowEnv):
+            raise HTTPException(409, "Đóng ca cũ và mở ca mới để dùng quy trình nghiệp vụ.")
+
+        def edit():
+            if cmd.action == "stock":
+                if not cmd.sku or not cmd.amount:
+                    raise ValueError("Cần mã hàng và số lượng điều chỉnh.")
+                env.adjust_stock(cmd.warehouse, cmd.sku.upper(), (cmd.name or "").strip(), cmd.amount)
+            elif cmd.action == "maintenance":
+                if cmd.enabled is None:
+                    raise ValueError("Chọn trạng thái bảo trì.")
+                env.set_maintenance(cmd.uav_id, cmd.enabled)
+            elif cmd.action == "priority":
+                env.set_priority(cmd.order_id, cmd.priority)
+            elif cmd.action == "replan":
+                env.plan_pending()
+            elif cmd.action == "approve":
+                env.approve(cmd.order_id, cmd.plan_id)
+                env.plan_pending()
+            elif cmd.action == "cancel":
+                env.cancel(cmd.order_id)
+            elif cmd.action == "receipt":
+                if not cmd.outcome or not cmd.condition or (cmd.outcome == "accepted" and cmd.condition == "not_received"):
+                    raise ValueError("Chọn kết quả giao và tình trạng kiện phù hợp.")
+                env.confirm_receipt(cmd.order_id, cmd.outcome, cmd.condition)
+            elif cmd.action == "incident":
+                if env.inject(cmd.kind, cmd.uav_id, cmd.edge):
+                    session["control"] = "paused"
+            elif cmd.action == "resolve":
+                env.resolve(cmd.incident_id)
+
+        await mutate_workflow(env, edit)
         return operation_status()
 
 

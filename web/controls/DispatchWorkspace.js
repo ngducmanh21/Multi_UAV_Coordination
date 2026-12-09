@@ -1,3 +1,4 @@
+import { bindWorkflowPanels, describeIntake, workflowMarkup, orderFields, warehouseMarkup, systemMarkup } from "./WorkflowPanels.js";
 import { icon } from "./icons.js";
 
 const $ = id => document.getElementById(id);
@@ -45,11 +46,13 @@ export function bindDispatchWorkspace(connection) {
   const padName = new Map(run.scenario.campus.pads.map(p => [p.node, `${p.code} · ${p.name}`]));
   let info = connection.info, connected = true, preview = [], submitting = false;
   let trigger;
+  let view = "orders";
   dialog.innerHTML = `
     <div class="workspace-head"><h2 id="workspace-title" tabindex="-1"></h2>
       <button id="close-workspace" type="button" aria-label="Đóng">×</button>
     </div>
     <div class="workspace-body">
+      ${workflowMarkup}
       <section id="orders-view">
         <div class="order-workbench">
           <section class="order-intake" aria-labelledby="intake-title">
@@ -65,6 +68,7 @@ export function bindDispatchWorkspace(connection) {
                 <label>Khối lượng (kg)<input name="mass_kg" type="number" min="0.01" max="3" step="0.01" value="1" required></label>
                 <label>Hạn (phút mô phỏng)<input name="due_in_min" type="number" min="1" max="60" value="20" required></label>
               </div>
+              ${orderFields}
               <button class="order-primary" type="submit" data-write>Tạo đơn</button>
             </form>
             <form id="excel-order" hidden>
@@ -82,11 +86,14 @@ export function bindDispatchWorkspace(connection) {
           </section>
           <section class="order-queue" aria-labelledby="queue-title">
             <h3 id="queue-title">Đơn trong ca <span id="order-count">0 / 50</span></h3>
+            <button type="button" id="replan-orders" data-write hidden>Lập lại kế hoạch</button>
+            <p id="workflow-feedback" class="workspace-feedback" role="status"></p>
             <p id="order-empty">Chưa có đơn. Tạo đơn hoặc nhập Excel để bắt đầu.</p>
             <div id="order-list"></div>
           </section>
         </div>
       </section>
+      ${warehouseMarkup}
       <section id="system-view" hidden>
         <h3>Ca điều phối</h3>
         <p id="system-state" role="status"></p>
@@ -101,22 +108,45 @@ export function bindDispatchWorkspace(connection) {
         <ul id="system-fleet"></ul>
         <h3>Sự kiện gần nhất</h3>
         <ul id="system-events"></ul>
+        ${systemMarkup}
       </section>
     </div>`;
   const manual = $("manual-order"), excel = $("excel-order");
   const select = manual.elements.pad_code;
   select.add(new Option("Chọn bãi giao", ""));
   for (const [code, pad] of pads) select.add(new Option(`${code} · ${pad.name}`, code));
-  dialog.addEventListener("open-workspace", event => {
-    const {type} = event.detail;
-    trigger = event.detail.trigger;
-    $("orders-view").hidden = type !== "orders";
-    $("system-view").hidden = type !== "system";
-    $("workspace-title").textContent = type === "orders" ? "Missions · Đơn giao" : "System · Điều phối live";
+  const workflow = bindWorkflowPanels({
+    run, info,
+    command,
+    showRoute(orderId) {
+      window.dispatchEvent(new CustomEvent("show-workflow-route", {detail: orderId}));
+      dialog.close();
+    },
+  });
+  $("replan-orders").hidden = !workflow;
+  $("replan-orders").onclick = () => command({action: "replan"}, "workflow-feedback");
+  function setView(type) {
+    view = type;
+    for (const section of ["orders", "warehouse", "system"]) {
+      $(section + "-view").hidden = type !== section;
+    }
+    for (const button of $("workflow-tabs").querySelectorAll("[data-workspace]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.workspace === type));
+    }
+    $("workspace-title").textContent = {
+      orders: "Missions · Đơn giao", warehouse: "Kho hàng", system: "System · Điều phối live",
+    }[type];
     if (!dialog.open) dialog.showModal();
     render();
     $("workspace-title").focus();
+  }
+  dialog.addEventListener("open-workspace", event => {
+    trigger = event.detail.trigger;
+    setView(event.detail.type);
   });
+  for (const button of $("workflow-tabs").querySelectorAll("[data-workspace]")) {
+    button.onclick = () => setView(button.dataset.workspace);
+  }
   $("close-workspace").onclick = () => dialog.close();
   dialog.addEventListener("close", () => trigger?.focus());
 
@@ -162,6 +192,19 @@ export function bindDispatchWorkspace(connection) {
     }
   }
 
+  function command(data, target) {
+    const feedback = $(target === "order-result" ? "workflow-feedback" : target);
+    withFeedback(feedback, async () => {
+      await request(path + "/workflow", {method: "POST", body: data});
+      return ({
+        stock: "Đã cập nhật tồn kho.", approve: "Đã duyệt tuyến và xuất kho.",
+        receipt: "Đã lưu biên nhận.", incident: "Đã ghi nhận sự cố mô phỏng.",
+        resolve: "Đã xử lý sự cố.", replan: "Đã rà lại điều kiện cho các đơn đang chờ.",
+        cancel: "Đã hủy đơn.", maintenance: "Đã cập nhật bảo trì.", priority: "Đã cập nhật ưu tiên.",
+      })[data.action];
+    });
+  }
+
   async function submit(orders) {
     const result = await request("/api/operations/orders", {
       method: "POST", body: {run_id: run.run_id, orders},
@@ -192,7 +235,7 @@ export function bindDispatchWorkspace(connection) {
       $("preview-count").textContent = `${preview.length} đơn hợp lệ`;
       $("preview-rows").replaceChildren(...preview.map(order => {
         const row = document.createElement("li");
-        row.textContent = `${order.order_id} · ${order.pad_code} · ${order.mass_kg} kg`;
+        row.textContent = workflow ? describeIntake(order) : `${order.order_id} · ${order.pad_code} · ${order.mass_kg} kg`;
         return row;
       }));
       $("import-preview").hidden = false;
@@ -213,7 +256,7 @@ export function bindDispatchWorkspace(connection) {
     link.download = "campus-orders.xlsx";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return "Điền đơn ở trang Orders và mã bãi theo trang Điểm giao.";
+    return "Điền đơn ở trang Orders, tra mã kho và bãi giao trong file.";
   });
 
   for (const [id, command] of [["pause-shift","pause"],["resume-shift","resume"],["end-shift","stop"]]) {
@@ -232,9 +275,13 @@ export function bindDispatchWorkspace(connection) {
     renderButtons();
     if (!dialog.open) return;
     const snapshot = run.online.snapshot;
-    if (!$("orders-view").hidden) {
+    if (view === "orders") {
       $("order-count").textContent = `${snapshot.orders.length} / 50`;
       $("order-empty").hidden = snapshot.orders.length > 0;
+      if (workflow) {
+        workflow.renderOrders(snapshot, accepting() && !submitting, connected && !submitting);
+        return;
+      }
       $("order-list").replaceChildren(...snapshot.orders.map(order => {
         const card = document.createElement("article");
         card.className = "queued-order";
@@ -252,15 +299,20 @@ export function bindDispatchWorkspace(connection) {
         card.append(title, status, detail);
         return card;
       }));
+    } else if (view === "warehouse") {
+      workflow.renderStock(snapshot.workflow);
     } else {
       $("system-state").textContent = `${formatState(info, connected)} · ${snapshot.sim_time} s mô phỏng · ${info.storage === "postgresql" ? "PostgreSQL" : "Lưu trên máy chủ"}`;
       $("system-fleet").replaceChildren(...snapshot.vehicles.map(vehicle => {
         const row = document.createElement("li");
         const battery = Math.round(100 * vehicle.energy_wh / vehicle.battery_wh);
         const altitude = vehicle.position[2].toFixed(1);
-        row.textContent = `${vehicle.uav_id} · Pin ${battery}% · Z ${altitude} m · ${vehicle.cargo.length} kiện`;
+        const condition = workflow ? ` · ${workflow.vehicleStatus(vehicle, snapshot.workflow)}` : "";
+        row.append(`${vehicle.uav_id} · Pin ${battery}% · Z ${altitude} m · ${vehicle.load_kg}/${vehicle.capacity_kg} kg${condition}`);
+        if (workflow) row.append(workflow.vehicleControl(vehicle, snapshot.workflow, accepting() && !submitting));
         return row;
       }));
+      if (workflow) workflow.renderSystem(snapshot, accepting() && !submitting);
       const events = snapshot.events.slice(-15).reverse();
       $("system-events").replaceChildren(...events.map(event => {
         const row = document.createElement("li");

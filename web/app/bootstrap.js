@@ -66,6 +66,43 @@ try {
   document.querySelector(".dispatch-footer").hidden = false;
   bindDashboard(C, viewer, run, start, uavs);
   const renderShift = bindDispatchWorkspace(connection);
+  const clearRoute = document.getElementById("clear-workflow-route");
+  let routeOrder, routeVersion, overlays = [];
+  function drawWorkflowRoute() {
+    const plan = run.online.snapshot.workflow?.orders[routeOrder]?.plan;
+    if (plan?.id === routeVersion) return;
+    routeVersion = plan?.id;
+    for (const overlay of overlays) viewer.entities.remove(overlay);
+    overlays = [];
+    clearRoute.hidden = !plan;
+    if (!plan) {
+      viewer.scene.requestRender();
+      return;
+    }
+    for (const [edges, color, width] of [[plan.edges, "#0669ba", 4], [plan.alternate?.edges, "#e29623", 2]]) {
+      if (!edges?.length) continue;
+      const nodes = [edges[0][0], ...edges.map(edge => edge[1])];
+      if (nodes.some(id => !run.scenario.nodes[id])) continue;
+      overlays.push(viewer.entities.add({
+        polyline: {
+          positions: nodes.map(id => world(run.scenario.nodes[id])),
+          arcType: C.ArcType.NONE,
+          width,
+          material: C.Color.fromCssColorString(color),
+        },
+      }));
+    }
+    viewer.scene.requestRender();
+  }
+  window.addEventListener("show-workflow-route", event => {
+    routeOrder = event.detail;
+    drawWorkflowRoute();
+  });
+  window.addEventListener("campus-update", drawWorkflowRoute);
+  clearRoute.onclick = () => {
+    routeOrder = undefined;
+    drawWorkflowRoute();
+  };
   followLiveCampus(connection, C, viewer, start, uavs, renderShift);
   const view = new URLSearchParams(location.search).get("view");
   if (view === "system") document.getElementById("open-system").click();

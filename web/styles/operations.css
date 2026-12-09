@@ -114,3 +114,47 @@ footer.dispatch-footer {
 
 main:has(#connect-panel:not([hidden])) { overflow-y: auto; }
 #system-fleet { padding-left: 20px; font-size: 13px; line-height: 1.6; }
+
+.workspace-nav { padding: 1px 0 8px; border-bottom: 1px solid #dbe6f1; }
+#workflow-order-fields { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.parcel-dimensions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.workflow-note { color: #475f77; font-size: 12px; }
+.workflow-order { border: 1px solid #d9e4f1; border-radius: 9px; margin: 8px 0; overflow-wrap: anywhere; }
+.workflow-order-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.workflow-order-summary::after { content: "⌄"; margin-left: auto; }
+.workflow-order[open] .workflow-order-summary::after { rotate: 180deg; }
+.workflow-order-body { border-top: 1px solid #d9e4f1; padding: 10px 9px; }
+.workflow-order-body p { margin: 0 0 6px; font-size: 12px; line-height: 1.48; }
+.priority-tag, .phase-tag { border-radius: 7px; padding: 4px 7px; font-size: 11px; background: #edf3f8; }
+.priority-tag.important, .phase-tag.approval { color: #664300; background: #fff0c9; }
+.priority-tag.urgent, .phase-tag.failed, .phase-tag.expired { color: #8d2237; background: #ffe4e8; }
+.phase-tag.confirmed { color: #126148; background: #d9f6eb; }
+.phase-tag.in_flight, .phase-tag.receipt { color: #174e84; background: #e0efff; }
+.workflow-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.workflow-actions button:not(.order-primary), #replan-orders, .stock-card button, #system-fleet button {
+  border: 1px solid #c4d4e5; background: #f3f7fb; color: #163a60;
+  padding: 7px 9px; min-height: 38px; border-radius: 6px; font-size: 12px; font-weight: 650;
+}
+#workspace .workflow-actions select { width: auto; max-width: 100%; }
+.workflow-steps { color: #4a627a; padding-left: 18px; margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
+.stock-card { border-top: 1px solid #dbe6f0; padding: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
+.stock-card p { margin: 5px 0; color: #465c74; font-size: 12px; }
+#workflow-system h3 { margin-top: 18px; }
+.business-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 7px; }
+.business-kpi { display: grid; gap: 3px; border-radius: 8px; background: #eef5fb; padding: 10px; }
+.business-kpi strong { font-size: 18px; color: #164b7a; }
+.business-kpi small { font-size: 11px; color: #49627b; }
+#incident-form { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
+#incident-form label { flex: 1 1 150px; min-width: 0; }
+#system-fleet li { margin-bottom: 6px; }
+#system-fleet button { margin-left: 7px; }
+.map-layer-controls { flex-wrap: wrap; }
