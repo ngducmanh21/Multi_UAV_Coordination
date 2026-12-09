@@ -11,6 +11,7 @@ import math
 import subprocess
 from bisect import bisect_right
 from contextlib import asynccontextmanager
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
 
@@ -48,6 +49,7 @@ if not os.environ.get("UAV_API_TOKEN") and not token_path.exists():
 TOKEN = (
     os.environ.get("UAV_API_TOKEN") or token_path.read_text(encoding="utf-8").strip()
 )
+LOCAL_BROWSER_ACCESS = os.environ.get("UAV_LOCAL_BROWSER_ACCESS") == "1"
 ALLOWED_ORIGINS = os.environ.get(
     "UAV_ORIGINS",
     "http://127.0.0.1:8000,http://localhost:8000,https://uav-delivery-utc.vercel.app",
@@ -111,6 +113,27 @@ class WorkflowCommand(BaseModel):
 def auth(authorization: str = Header(default="")):
     if not secrets.compare_digest(authorization, "Bearer " + TOKEN):
         raise HTTPException(401, "Valid local API token required")
+
+
+def operations_auth(request: Request, authorization: str = Header(default="")):
+    if authorization or not LOCAL_BROWSER_ACCESS or not request.client:
+        return auth(authorization)
+    try:
+        loopback = ip_address(request.client.host).is_loopback
+        local_host = request.url.hostname in {"localhost", "127.0.0.1", "::1"}
+    except ValueError:
+        raise HTTPException(401, "Invalid local address") from None
+    if (
+        loopback and local_host
+        and request.headers.get("sec-fetch-site") == "same-origin"
+        and request.headers.get("x-uav-local") == "1"
+    ):
+        origin = request.headers.get("origin")
+        if origin == f"{request.url.scheme}://{request.url.netloc}" or (
+            origin is None and request.method == "GET"
+        ):
+            return
+    return auth(authorization)
 
 
 def bind_policy(name):
@@ -631,13 +654,13 @@ def require_shift(run_id, *, accepting=False):
     return session["env"]
 
 
-@app.get("/api/operations/status", dependencies=[Depends(auth)])
+@app.get("/api/operations/status", dependencies=[Depends(operations_auth)])
 async def operations_status(include_pads: bool = False):
     async with lock:
         return operation_status(include_pads=include_pads)
 
 
-@app.get("/api/operations/map", dependencies=[Depends(auth)])
+@app.get("/api/operations/map", dependencies=[Depends(operations_auth)])
 async def operations_map(
     run_id: uuid.UUID,
     after_s: int | None = Query(default=None, ge=0),
@@ -674,7 +697,7 @@ async def operations_map(
         return packet
 
 
-@app.post("/api/operations/open", dependencies=[Depends(auth)])
+@app.post("/api/operations/open", dependencies=[Depends(operations_auth)])
 async def open_operations(request: OpenShift):
     global session
     async with lock:
@@ -706,7 +729,7 @@ async def open_operations(request: OpenShift):
         return operation_status(include_pads=True)
 
 
-@app.post("/api/operations/{run_id}/import-preview", dependencies=[Depends(auth)])
+@app.post("/api/operations/{run_id}/import-preview", dependencies=[Depends(operations_auth)])
 async def preview_orders(run_id: uuid.UUID, request: Request):
     data = bytearray()
     async for chunk in request.stream():
@@ -724,7 +747,14 @@ async def preview_orders(run_id: uuid.UUID, request: Request):
     return {"orders": [] if all_errors else [raw for _, raw in items], "errors": all_errors}
 
 
-@app.get("/api/operations/{run_id}/template", dependencies=[Depends(auth)])
+@app.get("/api/operations/{run_id}/export", dependencies=[Depends(operations_auth)])
+async def export_shift(run_id: uuid.UUID):
+    async with lock:
+        require_shift(run_id)
+        return export_run()
+
+
+@app.get("/api/operations/{run_id}/template", dependencies=[Depends(operations_auth)])
 async def order_template(run_id: uuid.UUID):
     async with lock:
         env = require_shift(run_id)
@@ -736,7 +766,7 @@ async def order_template(run_id: uuid.UUID):
     )
 
 
-@app.post("/api/operations/orders", dependencies=[Depends(auth)])
+@app.post("/api/operations/orders", dependencies=[Depends(operations_auth)])
 async def submit_orders(request: SubmitOrders):
     async with lock:
         env = require_shift(request.run_id, accepting=True)
@@ -763,7 +793,7 @@ async def submit_orders(request: SubmitOrders):
                 "dispatched": active, "queued": len(orders) - active}
 
 
-@app.post("/api/operations/{run_id}/control/{command}", dependencies=[Depends(auth)])
+@app.post("/api/operations/{run_id}/control/{command}", dependencies=[Depends(operations_auth)])
 async def control_shift(run_id: uuid.UUID, command: str):
     async with lock:
         env = require_shift(run_id, accepting=True)
@@ -813,7 +843,7 @@ async def mutate_workflow(env, edit):
         raise HTTPException(503, "Không lưu được thay đổi của ca.") from error
 
 
-@app.post("/api/operations/{run_id}/workflow", dependencies=[Depends(auth)])
+@app.post("/api/operations/{run_id}/workflow", dependencies=[Depends(operations_auth)])
 async def update_workflow(run_id: uuid.UUID, cmd: WorkflowCommand):
     async with lock:
         env = require_shift(run_id, accepting=True)

@@ -1,6 +1,7 @@
 import { validateOnlineReplay } from "./onlineContract.js";
 
 const sessionKey = "utc-uav-live";
+const disconnectedKey = "utc-uav-live-disconnected";
 export const statusPath = "/api/operations/status";
 const terminalStates = new Set(["ended", "stopped"]);
 
@@ -29,9 +30,18 @@ export function credentials(backend, token) {
   return {backend: url.origin, token: token.trim()};
 }
 
+function localConnection() {
+  if (location.pathname.startsWith("/app/") &&
+      ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) {
+    return {backend: location.origin, local: true};
+  }
+  return null;
+}
+
 export function savedSession() {
   try {
     const value = JSON.parse(sessionStorage.getItem(sessionKey));
+    if (value?.local) return value.backend === location.origin ? localConnection() : null;
     return value && credentials(value.backend, value.token);
   } catch {
     return null;
@@ -39,11 +49,14 @@ export function savedSession() {
 }
 
 export function saveSession(session) {
-  try { sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch { /* Storage may be disabled. */ }
+  try {
+    sessionStorage.setItem(sessionKey, JSON.stringify(session));
+    sessionStorage.removeItem(disconnectedKey);
+  } catch { /* Storage may be disabled. */ }
 }
 
-export function clearSession() {
-  try { sessionStorage.removeItem(sessionKey); } catch { /* Storage may be disabled. */ }
+function disconnected() {
+  try { return sessionStorage.getItem(disconnectedKey) === "1"; } catch { return false; }
 }
 
 export function connectionError(error) {
@@ -53,37 +66,40 @@ export function connectionError(error) {
   return error.message;
 }
 
-export function makeConnection({backend, token}) {
+export function makeConnection({backend, local, token}) {
   return async (path, {method = "GET", body, response = "json"} = {}) => {
     const file = body instanceof File;
     const result = await fetch(backend + path, {
       method,
       headers: {
-        Authorization: "Bearer " + token,
+        ...(local ? {"X-UAV-Local": "1"} : {Authorization: "Bearer " + token}),
         ...(body == null ? {} : {"Content-Type": file
           ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json"}),
       },
       body: body == null || file ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(file ? 30000 : 12000),
       redirect: "error",
+      mode: local ? "same-origin" : "cors",
       cache: "no-store",
     });
     if (!result.ok) {
       const {detail} = await result.json().catch(() => ({}));
-      const message = result.status === 401 ? "API token không hợp lệ."
+      const message = result.status === 401 ? (local
+        ? "Backend chưa bật kết nối trực tiếp. Khởi động bằng scripts/start-local.ps1."
+        : "API token không hợp lệ.")
         : result.status === 404 && path.startsWith("/api/operations/")
           ? "Backend chưa hỗ trợ luồng điều phối này. Hãy cập nhật backend."
           : Array.isArray(detail) ? detail.map(issue =>
             `${issue.row ? "Dòng " + issue.row + ": " : ""}${issue.message ?? issue.msg}`).join(" ")
           : typeof detail === "string" ? detail : "Yêu cầu chưa thực hiện được.";
-      throw new Error(message);
+      throw Object.assign(new Error(message), {status: result.status});
     }
     return response === "blob" ? result.blob() : result.json();
   };
 }
 
 export async function readShift(request, info) {
-  const data = await request("/api/export");
+  const data = await request(`/api/operations/${encodeURIComponent(info.run_id)}/export`);
   if (data.run_id !== info.run_id || !data.run_metadata?.operation) {
     throw new Error("Ca đã thay đổi. Đang chờ nhận ca mới.");
   }
@@ -147,28 +163,48 @@ export function followShift(request, onUpdate, initial = {}) {
 
 export function bindLiveConnectionForm(onConnected) {
   const form = document.getElementById("connect-operations");
+  const advanced = document.getElementById("advanced-backend");
   const feedback = document.getElementById("connect-feedback");
+  const retry = document.getElementById("retry-connection");
+  const label = document.getElementById("session-label");
+  const disconnect = document.getElementById("disconnect");
   const submit = form.querySelector('button[type="submit"]');
   const saved = savedSession();
+  const local = localConnection();
+  if (!local) document.getElementById("local-link").hidden = false;
   if (saved) form.elements.backend.value = saved.backend;
-  else if (location.pathname.startsWith("/app/")) form.elements.backend.value = location.origin;
-  else {
-    const local = document.getElementById("local-link");
-    if (local) local.hidden = false;
-  }
-  async function connect(session) {
+  else if (local) form.elements.backend.value = local.backend;
+  async function connect(session, fallback = null) {
+    retry.disabled = true;
     submit.disabled = true;
+    label.textContent = "Đang kết nối";
+    disconnect.disabled = true;
     feedback.textContent = "Đang kiểm tra backend…";
     try {
-      const request = makeConnection(session);
-      const info = await request(statusPath + "?include_pads=true");
+      const path = statusPath + "?include_pads=true";
+      let request = makeConnection(session), info;
+      try {
+        info = await request(path);
+      } catch (error) {
+        if (!fallback || error.status !== 401) throw error;
+        session = fallback;
+        request = makeConnection(session);
+        info = await request(path);
+      }
+      await onConnected(request, info);
       saveSession(session);
       form.elements.token.value = "";
-      await onConnected(request, info);
+      advanced.hidden = true;
+      retry.hidden = true;
+      disconnect.disabled = false;
     } catch (error) {
+      label.textContent = "Mất kết nối";
       feedback.textContent = connectionError(error);
+      advanced.hidden = false;
+      retry.hidden = !local;
     } finally {
       submit.disabled = false;
+      retry.disabled = false;
     }
   }
   form.onsubmit = event => {
@@ -180,12 +216,30 @@ export function bindLiveConnectionForm(onConnected) {
       feedback.textContent = connectionError(error);
     }
   };
-  if (saved) connect(saved);
+  if (local) {
+    const fallback = saved && !saved.local && saved.backend === local.backend ? saved : null;
+    retry.onclick = () => connect(local, fallback);
+  }
+  if (disconnected()) {
+    feedback.textContent = "Đã ngắt kết nối.";
+    label.textContent = "Đã ngắt kết nối";
+    retry.hidden = !local;
+    advanced.hidden = Boolean(local);
+  } else if (local || saved) {
+    if (local && (!saved || saved.backend === local.backend)) retry.onclick();
+    else connect(saved);
+  } else {
+    feedback.textContent = "Mở ứng dụng trên máy chạy backend hoặc chọn backend khác.";
+    advanced.hidden = false;
+  }
 }
 
 export function bindDisconnect() {
   document.getElementById("disconnect").onclick = () => {
-    clearSession();
+    try {
+      sessionStorage.removeItem(sessionKey);
+      sessionStorage.setItem(disconnectedKey, "1");
+    } catch { /* Storage may be disabled. */ }
     location.reload();
   };
 }

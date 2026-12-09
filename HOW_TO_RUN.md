@@ -26,11 +26,12 @@ lại máy nếu database chưa chạy. Khi mở lại backend với dependencie
 frontend đã build, chỉ cần `./scripts/start-local.ps1`. Sau khi cập nhật code
 giao diện, chạy lại `npm.cmd run build`.
 
-Giữ terminal backend mở. Mở [trang điều phối local](http://127.0.0.1:8000/app/),
-dùng Backend URL `http://127.0.0.1:8000` và nhập token từ
-`runs/service/local-token.txt`. Chọn **Kết nối backend → Mở ca điều phối**.
-Nếu ca khôi phục ở trạng thái **Tạm dừng**, vào **System → Tiếp tục**.
-Giữ token và cấu hình database trong máy chạy backend.
+Giữ terminal backend mở. [Live Map](http://127.0.0.1:8000/app/) và
+[System](http://127.0.0.1:8000/app/system.html) tự kết nối khi mở trên máy
+chạy backend, không cần nhập URL hay API token. Nếu chưa có ca, chọn
+**Mở ca điều phối**. Nếu ca khôi phục ở trạng thái **Tạm dừng**, vào
+**System → Tiếp tục**. Nút **Ngắt kết nối** tắt tự kết nối trong tab đó
+cho đến khi chọn **Kết nối lại**.
 
 ## Diễn tập một ca giao hàng
 
@@ -94,11 +95,13 @@ luồng nghiên cứu ở `system.html?archive=1`.
 
 Với Docker Compose, sao chép `.env.example` thành `.env`, đặt mật khẩu
 PostgreSQL và API token ngẫu nhiên dùng ký tự an toàn trong URL, rồi chạy
-`docker compose up -d --build db api` ở gốc repo. Mở cùng trang
-[điều phối local](http://127.0.0.1:8000/app/) và dùng `UAV_API_TOKEN` trong `.env`.
+`docker compose up -d --build db api` ở gốc repo. Mở
+[điều phối local](http://127.0.0.1:8000/app/), chọn **Kết nối backend khác**
+và dùng `UAV_API_TOKEN` trong `.env`.
 
-Bản Vercel phục vụ frontend. Để điều phối từ trang HTTPS, cần kết nối
-backend HTTPS. Với backend chạy trên máy, truy cập bằng trang local ở trên.
+Bản Vercel phục vụ frontend. Chọn **Kết nối backend khác** để dùng backend
+HTTPS và token của backend đó. Với backend chạy trên máy, mở trang local
+để tự kết nối.
 [Mở Vercel](https://uav-delivery-utc.vercel.app/)
 
 Thiết lập PyTorch, Simulation Lab, huấn luyện NVIDIA và triển khai server

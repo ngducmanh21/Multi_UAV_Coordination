@@ -5,9 +5,14 @@ import { bindDisconnect, connectionError, isActiveShift, shiftLabel } from "../d
 const $ = id => document.getElementById(id);
 export function setupDispatchNavigation() {
   const connect = $("connect-panel"), dialog = $("workspace");
+  const focusConnection = () => {
+    const action = ["open-shift", "retry-connection", "local-link", "advanced-backend"]
+      .map($).find(element => !element.hidden);
+    (action?.querySelector("summary") ?? action)?.focus();
+  };
   const open = event => {
     if (!connect.hidden) {
-      $("connect-operations").elements.backend.focus();
+      focusConnection();
       return;
     }
     dialog.dispatchEvent(new CustomEvent("open-workspace", {detail: event.currentTarget}));
@@ -18,7 +23,8 @@ export function setupDispatchNavigation() {
   $("reconnect").onclick = () => {
     $("session-selector").open = false;
     if (connect.hidden) location.reload();
-    else $("connect-operations").elements.backend.focus();
+    else if (!$("retry-connection").hidden) $("retry-connection").click();
+    else focusConnection();
   };
   for (const [id, image] of [["open-orders", "mission"], ["open-system", "system"]]) {
     $(id).insertAdjacentHTML("afterbegin", icon(image));

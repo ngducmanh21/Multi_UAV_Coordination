@@ -40,13 +40,17 @@ page.innerHTML = `
   </div>
   <section id="connect-panel" aria-labelledby="system-connect-title">
     <h2 id="system-connect-title">Kết nối backend</h2>
-    <form id="connect-operations">
-      <label>Backend URL<input name="backend" type="url" required placeholder="https://backend.example.vn"></label>
-      <label>API token<input name="token" type="password" required autocomplete="off"></label>
-      <button class="order-primary" type="submit">Kết nối backend</button>
-    </form>
     <p id="connect-feedback" role="status"></p>
+    <button class="template-button" id="retry-connection" type="button" hidden>Kết nối lại</button>
     <a id="local-link" href="http://127.0.0.1:8000/app/system.html" hidden>Mở trên máy chạy backend</a>
+    <details id="advanced-backend" hidden>
+      <summary>Kết nối backend khác</summary>
+      <form id="connect-operations">
+        <label>Backend URL<input name="backend" type="url" required placeholder="https://backend.example.vn"></label>
+        <label>API token<input name="token" type="password" required autocomplete="off"></label>
+        <button class="order-primary" type="submit">Kết nối backend</button>
+      </form>
+    </details>
   </section>
   <div id="system-live-content" hidden>
     <section id="shift-bar" class="monitor-card" aria-label="Điều khiển ca">
@@ -254,7 +258,6 @@ bindLiveConnectionForm(async (connection, status) => {
   request = connection;
   $("connect-panel").hidden = true;
   $("system-live-content").hidden = false;
-  $("disconnect").disabled = false;
   receive(status, initial, true);
   refresh = followShift(request, receive, {info: status, data: initial});
   if (["#alerts", "#incidents"].includes(location.hash)) {

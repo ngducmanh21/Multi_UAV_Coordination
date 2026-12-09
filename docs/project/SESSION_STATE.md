@@ -2,12 +2,24 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Tự kết nối backend local
+
+- `scripts/start-local.ps1` chỉ lắng nghe trên loopback. Live Map và System
+  tự nối cùng origin, không cần nhập URL hay API token. Khi chưa có ca,
+  người vận hành vẫn chọn **Mở ca điều phối**. **Ngắt kết nối** tắt tự kết nối
+  trong tab cho đến khi bấm **Kết nối lại**.
+- Quyền truy cập trực tiếp chỉ áp dụng cho API điều phối local. Docker,
+  backend từ xa và Simulation Lab vẫn dùng xác thực token.
+- Đã chạy Edge trên phiên mới để kiểm tra mở ca, tải bản đồ Cesium, chuyển
+  sang System, ngắt và kết nối lại. Không có token trong sessionStorage.
+  Đạt 72 test Python với PostgreSQL kiểm thử, 29 test JavaScript và build.
+
 ## Nhịp cập nhật chuyển động trên Live Map
 
 - Live Map nhận cấu hình Campus và vài mẫu gần nhất khi mở ca. Sau đó
   `/api/operations/map` trả mẫu sau mốc đã nhận cùng trạng thái điều phối,
-  và tải lại một cửa sổ ngắn khi mất kết nối lâu. Báo cáo JSON vẫn lấy
-  từ `/api/export`.
+  và tải lại một cửa sổ ngắn khi mất kết nối lâu. System lấy báo cáo JSON
+  của ca từ `/api/operations/{run_id}/export`.
 - Đồng hồ Cesium dùng bộ đệm khoảng 0,4 giây và điều chỉnh tốc độ theo
   nhịp dữ liệu. Vị trí giữ ở mẫu cuối nếu hết đệm. Khi ca tạm dừng,
   bản đồ dừng ở mốc đã xác nhận.

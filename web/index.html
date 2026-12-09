@@ -27,8 +27,8 @@
             <span id="session-label" role="status">Chưa kết nối</span>
           </summary>
           <div class="control-popover">
-            <button id="reconnect" type="button">Kết nối backend</button>
-            <button id="disconnect" type="button">Ngắt kết nối</button>
+            <button id="reconnect" type="button">Kết nối lại</button>
+            <button id="disconnect" type="button" disabled>Ngắt kết nối</button>
           </div>
         </details>
       </div>
@@ -154,15 +154,18 @@
       <section id="connect-panel" aria-labelledby="connect-title">
         <p class="operation-eyebrow">CAMPUS UTC</p>
         <h1 id="connect-title">Trung tâm điều phối UAV</h1>
-        <p>Kết nối backend để mở ca và nhận đơn giao theo thời gian thực.</p>
-        <form id="connect-operations">
-          <label>Backend URL<input name="backend" type="url" required placeholder="https://backend.example.vn"></label>
-          <label>API token<input name="token" type="password" required autocomplete="off"></label>
-          <button class="order-primary" type="submit">Kết nối backend</button>
-        </form>
         <p id="connect-feedback" role="status"></p>
         <button class="order-primary" id="open-shift" type="button" hidden>Mở ca điều phối</button>
+        <button class="template-button" id="retry-connection" type="button" hidden>Kết nối lại</button>
         <a id="local-link" href="http://127.0.0.1:8000/app/" hidden>Mở trên máy chạy backend</a>
+        <details id="advanced-backend" hidden>
+          <summary>Kết nối backend khác</summary>
+          <form id="connect-operations">
+            <label>Backend URL<input name="backend" type="url" required placeholder="https://backend.example.vn"></label>
+            <label>API token<input name="token" type="password" required autocomplete="off"></label>
+            <button class="order-primary" type="submit">Kết nối backend</button>
+          </form>
+        </details>
       </section>
       <dialog id="workspace" aria-labelledby="workspace-title"></dialog>
     </main>

@@ -12,6 +12,51 @@ required = ("fastapi", "httpx", "openpyxl", "defusedxml", "jsonschema")
 
 @unittest.skipUnless(all(importlib.util.find_spec(module) for module in required), "Online dependencies required")
 class OperationsTests(unittest.TestCase):
+    def test_native_browser_can_operate_only_on_the_local_origin(self):
+        from fastapi.testclient import TestClient
+        from backend import app as service
+
+        async def freeze_clock():
+            await asyncio.Event().wait()
+
+        origin = "http://127.0.0.1:8000"
+        local = {"Sec-Fetch-Site": "same-origin", "X-UAV-Local": "1"}
+        browser = {**local, "Origin": origin}
+        bearer = {"Authorization": "Bearer operations-test-token"}
+        status = "/api/operations/status"
+        open_shift = "/api/operations/open"
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ):
+            os.environ.pop("DATABASE_URL", None)
+            with patch.multiple(service, TOKEN="operations-test-token", session=None,
+                                repository=service.FileStore(folder), lock=asyncio.Lock(),
+                                worker=freeze_clock, LOCAL_BROWSER_ACCESS=True):
+                with TestClient(service.app, base_url=origin, client=("127.0.0.1", 41500)) as client:
+                    self.assertEqual(client.get(status, headers=local).status_code, 200)
+                    self.assertEqual(client.get(status).status_code, 401)
+                    self.assertEqual(client.get(status, headers={**local, "Host": "other.test"}).status_code, 401)
+                    self.assertEqual(client.get(status, headers={**local, "Authorization": "Bearer wrong"}).status_code, 401)
+                    with patch.object(service, "LOCAL_BROWSER_ACCESS", False):
+                        self.assertEqual(client.get(status, headers=local).status_code, 401)
+                        self.assertEqual(client.get(status, headers=bearer).status_code, 200)
+                    for rejected in (
+                        local,
+                        {**browser, "Origin": "https://other.test"},
+                        {**browser, "Sec-Fetch-Site": "cross-site"},
+                    ):
+                        self.assertEqual(client.post(open_shift, headers=rejected, json={}).status_code, 401)
+                    remote = TestClient(service.app, base_url=origin, client=("192.0.2.1", 41500))
+                    self.addCleanup(remote.close)
+                    self.assertEqual(remote.get(status, headers=local).status_code, 401)
+                    opened = client.post(open_shift, headers=browser, json={})
+                    self.assertEqual(opened.status_code, 200, opened.text)
+                    run_id = opened.json()["run_id"]
+                    response = client.get(f"/api/operations/{run_id}/export", headers=local)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.assertEqual(response.json()["run_id"], run_id)
+                    for path in ("/api/snapshot", "/api/export"):
+                        self.assertEqual(client.get(path, headers=local).status_code, 401)
+                        self.assertEqual(client.get(path, headers=bearer).status_code, 200)
+
     def test_open_import_dispatch_restore_and_accept_next_batch(self):
         from fastapi.testclient import TestClient
         from openpyxl import load_workbook
