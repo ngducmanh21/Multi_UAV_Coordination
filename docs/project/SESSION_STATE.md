@@ -2,6 +2,24 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Nhịp cập nhật chuyển động trên Live Map
+
+- Live Map nhận cấu hình Campus và vài mẫu gần nhất khi mở ca. Sau đó
+  `/api/operations/map` trả mẫu sau mốc đã nhận cùng trạng thái điều phối,
+  và tải lại một cửa sổ ngắn khi mất kết nối lâu. Báo cáo JSON vẫn lấy
+  từ `/api/export`.
+- Đồng hồ Cesium dùng bộ đệm khoảng 0,4 giây và điều chỉnh tốc độ theo
+  nhịp dữ liệu. Vị trí giữ ở mẫu cuối nếu hết đệm. Khi ca tạm dừng,
+  bản đồ dừng ở mốc đã xác nhận.
+- Hàm cập nhật tăng dần và bộ đệm đã qua 71 test Python với PostgreSQL
+  kiểm thử và 29 test JavaScript. Build và kiểm tra cú pháp đạt.
+- Kiểm thử `02-shared-pad-closure.xlsx` trên PostgreSQL riêng. Đủ 6 biên
+  nhận tự động, 6 đơn đúng hạn, 0 bước vi phạm khoảng cách. Trong 371
+  phản hồi có mẫu mới, kích thước trung vị 16,3 KB và RTT trung vị 33,6 ms.
+  Tại t=533 s, gói map khoảng 17 KB và bản xuất toàn ca khoảng 1,41 MB.
+- Đo đồng hồ Cesium với cùng ca qua module frontend. Cả 246 lần kiểm
+  tra nằm trong phạm vi mẫu đã nhận và module không gọi `/api/export`.
+
 ## Theo dõi chuyến UAV trên Live Map
 
 - Bản đồ mở với tuyến đặt chỗ của UAV đang chọn, có nhãn bãi lấy và bãi giao.

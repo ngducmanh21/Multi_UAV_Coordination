@@ -4,6 +4,7 @@ import { createDemoRun } from "../../web/data/demoRun.js";
 import { liveMetrics } from "../../web/data/liveMetrics.js";
 import { airspacePaths, trackedFleet } from "../../web/data/liveTracking.js";
 import { telemetryPoints } from "../../web/controls/LiveTelemetryChart.js";
+import { createLiveBuffer } from "../../web/playback/liveBuffer.js";
 import {
   buildMonitor,
   sampleAt,
@@ -138,4 +139,40 @@ test("map fleet uses ground positions and alerts affecting each aircraft", () =>
   assert.equal(ground.alert, undefined);
   assert.equal(airborne.airborne, true);
   assert.equal(airborne.alert.severity, "warning");
+});
+
+test("live playback absorbs irregular arrivals without jumping or outrunning known samples", () => {
+  const playback = createLiveBuffer();
+  let head = 10;
+  let time = playback.accept(head, true, 0, 6);
+  const arrivals = new Map([[270, 11], [470, 12], [810, 13], [1070, 14], [1330, 15], [1620, 16]]);
+  for (let now = 10; now <= 1780; now += 10) {
+    if (arrivals.has(now)) {
+      head = arrivals.get(now);
+      assert.equal(playback.accept(head, true, now), null);
+    }
+    const speed = playback.speedAt(time);
+    assert.ok(speed >= 2 && speed <= 6);
+    time = Math.min(head, time + speed / 100);
+    assert.ok(time < head);
+  }
+  assert.ok(time > 14 && time < 16);
+  assert.equal(playback.speedAt(head), 0);
+  assert.equal(playback.accept(17, true, 2000), null);
+  assert.equal(playback.speedAt(head), 0);
+  playback.accept(18, true, 2260);
+  assert.ok(playback.speedAt(head) > 0);
+});
+
+test("live playback holds immediately on pause and rebases near the latest sample after a long gap", () => {
+  const playback = createLiveBuffer();
+  assert.equal(playback.accept(40, true, 0, 36), 38.4);
+  assert.equal(playback.accept(42, false, 400), 42);
+  assert.equal(playback.speedAt(42), 0);
+  assert.equal(playback.accept(42, true, 500), null);
+  assert.equal(playback.speedAt(42), 0);
+  assert.equal(playback.accept(120, true, 10000, 119), 119);
+  assert.equal(playback.speedAt(119), 0);
+  playback.accept(121, true, 10250);
+  assert.ok(playback.speedAt(119) > 0);
 });

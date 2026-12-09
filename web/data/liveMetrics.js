@@ -1,5 +1,5 @@
 export function liveMetrics(data) {
-  const {snapshot, plan_versions: versions} = data;
+  const {snapshot, plan_versions: versions = []} = data;
   const m = snapshot.metrics;
   const business = snapshot.business_metrics;
   const flows = Object.values(snapshot.workflow?.orders ?? {});
@@ -26,7 +26,8 @@ export function liveMetrics(data) {
     loaded: business?.loaded_uav_rate,
     minimum: m.minimum_separation_m, violations: m.separation_violation_steps,
     shield: m.intervention_rate, deadlocks: m.deadlock_count,
-    plan: snapshot.plan_version, replan: versions.filter(v => ["open_edge", "close_edge"].includes(v.reason)).length,
+    plan: snapshot.plan_version,
+    replan: data.corridor_replans ?? versions.filter(v => ["open_edge", "close_edge"].includes(v.reason)).length,
     delay: m.replan_ms_mean, energy: m.energy_wh, wait: m.wait_s,
     aircraft: fleet.length, airborne: flying.length,
     charging: fleet.filter(v => v.charging).length,

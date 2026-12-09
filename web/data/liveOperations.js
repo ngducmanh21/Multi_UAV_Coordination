@@ -91,29 +91,18 @@ export async function readShift(request, info) {
   return data;
 }
 
-export function followShift(request, onUpdate, initial = {}) {
-  let {info, data} = initial;
+export function pollLive(task, failed, interval = 1000) {
   let timer, busy = false, visible = true, refresh = false;
   async function poll() {
     if (busy || !visible) return;
     busy = true;
     try {
-      const next = await request(statusPath);
-      let snapshot = data;
-      if (!next.operation) snapshot = null;
-      else if (next.run_id !== data?.run_id || next.sequence !== data.snapshot.sequence) {
-        snapshot = await readShift(request, next);
-      }
-      if (!visible) return;
-      const changed = snapshot !== data;
-      info = next;
-      data = snapshot;
-      onUpdate(info, data, changed);
+      await task(() => visible);
     } catch (error) {
-      if (visible) onUpdate(info, data, false, connectionError(error));
+      if (visible) failed(connectionError(error));
     } finally {
       busy = false;
-      if (visible) timer = setTimeout(poll, refresh ? 0 : 1000);
+      if (visible) timer = setTimeout(poll, refresh ? 0 : interval);
       refresh = false;
     }
   }
@@ -137,6 +126,23 @@ export function followShift(request, onUpdate, initial = {}) {
   });
   pollNow();
   return pollNow;
+}
+
+export function followShift(request, onUpdate, initial = {}) {
+  let {info, data} = initial;
+  return pollLive(async current => {
+    const next = await request(statusPath);
+    let snapshot = data;
+    if (!next.operation) snapshot = null;
+    else if (next.run_id !== data?.run_id || next.sequence !== data.snapshot.sequence) {
+      snapshot = await readShift(request, next);
+    }
+    if (!current()) return;
+    const changed = snapshot !== data;
+    info = next;
+    data = snapshot;
+    onUpdate(info, data, changed);
+  }, error => onUpdate(info, data, false, error));
 }
 
 export function bindLiveConnectionForm(onConnected) {

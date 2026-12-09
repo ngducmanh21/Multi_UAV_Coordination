@@ -1,19 +1,63 @@
-import { campusReplay } from "./campusReplay.js";
 import {
-  bindLiveConnectionForm, connectionError, followShift, isActiveShift, readShift,
+  bindLiveConnectionForm, connectionError, isActiveShift, pollLive,
 } from "./liveOperations.js";
+import { createLiveBuffer } from "../playback/liveBuffer.js";
 
 const $ = id => document.getElementById(id);
+
+function mapRequest(request, runId, after, sequence) {
+  const query = new URLSearchParams({run_id: runId});
+  if (after != null) {
+    query.set("after_s", after);
+    query.set("sequence", sequence);
+  }
+  return request(`/api/operations/map?${query}`);
+}
+
+function checkPacket(packet, ids, after = -1) {
+  const {info, snapshot, telemetry, reset} = packet;
+  const invalid = () => { throw new Error("Dữ liệu vị trí của ca không hợp lệ."); };
+  if (!Number.isSafeInteger(info.sim_time) || !Number.isSafeInteger(info.sequence) ||
+      typeof reset !== "boolean" || !Array.isArray(telemetry)) invalid();
+  if (snapshot && (snapshot.sim_time !== info.sim_time || snapshot.sequence !== info.sequence ||
+      !Array.isArray(snapshot.vehicles) || !Array.isArray(snapshot.orders) ||
+      !Array.isArray(snapshot.closed_edges) || !snapshot.metrics)) invalid();
+  const last = new Map();
+  for (const sample of telemetry) {
+    const t = sample.time_s;
+    if (sample.run_id !== info.run_id || !ids.has(sample.uav_id) ||
+        !Number.isSafeInteger(t) || t <= (last.get(sample.uav_id) ?? after) || t > info.sim_time ||
+        ![sample.x, sample.y, sample.z].every(Number.isFinite) || typeof sample.status !== "string") invalid();
+    last.set(sample.uav_id, t);
+  }
+  if ((reset || info.sim_time > after) &&
+      [...ids].some(id => last.get(id) !== info.sim_time)) invalid();
+}
 
 export function connectCampus() {
   const feedback = $("connect-feedback");
   const open = $("open-shift");
   return new Promise(resolve => {
     async function enter(request, info) {
-      const data = await readShift(request, info);
-      const run = Object.assign(campusReplay(data), {live: true});
+      const packet = await mapRequest(request, info.run_id);
+      if (packet.info?.run_id !== info.run_id || !packet.info.operation || !packet.snapshot) {
+        throw new Error("Ca đã thay đổi. Hãy kết nối lại.");
+      }
+      const {config, telemetry} = packet;
+      if (!config?.campus?.sha256 || !Array.isArray(config.fleet) || !config.fleet.length ||
+          !config.nodes || Object.values(config.nodes).some(point =>
+            !Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite))) {
+        throw new Error("Dữ liệu Campus không hợp lệ.");
+      }
+      const fleet = new Set(config.fleet.map(v => v.uav_id));
+      if (fleet.size !== config.fleet.length) throw new Error("Danh sách UAV không hợp lệ.");
+      checkPacket(packet, fleet);
+      const run = {
+        run_id: info.run_id, live: true, scenario: config, telemetry,
+        plans: config.fleet, online: {config, snapshot: packet.snapshot, corridor_replans: packet.corridor_replans},
+      };
       $("connect-panel").hidden = true;
-      resolve({request, run, info});
+      resolve({request, run, info: {...info, ...packet.info}, fleet});
     }
     bindLiveConnectionForm(async (request, info) => {
       open.hidden = true;
@@ -50,45 +94,62 @@ export function connectCampus() {
 }
 
 export function followLiveCampus(connection, C, viewer, start, uavs, onUpdate) {
-  const {run, request} = connection;
+  const {run, request, fleet} = connection;
   const clock = viewer.clock;
+  const buffer = createLiveBuffer();
   const at = t => C.JulianDate.addSeconds(start, t, new C.JulianDate());
-  const stateAt = () => Math.floor(C.JulianDate.secondsDifference(clock.currentTime, start));
-  clock.currentTime = at(run.online.snapshot.sim_time);
-  clock.stopTime = at(run.online.snapshot.sim_time);
+  const stateAt = () => C.JulianDate.secondsDifference(clock.currentTime, start);
+  let info = connection.info;
+  let offline = false;
+  const moving = state => state.control_state === "running" && !state.waiting;
+
+  function updatePace() {
+    const speed = buffer.speedAt(stateAt());
+    clock.shouldAnimate = speed > 0;
+    if (speed > 0) clock.multiplier = speed;
+  }
+
+  function updateClock(firstSample = null) {
+    const cursor = buffer.accept(info.sim_time, moving(info), performance.now(), firstSample);
+    clock.stopTime = at(info.sim_time);
+    if (cursor != null) clock.currentTime = at(cursor);
+    updatePace();
+  }
+
+  updateClock(run.telemetry[0].time_s);
   clock.onTick.addEventListener(() => {
-    const value = `${stateAt()} s mô phỏng`;
+    const value = `${Math.floor(stateAt())} s mô phỏng`;
     if ($("live-time").textContent !== value) $("live-time").textContent = value;
-    if (C.JulianDate.greaterThanOrEquals(clock.currentTime, clock.stopTime)) clock.shouldAnimate = false;
+    updatePace();
   });
 
-  onUpdate(connection.info, true);
-  return followShift(request, (info, data, changed, error) => {
-    if (error) {
-      onUpdate(info, false, error);
-      return;
-    }
-    if (data?.run_id !== run.run_id) {
+  onUpdate(info, true);
+  return pollLive(async current => {
+    const packet = await mapRequest(request, run.run_id, info.sim_time, info.sequence);
+    if (!current()) return;
+    if (packet.info?.run_id !== run.run_id || !packet.info.operation || packet.rewound) {
       location.reload();
       return;
     }
-    if (changed) {
-      if (data.config.campus.sha256 !== run.scenario.campus.sha256) {
-        location.reload();
-        return;
-      }
-      const next = campusReplay(data);
-      uavs.appendTelemetry(data.telemetry);
-      Object.assign(run, next, {live: true});
-      const t = data.snapshot.sim_time;
-      const remaining = t - C.JulianDate.secondsDifference(clock.currentTime, start);
-      clock.stopTime = at(t);
-      clock.shouldAnimate = data.snapshot.control_state === "running" && remaining > 0;
-      if (clock.shouldAnimate) clock.multiplier = remaining;
-      else clock.currentTime = at(t);
+    checkPacket(packet, fleet, info.sim_time);
+    if (packet.info.sequence !== info.sequence && !packet.snapshot) {
+      throw new Error("Thiếu trạng thái mới của ca điều phối.");
+    }
+    const controlChanged = info.control_state !== packet.info.control_state ||
+      info.waiting !== packet.info.waiting || info.charging !== packet.info.charging;
+    info = packet.info;
+    if (packet.snapshot) {
+      uavs.appendTelemetry(packet.telemetry);
+      run.online.snapshot = packet.snapshot;
+      run.online.corridor_replans = packet.corridor_replans;
+      updateClock(packet.reset ? packet.telemetry[0].time_s : null);
       window.dispatchEvent(new Event("campus-update"));
       viewer.scene.requestRender();
-    }
-    onUpdate(info, true);
-  }, {info: connection.info, data: run.online});
+    } else if (controlChanged) updateClock();
+    if (packet.snapshot || controlChanged || offline) onUpdate(info, true);
+    offline = false;
+  }, error => {
+    if (!offline) onUpdate(info, false, error);
+    offline = true;
+  }, 200);
 }

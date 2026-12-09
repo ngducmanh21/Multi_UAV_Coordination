@@ -42,7 +42,7 @@ async function startMap() {
     }
     const viewer = createSceneViewer(C, { campus: true });
     const { world } = createLocalFrame(C, campusOrigin);
-    const { start, at } = configureClock(C, viewer, run.metrics.duration_s);
+    const { start, at } = configureClock(C, viewer, Math.max(1, run.online.snapshot.sim_time));
     viewer.clock.currentTime = at(run.online.snapshot.sim_time);
     const map = document.querySelector("main");
     const panel = document.querySelector("#panel");

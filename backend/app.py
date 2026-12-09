@@ -9,6 +9,7 @@ import io
 import json
 import math
 import subprocess
+from bisect import bisect_right
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -17,6 +18,7 @@ from fastapi import (
     FastAPI,
     Depends,
     Header,
+    Query,
     Request,
     Response,
     HTTPException,
@@ -633,6 +635,43 @@ def require_shift(run_id, *, accepting=False):
 async def operations_status(include_pads: bool = False):
     async with lock:
         return operation_status(include_pads=include_pads)
+
+
+@app.get("/api/operations/map", dependencies=[Depends(auth)])
+async def operations_map(
+    run_id: uuid.UUID,
+    after_s: int | None = Query(default=None, ge=0),
+    sequence: int | None = Query(default=None, ge=0),
+):
+    async with lock:
+        info = operation_status()
+        packet = {"info": info, "telemetry": [], "snapshot": None}
+        if not info["operation"] or info["run_id"] != str(run_id):
+            return packet
+        env = session["env"]
+        if (after_s is not None and after_s > env.time) or (
+                sequence is not None and sequence > env.sequence):
+            return dict(packet, rewound=True)
+        initial = after_s is None
+        # A viewer returning after a long break needs the current position and
+        # nearby samples to interpolate, with bounded payload regardless of run length.
+        reset = initial or env.time - after_s > 24
+        lower = max(-1, env.time - 5) if reset else after_s
+        first = bisect_right(env.telemetry, lower, key=lambda sample: sample["time_s"])
+        packet["telemetry"] = [dict(sample, run_id=str(run_id)) for sample in env.telemetry[first:]]
+        if initial:
+            packet["config"] = env.config
+        if reset or sequence != env.sequence:
+            packet["snapshot"] = env.snapshot()
+            packet["snapshot"].pop("events", None)
+            packet["snapshot"].pop("policy_decisions", None)
+            if isinstance(env, HubWorkflowEnv):
+                packet["snapshot"]["business_metrics"] = env.business_metrics()
+            packet["corridor_replans"] = sum(
+                entry["reason"] in ("open_edge", "close_edge") for entry in env.plan_versions
+            )
+        packet["reset"] = reset
+        return packet
 
 
 @app.post("/api/operations/open", dependencies=[Depends(auth)])

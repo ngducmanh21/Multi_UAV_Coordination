@@ -40,6 +40,19 @@ class OperationsTests(unittest.TestCase):
                     self.assertEqual(client.post("/api/events", headers=headers, json={"type": "new_order"}).status_code, 409)
                     run_id = info["run_id"]
                     path = f"/api/operations/{run_id}"
+                    map_path = "/api/operations/map"
+                    self.assertEqual(client.get(map_path, params={"run_id": run_id}).status_code, 401)
+                    initial_map = client.get(map_path, headers=headers, params={"run_id": run_id}).json()
+                    self.assertTrue(initial_map["reset"])
+                    self.assertIn("config", initial_map)
+                    self.assertEqual({row["time_s"] for row in initial_map["telemetry"]}, {0})
+                    self.assertEqual(len(initial_map["telemetry"]), 4)
+                    unchanged = client.get(map_path, headers=headers, params={
+                        "run_id": run_id, "after_s": 0, "sequence": initial_map["info"]["sequence"]
+                    }).json()
+                    self.assertIsNone(unchanged["snapshot"])
+                    self.assertEqual(unchanged["telemetry"], [])
+                    self.assertNotIn("config", unchanged)
                     self.assertEqual(client.get("/api/snapshot", headers=headers).json()["orders"], [])
                     self.assertEqual(client.post(path + "/control/pause", headers=headers).status_code, 200)
 
@@ -114,6 +127,24 @@ class OperationsTests(unittest.TestCase):
                     self.assertEqual(client.post(path + "/control/stop", headers=headers).status_code, 409)
                     for _ in range(30):
                         service.advance()
+                    delta = client.get(map_path, headers=headers, params={
+                        "run_id": run_id, "after_s": 27, "sequence": initial_map["info"]["sequence"]
+                    }).json()
+                    self.assertFalse(delta["reset"])
+                    self.assertNotIn("config", delta)
+                    self.assertNotIn("events", delta["snapshot"])
+                    self.assertEqual({row["time_s"] for row in delta["telemetry"]}, {28, 29, 30})
+                    self.assertEqual(len(delta["telemetry"]), 12)
+                    self.assertTrue(all(row["run_id"] == run_id for row in delta["telemetry"]))
+                    jumped = client.get(map_path, headers=headers, params={
+                        "run_id": run_id, "after_s": 0, "sequence": initial_map["info"]["sequence"]
+                    }).json()
+                    self.assertTrue(jumped["reset"])
+                    self.assertEqual({row["time_s"] for row in jumped["telemetry"]}, {26, 27, 28, 29, 30})
+                    ahead = client.get(map_path, headers=headers, params={
+                        "run_id": run_id, "after_s": 31, "sequence": initial_map["info"]["sequence"]
+                    }).json()
+                    self.assertTrue(ahead["rewound"])
                     self.assertEqual(command("incident", kind="weather").json()["paused_by_incident"], True)
                     self.assertEqual(command("resolve", incident_id=2).json()["control_state"], "running")
 
