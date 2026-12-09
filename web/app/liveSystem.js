@@ -260,7 +260,7 @@ bindLiveConnectionForm(async (connection, status) => {
   $("system-live-content").hidden = false;
   receive(status, initial, true);
   refresh = followShift(request, receive, {info: status, data: initial});
-  if (["#alerts", "#incidents"].includes(location.hash)) {
+  if (["#alerts", "#incidents", "#live-logs"].includes(location.hash)) {
     requestAnimationFrame(() => $(location.hash.slice(1)).scrollIntoView({block: "start"}));
   }
 });

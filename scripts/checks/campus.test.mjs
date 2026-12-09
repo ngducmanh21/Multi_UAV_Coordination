@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { Axis, Matrix4, Cartesian3 } from "cesium";
 import ModelUtility from "../../node_modules/@cesium/engine/Source/Scene/Model/ModelUtility.js";
 import { campusModelAxes } from "../../web/app/campus-frame.js";
+import { zoomCampusView } from "../../web/controls/CampusCamera.js";
 import {
   buildNetwork,
   planRoute,
@@ -14,6 +15,14 @@ const read = (p) => JSON.parse(readFileSync(p, "utf8").replace(/^\uFEFF/, ""));
 const layout = read("web/assets/campus/airspace.json"),
   source = read("web/assets/campus/collision-source.json"),
   network = buildNetwork(layout, source);
+
+test("campus zoom retains the cursor anchor and clamps the camera target to the area", () => {
+  const {bounds} = layout;
+  const target = [0, 0, 22], anchor = [120, -60, 22];
+  assert.deepEqual(zoomCampusView(target, anchor, 0.5, bounds), [60, -30, 22]);
+  assert.deepEqual(zoomCampusView([270, 240, 22], [-240, -200, 22], 2, bounds),
+    [bounds.max[0], bounds.max[1], 22]);
+});
 
 test('actual Cesium axis correction aligns rendered GLB with every obstacle and pad', () => {
   const axes=campusModelAxes({Axis});

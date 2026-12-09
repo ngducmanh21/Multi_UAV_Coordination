@@ -2,7 +2,7 @@ import { campusOrigin } from "./campus-frame.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { configureClock } from "../playback/clock.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
-import { addSharedCampus } from "../layers/campus/SharedCampus.js";
+import { addCampusBoundary, addSharedCampus } from "../layers/campus/SharedCampus.js";
 import { addUavLayer } from "../layers/uav/UavLayer.js";
 import { bindDashboard } from "../controls/Dashboard.js";
 import { icon } from "../controls/icons.js";
@@ -11,6 +11,7 @@ import { connectCampus, followLiveCampus } from "../data/liveCampus.js";
 import { bindMetricsHud } from "../controls/LiveMetrics.js";
 import { createLiveMapCamera } from "../controls/LiveMapCamera.js";
 import { bindLiveMapLayers } from "../controls/LiveMapLayers.js";
+import { bindHomeMonitor } from "../controls/HomeMonitor.js";
 
 const view = new URLSearchParams(location.search).get("view");
 if (view === "system") location.replace("system.html");
@@ -21,6 +22,7 @@ async function startMap() {
   try {
     const connection = await connectCampus();
     const {run} = connection;
+    document.getElementById("live-workspace").hidden = false;
     document.getElementById("scene-loading").hidden = false;
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
@@ -41,18 +43,14 @@ async function startMap() {
         if (child.nodeType === 3) child.remove();
     }
     const viewer = createSceneViewer(C, { campus: true });
-    const { world } = createLocalFrame(C, campusOrigin);
+    const frame = createLocalFrame(C, campusOrigin);
+    const {world} = frame;
     const { start, at } = configureClock(C, viewer, Math.max(1, run.online.snapshot.sim_time));
     viewer.clock.currentTime = at(run.online.snapshot.sim_time);
     const map = document.querySelector("main");
-    const panel = document.querySelector("#panel");
     map.classList.add("campus-map");
-    const observer = new ResizeObserver(() => {
-      map.style.setProperty("--fleet-sheet-height", `${panel.offsetHeight + 16}px`);
-      viewer.scene.requestRender();
-    });
-    observer.observe(panel);
-    const camera = createLiveMapCamera(C, viewer, world);
+    const camera = createLiveMapCamera(C, viewer, frame, run.scenario.campus.layout);
+    addCampusBoundary(C, viewer, world, run.scenario.campus.layout.bounds);
     const campus = await addSharedCampus(C, viewer, run.scenario, world, {routes: false});
     const uavs = addUavLayer(C, viewer, run, world, at);
     const liveLayers = bindLiveMapLayers(C, viewer, run, world, campus);
@@ -60,12 +58,14 @@ async function startMap() {
     document.querySelector(".map-heading").hidden = false;
     document.querySelector(".map-bottom").hidden = false;
     document.querySelector(".dispatch-footer").hidden = false;
-    bindDashboard(C, viewer, run, uavs, camera, liveLayers);
+    const dashboard = bindDashboard(C, viewer, run, uavs, camera, liveLayers);
+    const renderHomeMonitor = bindHomeMonitor(run, dashboard);
     const renderMetrics = bindMetricsHud(() => run.online);
     const renderShift = bindDispatchWorkspace(connection);
     followLiveCampus(connection, C, viewer, start, uavs, (info, connected, error) => {
       renderMetrics(connected);
       renderShift(info, connected, error);
+      renderHomeMonitor(connected);
     });
     if (view === "missions") document.getElementById("open-orders").click();
     const stopLoading = viewer.scene.postRender.addEventListener(() => {

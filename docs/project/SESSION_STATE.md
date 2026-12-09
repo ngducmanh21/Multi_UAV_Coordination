@@ -2,6 +2,25 @@
 
 Cập nhật: 2026-12-10. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Cảnh báo trên Live Map và điều khiển Campus 3D
+
+- Live Map hiển thị cảnh báo khoảng cách, sự cố giữ ca và lần đổi tuyến
+  gần nhất cùng bản đồ. Chọn một cảnh báo để định vị UAV hoặc đoạn đóng.
+  Nhật ký trên Home có ba sự kiện gần nhất, bộ lọc an toàn/đổi tuyến và
+  liên kết đến nhật ký đầy đủ trong System.
+- API map gửi tối đa 40 sự kiện và cursor riêng cho mỗi ca. Client chỉ
+  nhận sự kiện mới trong các lần poll sau, đồng thời giữ nhãn dữ liệu
+  cuối khi mất kết nối. Không thêm dữ liệu vào bảng telemetry.
+- Camera Live Map và trang Campus 3D dùng chung giới hạn điểm nhìn theo
+  bounds của mô hình. Cuộn chuột dùng vị trí con trỏ trên mặt phẳng
+  Campus làm tâm zoom. Kéo để di chuyển, Shift+kéo hoặc chọn Xoay để đổi
+  góc. Đổi 2D/3D giữ khu vực đang xem. Chỉ **Toàn cảnh** đặt lại góc nhìn.
+- Đạt 30 test JavaScript, 73 test Python với PostgreSQL kiểm thử và build.
+  Edge đã kiểm tra ca Excel 05 hiện cảnh báo và đổi tuyến, ca 08 hiện
+  trạng thái giữ rồi bỏ cảnh báo khi mở lại, mở nhật ký đầy đủ và tải
+  trang Campus riêng. Thử cuộn bằng sự kiện wheel kiểm tra điểm neo
+  lệch dưới 1 px, và thử kéo/xoay kiểm tra giới hạn góc nhìn.
+
 ## Ca Excel tải dồn và đóng hành lang P-A1
 
 - Thêm sáu workbook 05–10 trong [bộ ca Excel](../../scenarios/excel/README.md).

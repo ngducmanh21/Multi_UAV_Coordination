@@ -16,6 +16,17 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
   const rows = new Map();
   const entities = new Map(uavs.entities.map(entity => [entity.id, entity]));
   const padCode = new Map(run.scenario.campus.pads.map(p => [p.node, p.code]));
+  const riskLegend = $("risk-legend");
+  let pair = [], riskStamp;
+  const riskLine = viewer.entities.add({
+    show:false,
+    polyline:{
+      positions:new C.CallbackProperty(time =>
+        pair.map(id => entities.get(id)?.position.getValue(time)).filter(Boolean), false),
+      material:new C.PolylineDashMaterialProperty({color:C.Color.ORANGE, dashLength:14}),
+      width:3, arcType:C.ArcType.NONE,
+    },
+  });
   const showPad = id => padCode.get(id) ?? id ?? "—";
   let fleet = trackedFleet(run.online.snapshot, run.scenario);
   let selected = (fleet.find(item => item.airborne) ?? fleet[0]).vehicle.uav_id;
@@ -98,8 +109,10 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
       const entity = entities.get(v.uav_id);
       entity.label.show = active || matching && (airborne || Boolean(alert));
       entity.label.text = alert ? `${v.uav_id} !` : v.uav_id;
-      entity.label.backgroundColor = C.Color.fromCssColorString(alert ? "#823040" : "#132e49").withAlpha(active ? 1 : 0.88);
-      entity.point.color = alert ? C.Color.fromCssColorString("#f77b78") : color;
+      const critical = alert?.kind === "separation" || alert?.severity === "error";
+      entity.label.backgroundColor = C.Color.fromCssColorString(critical ? "#8e3036" : alert ? "#7c481e" : "#132e49")
+        .withAlpha(active ? 1 : 0.88);
+      entity.point.color = alert ? C.Color.fromCssColorString(critical ? "#f77b78" : "#ffc078") : color;
       entity.point.pixelSize = active ? 15 : airborne || alert ? 10 : 7;
       entity.point.outlineColor = active ? C.Color.WHITE : C.Color.fromCssColorString("#132e49");
       entity.show = matching || active;
@@ -131,12 +144,6 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
       else stage.removeAttribute("aria-current");
     });
     $("map-focus-title").textContent = `${selected} · ${state}`;
-    const callout = $("map-operation-alert");
-    callout.hidden = !(alert || metrics.alerts || metrics.incidents);
-    callout.textContent = alert?.message ?? (alert ? `${selected} · ${state}`
-      : `${metrics.alerts + metrics.incidents} cảnh báo / sự cố`);
-    callout.href = (alert && "resolved_at" in alert) || !metrics.alerts
-      ? "system.html#incidents" : "system.html#alerts";
     layers.showMission(inspectedOrder ?? id, Boolean(inspectedOrder));
     renderMetricTables(metrics);
     viewer.scene.requestRender();
@@ -170,15 +177,30 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
     else camera.follow(entities.get(selected));
   };
   $("fit-workflow-route").onclick = () => { expanded(false); camera.fit(layers.routePoints()); };
-  window.addEventListener("show-workflow-route", event => {
-    const plan = run.online.snapshot.workflow?.orders?.[event.detail]?.plan;
-    if (!plan || !entities.has(plan.uav_id)) return;
+  const revealMap = () => {
+    if (compact.matches) document.querySelector(".map-stage").scrollIntoView({block:"nearest"});
+  };
+  function showRoute(id, closedEdge) {
+    const plan = run.online.snapshot.workflow?.orders?.[id]?.plan;
+    if (!plan || !entities.has(plan.uav_id)) {
+      focusEdge(closedEdge);
+      return;
+    }
+    camera.stop();
     select(plan.uav_id);
-    inspectedOrder = event.detail;
+    inspectedOrder = id;
     render();
     expanded(false);
-    camera.fit(layers.routePoints());
-  });
+    const points = layers.routePoints();
+    if (points.length) camera.fit(points);
+    else camera.focusEdge(closedEdge, run.scenario.nodes);
+    revealMap();
+  }
+  function focusEdge(edge) {
+    camera.focusEdge(edge, run.scenario.nodes);
+    if (edge) revealMap();
+  }
+  window.addEventListener("show-workflow-route", event => showRoute(event.detail));
   tabs.forEach(tab => { tab.onclick = () => selectTab(tab.dataset.fleetTab); });
   filters.forEach(button => { button.onclick = () => { setFilter(button.dataset.fleetFilter); render(); }; });
   compact.addEventListener("change", () => {
@@ -204,4 +226,31 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
     select(requested);
     camera.locate(entities.get(requested));
   }
+  return {
+    showRoute, focusEdge,
+    focusAircraft(ids) {
+      const chosen = ids.filter(id => entities.has(id));
+      if (!chosen.length) return;
+      camera.stop();
+      setFilter("all");
+      select(chosen[0]);
+      if (chosen.length === 1) camera.locate(entities.get(chosen[0]));
+      else camera.fit(chosen.map(id => entities.get(id).position.getValue(viewer.clock.currentTime)).filter(Boolean));
+      revealMap();
+    },
+    markRisk(alert) {
+      const next = (Array.isArray(alert?.uav_ids) ? alert.uav_ids : []).filter(id => entities.has(id));
+      const stamp = JSON.stringify([alert?.kind, next]);
+      if (stamp === riskStamp) return;
+      riskStamp = stamp;
+      pair = next;
+      riskLine.show = pair.length > 1;
+      const critical = alert?.kind === "separation";
+      riskLine.polyline.material.color = C.Color.fromCssColorString(critical ? "#e45364" : "#fdb568");
+      riskLegend.dataset.tone = critical ? "critical" : "warning";
+      riskLegend.textContent = pair.join(" ↔ ");
+      riskLegend.hidden = !riskLine.show;
+      viewer.scene.requestRender();
+    },
+  };
 }

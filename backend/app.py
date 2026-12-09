@@ -667,6 +667,7 @@ async def operations_map(
     run_id: uuid.UUID,
     after_s: int | None = Query(default=None, ge=0),
     sequence: int | None = Query(default=None, ge=0),
+    after_event: int | None = Query(default=None, ge=0),
 ):
     async with lock:
         info = operation_status()
@@ -674,8 +675,10 @@ async def operations_map(
         if not info["operation"] or info["run_id"] != str(run_id):
             return packet
         env = session["env"]
+        event_cursor = len(env.events)
         if (after_s is not None and after_s > env.time) or (
-                sequence is not None and sequence > env.sequence):
+                sequence is not None and sequence > env.sequence) or (
+                after_event is not None and after_event > event_cursor):
             return dict(packet, rewound=True)
         initial = after_s is None
         # A viewer returning after a long break needs the current position and
@@ -686,6 +689,9 @@ async def operations_map(
         packet["telemetry"] = [dict(sample, run_id=str(run_id)) for sample in env.telemetry[first:]]
         if initial:
             packet["config"] = env.config
+        if initial or after_event is not None:
+            packet["event_cursor"] = event_cursor
+            packet["events"] = env.events[max(after_event or 0, event_cursor - 40):]
         if reset or sequence != env.sequence:
             packet["snapshot"] = env.snapshot()
             packet["snapshot"].pop("events", None)

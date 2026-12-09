@@ -47,9 +47,9 @@
         </div>
         <div class="view-tools" aria-label="Góc nhìn">
           <button id="overview">↗ <span>Toàn cảnh</span></button
-          ><button id="top-view">▦ <span>Từ trên cao</span></button
+          ><button id="top-view" aria-pressed="false">▦ <span>Từ trên cao</span></button
           ><button id="route-view">⌁ <span>Theo tuyến</span></button
-          ><button id="rotate-view" aria-label="Xoay 45 độ">↻</button
+          ><button id="rotate-view" aria-label="Kéo để xoay Campus" aria-pressed="false">↻</button
           ><button id="zoom-in" aria-label="Phóng to">＋</button
           ><button id="zoom-out" aria-label="Thu nhỏ">−</button>
         </div>
@@ -138,7 +138,7 @@
             aria-label="Biểu đồ cao độ tuyến bay"
           ></svg>
           <div class="playback">
-            <button id="follow-uav" class="secondary" title="Xem gần và đi theo UAV 3D">Theo UAV</button>
+            <button id="follow-uav" class="secondary" aria-pressed="false" title="Xem gần và đi theo UAV 3D">Theo UAV</button>
             <button id="play-route" class="primary">▶ Bay thử tuyến</button
             ><button
               id="reset-route"

@@ -3,6 +3,17 @@ import { campusModelAxes } from "../../app/campus-frame.js";
 const assets = "assets/campus/";
 const modelFiles = ["utc-campus.glb", "extension.glb", "stands.glb"];
 
+export function addCampusBoundary(C, viewer, world, bounds) {
+  const [west, south] = bounds.min;
+  const [east, north] = bounds.max;
+  const corners = [[west,south], [east,south], [east,north], [west,north]];
+  const color = value => C.Color.fromCssColorString(value);
+  viewer.entities.add({polyline:{
+    positions:[...corners, corners[0]].map(([x,y]) => world([x,y,0.1])),
+    arcType:C.ArcType.NONE, width:2, material:color("#385f62").withAlpha(0.85),
+  }});
+}
+
 export async function loadCampusModels(C, scene, frame) {
   const fetched = await Promise.allSettled(modelFiles.map(file => C.Model.fromGltfAsync({
     url: assets + file,
@@ -32,12 +43,17 @@ export async function loadCampusModels(C, scene, frame) {
       });
     }
   })));
+  // In request-render mode a paused shift can otherwise stop advancing a
+  // model's loading pipeline between async decode and GPU upload.
+  const loadingPulse = setInterval(() => scene.requestRender(), 60);
   scene.requestRender();
   try {
     await ready;
   } catch (error) {
     models.forEach(model => scene.primitives.remove(model));
     throw error;
+  } finally {
+    clearInterval(loadingPulse);
   }
   return models;
 }

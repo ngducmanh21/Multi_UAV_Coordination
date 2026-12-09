@@ -1,8 +1,9 @@
 import { buildNetwork, planRoute, routePosition } from "./campus-network.js";
-import { campusOrigin, campusOverview } from "./campus-frame.js";
+import { campusOrigin } from "./campus-frame.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
-import { addCampusPad, addCorridorNetwork, loadCampusModels } from "../layers/campus/SharedCampus.js";
+import { addCampusBoundary, addCampusPad, addCorridorNetwork, loadCampusModels } from "../layers/campus/SharedCampus.js";
+import { createCampusCamera } from "../controls/CampusCamera.js";
 const $ = (id) => document.getElementById(id);
 let viewer;
 async function start() {
@@ -21,55 +22,42 @@ async function start() {
   const network = buildNetwork(layout, source),
     closed = new Set();
   viewer = createSceneViewer(C, { container: "campus-viewer", campus: true });
-  const { matrix, world } = createLocalFrame(C, campusOrigin);
+  const frame = createLocalFrame(C, campusOrigin);
+  const {matrix, world} = frame;
   const color = (s) => C.Color.fromCssColorString(s);
   let followUav = false;
-  let { target, range, heading, pitch } = campusOverview;
-  const fly = () => {
-    viewer.camera.lookAt(
-      world(target),
-      new C.HeadingPitchRange(
-        C.Math.toRadians(heading),
-        C.Math.toRadians(pitch),
-        range,
-      ),
-    );
-    viewer.scene.requestRender();
-  };
-  const focus = (p, r = 180) => {
+  function stopFollowing() {
+    if (!followUav) return;
     followUav = false;
-    target = p;
-    range = r;
-    pitch = -45;
-    fly();
+    $("follow-uav").setAttribute("aria-pressed", "false");
+    $("follow-uav").textContent = "Theo UAV";
+  }
+  const view = createCampusCamera(C, viewer, frame, layout.bounds, stopFollowing);
+  const focus = (p, r = 180, inclination = -45) => {
+    stopFollowing();
+    view.focus(p, r, inclination);
   };
+  function topView(value) {
+    $("top-view").setAttribute("aria-pressed", String(value));
+    $("rotate-view").disabled = value;
+    view.setTop(value);
+  }
   $("overview").onclick = () => {
-    followUav = false;
-    ({ target, range, pitch, heading } = campusOverview);
-    fly();
+    stopFollowing();
+    topView(false);
+    view.overview();
     document.querySelector(".scene-title").hidden = false;
   };
-  $("top-view").onclick = () => {
-    followUav = false;
-    target = [0, 0, 0];
-    range = 900;
-    pitch = -89;
-    heading = 0;
-    fly();
-  };
+  $("top-view").onclick = () => topView($("top-view").getAttribute("aria-pressed") !== "true");
   $("rotate-view").onclick = () => {
-    heading += 45;
-    fly();
+    const orbit = $("rotate-view").getAttribute("aria-pressed") !== "true";
+    $("rotate-view").setAttribute("aria-pressed", String(orbit));
+    view.setOrbit(orbit);
   };
-  $("zoom-in").onclick = () => {
-    viewer.camera.zoomIn(60);
-    viewer.scene.requestRender();
-  };
-  $("zoom-out").onclick = () => {
-    viewer.camera.zoomOut(60);
-    viewer.scene.requestRender();
-  };
-  fly();
+  $("zoom-in").onclick = () => { stopFollowing(); view.zoom(0.8); };
+  $("zoom-out").onclick = () => { stopFollowing(); view.zoom(1.25); };
+  view.overview();
+  addCampusBoundary(C, viewer, world, layout.bounds);
   $("load-detail").textContent =
     `Mô hình nguồn ${(metadata.glb_bytes / 1048576).toFixed(1)} MB + khu mở rộng`;
   await loadCampusModels(C, viewer.scene, matrix);
@@ -153,7 +141,7 @@ async function start() {
       const viewStand = document.createElement("button");
       viewStand.className = "text-button";
       viewStand.textContent = `Xem bãi đỗ ${pad.code} ↗`;
-      viewStand.onclick = () => { focus(pad.position,35); pitch=-65; fly(); };
+      viewStand.onclick = () => focus(pad.position, 35, -65);
       detail.append(viewStand);
     }
     selectedBox.position = world(b.min.map((v, i) => (v + b.max[i]) / 2));
@@ -326,7 +314,7 @@ async function start() {
       );
       let show =
         labelsEnabled &&
-        !(followUav && Math.hypot(...entity.localPoint.map((v,i)=>v-target[i])) < 20) &&
+        !(followUav && Math.hypot(...entity.localPoint.map((v,i)=>v-view.target()[i])) < 20) &&
         !!screen &&
         C.Cartesian3.distance(
           entity.worldPoint,
@@ -401,10 +389,7 @@ async function start() {
     drone.position = world(state.point);
     drone.show = true;
     if (followUav) {
-      target = state.point;
-      range = 70;
-      pitch = -65;
-      fly();
+      view.follow(state.point);
     }
     $("flight-slider").value = flightTime;
     const readout = Math.floor(flightTime);
@@ -423,7 +408,12 @@ async function start() {
     viewer.scene.requestRender();
   }
   $("follow-uav").onclick = () => {
+    if (followUav) { stopFollowing(); return; }
+    if (!route) return;
+    view.focus(routePosition(route, flightTime).point, 70, -65);
     followUav = true;
+    $("follow-uav").setAttribute("aria-pressed", "true");
+    $("follow-uav").textContent = "Dừng bám";
     document.querySelector(".scene-title").hidden = true;
     flight();
   };

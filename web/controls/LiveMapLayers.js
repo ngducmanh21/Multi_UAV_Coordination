@@ -64,7 +64,7 @@ export function bindLiveMapLayers(C, viewer, run, world, campus) {
       const main = airspacePaths(plan.edges, nodes, snapshot.closed_edges);
       routePoints = main.flat().map(node => world(nodes[node]));
       drawLines(main, 5, new C.PolylineOutlineMaterialProperty({
-        color: color("#37c5ff"), outlineColor: color("#144765"), outlineWidth: 1.4,
+        color: color("#54e5c3"), outlineColor: color("#123c49"), outlineWidth: 1.5,
       }), planEntities);
       if (mission.compare) drawLines(airspacePaths(plan.alternate?.edges ?? [], nodes, snapshot.closed_edges),
         3, new C.PolylineDashMaterialProperty({color: color("#f7a936"), dashLength: 14}), planEntities);
@@ -72,7 +72,7 @@ export function bindLiveMapLayers(C, viewer, run, world, campus) {
       markPad(order.goal, "Giao", color("#1265f5"));
     }
     drawLines(snapshot.closed_edges.filter(([a, b]) => nodes[a] && nodes[b]), 5,
-      new C.PolylineDashMaterialProperty({color: color("#e64b56"), gapColor: color("#651d34")}), closedEntities);
+      new C.PolylineDashMaterialProperty({color: color("#ffc47c"), gapColor: color("#854119")}), closedEntities);
     routeLegend.hidden = !routePoints.length;
     closeLegend.hidden = !snapshot.closed_edges.length;
     closeLegend.textContent = snapshot.closed_edges.length ? `${snapshot.closed_edges.length} đoạn đóng` : "";

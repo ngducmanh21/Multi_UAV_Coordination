@@ -5,12 +5,13 @@ import { createLiveBuffer } from "../playback/liveBuffer.js";
 
 const $ = id => document.getElementById(id);
 
-function mapRequest(request, runId, after, sequence) {
+function mapRequest(request, runId, after, sequence, eventCursor) {
   const query = new URLSearchParams({run_id: runId});
   if (after != null) {
     query.set("after_s", after);
     query.set("sequence", sequence);
   }
+  if (eventCursor != null) query.set("after_event", eventCursor);
   return request(`/api/operations/map?${query}`);
 }
 
@@ -32,6 +33,22 @@ function checkPacket(packet, ids, after = -1) {
   }
   if ((reset || info.sim_time > after) &&
       [...ids].some(id => last.get(id) !== info.sim_time)) invalid();
+}
+
+function receiveEvents(packet, online) {
+  const {events, event_cursor: next} = packet;
+  if (next == null && events == null) return;
+  const cursor = online.eventCursor;
+  if (!Number.isSafeInteger(next) || next < (cursor ?? 0) || !Array.isArray(events) ||
+      events.length > 40 || events.length > next - (cursor ?? 0) ||
+      events.some((event, index) => event?.event_id !== `event-${next - events.length + index}` ||
+        !Number.isSafeInteger(event.time_s) || typeof event.event_type !== "string" ||
+        typeof event.message !== "string")) {
+    throw new Error("Nhật ký điều phối không hợp lệ.");
+  }
+  const consecutive = cursor === next - events.length;
+  online.events = [...(consecutive ? online.events ?? [] : []), ...events].slice(-40);
+  online.eventCursor = next;
 }
 
 export function connectCampus() {
@@ -56,6 +73,7 @@ export function connectCampus() {
         run_id: info.run_id, live: true, scenario: config, telemetry,
         plans: config.fleet, online: {config, snapshot: packet.snapshot, corridor_replans: packet.corridor_replans},
       };
+      receiveEvents(packet, run.online);
       $("connect-panel").hidden = true;
       resolve({request, run, info: {...info, ...packet.info}, fleet});
     }
@@ -125,7 +143,8 @@ export function followLiveCampus(connection, C, viewer, start, uavs, onUpdate) {
 
   onUpdate(info, true);
   return pollLive(async current => {
-    const packet = await mapRequest(request, run.run_id, info.sim_time, info.sequence);
+    const eventCursor = run.online.eventCursor;
+    const packet = await mapRequest(request, run.run_id, info.sim_time, info.sequence, eventCursor);
     if (!current()) return;
     if (packet.info?.run_id !== run.run_id || !packet.info.operation || packet.rewound) {
       location.reload();
@@ -135,6 +154,7 @@ export function followLiveCampus(connection, C, viewer, start, uavs, onUpdate) {
     if (packet.info.sequence !== info.sequence && !packet.snapshot) {
       throw new Error("Thiếu trạng thái mới của ca điều phối.");
     }
+    receiveEvents(packet, run.online);
     const controlChanged = info.control_state !== packet.info.control_state ||
       info.waiting !== packet.info.waiting || info.charging !== packet.info.charging;
     info = packet.info;
@@ -146,7 +166,7 @@ export function followLiveCampus(connection, C, viewer, start, uavs, onUpdate) {
       window.dispatchEvent(new Event("campus-update"));
       viewer.scene.requestRender();
     } else if (controlChanged) updateClock();
-    if (packet.snapshot || controlChanged || offline) onUpdate(info, true);
+    if (packet.snapshot || controlChanged || offline || eventCursor !== run.online.eventCursor) onUpdate(info, true);
     offline = false;
   }, error => {
     if (!offline) onUpdate(info, false, error);

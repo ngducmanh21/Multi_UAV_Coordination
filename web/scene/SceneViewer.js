@@ -22,11 +22,12 @@ export function createSceneViewer(C, { container = "viewer", campus = false } = 
   scene.fog.enabled = false;
   scene.screenSpaceCameraController.minimumZoomDistance = campus ? 8 : 60;
   if (campus) {
-    scene.backgroundColor = C.Color.fromCssColorString("#dce6df");
+    scene.backgroundColor = C.Color.fromCssColorString("#e3ebed");
+    scene.postProcessStages.fxaa.enabled = true;
     scene.screenSpaceCameraController.maximumZoomDistance = 2200;
     scene.light = new C.DirectionalLight({
       direction: new C.Cartesian3(-1, -0.6, -0.8),
-      intensity: 2.2,
+      intensity: 1.9,
     });
     // Bound drawing-buffer cost on high-DPI displays. HTML remains at native resolution.
     viewer.resolutionScale = Math.min(devicePixelRatio || 1, 1.25);

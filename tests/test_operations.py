@@ -41,11 +41,25 @@ class OperationsTests(unittest.TestCase):
                     else:
                         self.fail("UAV chưa cất cánh với kiện hàng")
 
+                    map_url = "/api/operations/map"
+                    head = client.get(map_url, params={"run_id": run_id}).json()
+                    cursor = head["event_cursor"]
                     closed = client.post(path + "/workflow", json={
                         "action": "incident", "kind": "obstacle", "edge": shaft,
                     })
                     self.assertEqual(closed.status_code, 200, closed.text)
                     self.assertTrue(closed.json()["paused_by_incident"])
+                    packet = client.get(map_url, params={
+                        "run_id": run_id, "after_s": env.time, "sequence": head["info"]["sequence"], "after_event": cursor,
+                    }).json()
+                    self.assertIn("close_edge", [event["event_type"] for event in packet["events"]])
+                    self.assertEqual(packet["telemetry"], [])
+                    self.assertNotIn("events", packet["snapshot"])
+                    empty = client.get(map_url, params={
+                        "run_id": run_id, "after_s": env.time, "sequence": env.sequence,
+                        "after_event": packet["event_cursor"],
+                    }).json()
+                    self.assertEqual(empty["events"], [])
                     self.assertNotIn("route_cache", service.repository.load()["engine"])
                     self.assertEqual(client.post(path + "/control/resume").status_code, 409)
                     service.restore()
@@ -61,6 +75,14 @@ class OperationsTests(unittest.TestCase):
                             break
                     self.assertEqual(env.metrics()["delivered"], 1)
                     self.assertEqual(env.metrics()["separation_violation_steps"], 0)
+                    for _ in range(45):
+                        env._event("test_log_tail", "Limit the Live Map log window")
+                    tail = client.get(map_url, params={
+                        "run_id": run_id, "after_s": env.time, "sequence": env.sequence, "after_event": cursor,
+                    }).json()
+                    self.assertIsNone(tail["snapshot"])
+                    self.assertEqual(len(tail["events"]), 40)
+                    self.assertEqual(tail["events"][-1]["event_id"], f"event-{tail['event_cursor'] - 1}")
 
     def test_native_browser_can_operate_only_on_the_local_origin(self):
         from fastapi.testclient import TestClient

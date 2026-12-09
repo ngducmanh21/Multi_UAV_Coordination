@@ -1,21 +1,18 @@
-import { campusOverview } from "../app/campus-frame.js";
+import {campusOverview} from "../app/campus-frame.js";
+import {createCampusCamera} from "./CampusCamera.js";
 
-export function createLiveMapCamera(C, viewer, world) {
-  const camera = viewer.camera;
-  const fromAbove = document.getElementById("mode-2d");
-  const perspective = document.getElementById("mode-3d");
-  const followButton = document.getElementById("follow-uav");
-  const modeLabel = document.getElementById("viewport-mode");
+const $ = id => document.getElementById(id);
+
+export function createLiveMapCamera(C, viewer, frame, layout) {
+  const fromAbove = $("mode-2d"), perspective = $("mode-3d");
+  const select = $("campus-area"), orbit = $("map-orbit");
+  const followButton = $("follow-uav"), modeLabel = $("viewport-mode");
   const compact = matchMedia("(max-width: 900px)");
-  const offset = new C.Cartesian3();
-  const frame = new C.Matrix4();
-  const center = new C.Cartesian3();
   const position = new C.Cartesian3();
+  const center = new C.Cartesian3();
   let following;
-  const heading = () => C.Math.toRadians(fromAbove.getAttribute("aria-pressed") === "true" ? 0 : campusOverview.heading);
-  const pitch = () => C.Math.toRadians(fromAbove.getAttribute("aria-pressed") === "true" ? -89.9 : campusOverview.pitch);
-  const angle = range => new C.HeadingPitchRange(heading(), pitch(), range);
-  const target = entity => entity.position.getValue(viewer.clock.currentTime, position);
+  const view = createCampusCamera(C, viewer, frame, layout.bounds, stop);
+  const target = entity => entity?.position?.getValue(viewer.clock.currentTime, position);
 
   function setFollowing(entity) {
     following = entity;
@@ -24,70 +21,76 @@ export function createLiveMapCamera(C, viewer, world) {
     modeLabel.textContent = entity ? `Đang bám ${entity.id}` : "";
     modeLabel.hidden = !entity;
   }
-
   function stop() {
-    if (!following) return;
-    camera.lookAtTransform(C.Matrix4.IDENTITY);
-    setFollowing(null);
-    viewer.scene.requestRender();
+    if (following) setFollowing(null);
   }
-
   function overview() {
     stop();
-    camera.cancelFlight();
-    const range = campusOverview.range * (compact.matches ? 1.13 : 1.02);
-    camera.lookAt(world(campusOverview.target), angle(range));
-    viewer.scene.requestRender();
+    select.value = "";
+    view.overview(campusOverview.range * (compact.matches ? 1.18 : 0.95));
   }
-
   function follow(entity) {
-    const point = entity && target(entity);
+    const point = target(entity);
     if (!point) return;
-    camera.cancelFlight();
-    camera.lookAt(point, angle(compact.matches ? 135 : 155));
+    select.value = "";
+    view.focus(view.local(point), compact.matches ? 128 : 145, -58);
     C.Cartesian3.clone(point, center);
     setFollowing(entity);
-    viewer.scene.requestRender();
   }
-
   function locate(entity) {
-    const point = entity && target(entity);
+    const point = target(entity);
     if (!point) return;
     stop();
-    camera.cancelFlight();
-    camera.lookAt(point, angle(compact.matches ? 180 : 210));
-    viewer.scene.requestRender();
+    select.value = "";
+    view.focus(view.local(point), compact.matches ? 148 : 164, -51);
   }
-
   function fit(points) {
     if (!points.length) return;
     stop();
-    camera.flyToBoundingSphere(C.BoundingSphere.fromPoints(points), {
-      offset: angle(0), duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.6,
-    });
-    viewer.scene.requestRender();
+    select.value = "";
+    view.fit(points);
+  }
+  function focusEdge(edge, nodes) {
+    if (!edge?.every(id => nodes[id])) return;
+    fit(edge.map(id => frame.world(nodes[id])));
   }
 
-  viewer.clock.onTick.addEventListener(() => {
-    const point = following && target(following);
-    if (!point || C.Cartesian3.distanceSquared(point, center) < 0.04) return;
-    C.Cartesian3.clone(camera.position, offset);
-    C.Cartesian3.clone(point, center);
-    camera.lookAtTransform(C.Transforms.eastNorthUpToFixedFrame(point, C.Ellipsoid.WGS84, frame), offset);
-    viewer.scene.requestRender();
-  });
+  const buildings = [...layout.buildings].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  for (const building of buildings) select.add(new Option(building.name, building.id));
+  select.onchange = () => {
+    const building = buildings.find(item => item.id === select.value);
+    if (!building) return;
+    stop();
+    const target = building.min.map((v, i) => (v + building.max[i]) / 2);
+    const span = Math.hypot(...building.max.map((v, i) => v - building.min[i]));
+    view.focus(target, Math.max(115, span * (compact.matches ? 2.35 : 1.7)), -48);
+  };
 
-  document.getElementById("home").onclick = overview;
+  viewer.clock.onTick.addEventListener(() => {
+    const point = target(following);
+    if (!point || C.Cartesian3.distanceSquared(point, center) < 0.04) return;
+    C.Cartesian3.clone(point, center);
+    view.follow(view.local(point));
+  });
+  $("home").onclick = overview;
+  $("map-zoom-in").onclick = () => { stop(); view.zoom(0.8); };
+  $("map-zoom-out").onclick = () => { stop(); view.zoom(1.25); };
+  orbit.onclick = () => {
+    const next = orbit.getAttribute("aria-pressed") !== "true";
+    orbit.setAttribute("aria-pressed", String(next));
+    view.setOrbit(next);
+  };
   for (const button of [fromAbove, perspective]) {
     button.onclick = () => {
       for (const mode of [fromAbove, perspective]) {
         mode.setAttribute("aria-pressed", String(mode === button));
         mode.classList.toggle("active", mode === button);
       }
-      if (following) follow(following);
-      else overview();
+      const top = button === fromAbove;
+      orbit.disabled = top;
+      view.setTop(top);
     };
   }
   overview();
-  return {fit, follow, locate, stop, following: () => following?.id};
+  return {fit, follow, locate, stop, focusEdge, following: () => following?.id};
 }
