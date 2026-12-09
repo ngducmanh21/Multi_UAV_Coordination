@@ -22,36 +22,58 @@ export async function chooseLiveCampus() {
     };
   });
 }
-export function followLiveCampus(connection,run,C,viewer,world,start,uavs) {
-  let stopped=false,last=-1;
-  const source=document.querySelector('#source');
-  document.querySelector('footer .clock-label').firstChild.textContent='LIVE SIMULATION';
-  document.querySelector('footer small').textContent='Campus UTC · backend kết nối';
-  for(const id of ['play','reset','scrubber','speed'])document.getElementById(id).disabled=true;
-  const badge=document.querySelector('.online');
-  const tick=async()=>{
+export function followLiveCampus(connection, run, C, viewer, start, uavs) {
+  let stopped = false;
+  let last = run.online.snapshot.sequence;
+  const clock = viewer.clock;
+  const at = seconds => C.JulianDate.addSeconds(start, seconds, new C.JulianDate());
+  clock.currentTime = at(run.online.snapshot.sim_time);
+  const source = document.querySelector("#source");
+  const badge = document.querySelector(".online");
+  const scrubber = document.getElementById("scrubber");
+  document.querySelector("footer .clock-label").firstChild.textContent = "LIVE SIMULATION";
+  document.querySelector("footer small").textContent = "Campus UTC · telemetry từ backend";
+  for (const id of ["play", "reset", "scrubber", "speed"]) {
+    document.getElementById(id).disabled = true;
+  }
+
+  function showStatus(snapshot) {
+    source.textContent = `Live campus · ${snapshot.control_state} · đã nhận t=${snapshot.sim_time} s`;
+    badge.textContent = "Live mô phỏng · Đã kết nối";
+  }
+
+  async function tick() {
     try {
-      const data=await connection.read();
-      if(data.run_id!==run.run_id)throw new Error('Backend đã chuyển phiên. Kết nối lại để chọn phiên mới.');
-      if(data.config.campus.sha256!==run.scenario.campus.sha256)throw new Error('Mạng campus thay đổi; cần kết nối lại.');
-      if(data.snapshot.sequence>last) {
-        last=data.snapshot.sequence;
-        const next=campusReplay(data);Object.assign(run,next,{live:true});
-        for(const entity of uavs.entities) {
-          const v=data.snapshot.vehicles.find(v=>v.uav_id===entity.id);
-          // Snapshot updates are discrete: no tween cutting corners across missing samples.
-          entity.position=world(v.position);
-        }
-        viewer.clock.stopTime=C.JulianDate.addSeconds(start,run.metrics.duration_s,new C.JulianDate());
-        viewer.clock.currentTime=C.JulianDate.addSeconds(start,data.snapshot.sim_time,new C.JulianDate());
-        document.getElementById("scrubber").max=run.metrics.duration_s;
-        viewer.clock.shouldAnimate=false;
-        window.dispatchEvent(new Event("campus-update"));
+      const data = await connection.read();
+      if (stopped) return;
+      if (data.run_id !== run.run_id) throw new Error("Backend đã chuyển phiên. Kết nối lại để chọn phiên mới.");
+      if (data.config.campus.sha256 !== run.scenario.campus.sha256) {
+        throw new Error("Mạng campus thay đổi. Hãy kết nối lại.");
       }
-      source.textContent='Live campus · '+data.snapshot.control_state+' · t='+data.snapshot.sim_time+' s';
-      badge.textContent='Live · backend đã kết nối';
-    } catch(error){source.textContent=error.message+' Dữ liệu đang giữ là snapshot cũ.';badge.textContent='Mất kết nối · snapshot cũ';}
-    if(!stopped)setTimeout(tick,1000);
-  };
-  window.addEventListener('pagehide',()=>{stopped=true;},{once:true});tick();
+      if (data.snapshot.sequence > last) {
+        const next = campusReplay(data);
+        uavs.appendTelemetry(data.telemetry);
+        Object.assign(run, next, {live: true});
+        last = data.snapshot.sequence;
+        const simTime = data.snapshot.sim_time;
+        const remaining = simTime - C.JulianDate.secondsDifference(clock.currentTime, start);
+        clock.stopTime = at(simTime);
+        scrubber.max = run.metrics.duration_s;
+        // Consume received samples over one polling interval, with no extrapolation.
+        clock.shouldAnimate = data.snapshot.control_state === "running" && remaining > 0;
+        if (clock.shouldAnimate) clock.multiplier = remaining;
+        else clock.currentTime = at(simTime);
+        window.dispatchEvent(new Event("campus-update"));
+        viewer.scene.requestRender();
+      }
+      showStatus(data.snapshot);
+    } catch (error) {
+      source.textContent = error.message + " Dữ liệu đang giữ là snapshot cũ.";
+      badge.textContent = "Mất kết nối · Snapshot cũ";
+    }
+    if (!stopped) setTimeout(tick, 1000);
+  }
+  showStatus(run.online.snapshot);
+  window.addEventListener("pagehide", () => { stopped = true; }, {once: true});
+  tick();
 }

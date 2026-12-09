@@ -2,6 +2,23 @@
 
 Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải health check live.
 
+## Đồng bộ 3D Live Map và Campus
+
+- Hai trang dùng chung trục ENU, hiệu chỉnh GLB, góc toàn cảnh, ánh sáng và
+  dấu bãi đỗ. Cảnh campus chạy không có globe Cesium. Live Map chừa không
+  gian cho bảng UAV để toàn cảnh nằm trong vùng map còn trống.
+- Gộp 3.991 đoạn tĩnh thành một primitive Cesium ở cả hai trang. Campus
+  vẫn đóng/mở đoạn riêng và tính lại tuyến. Render theo thay đổi; giới hạn
+  độ phân giải canvas và giảm cập nhật DOM lặp trong playback.
+- Live Map phát các mẫu vị trí đã nhận giữa hai lần đọc backend, giữ vị trí
+  nếu thiếu mẫu. Kiểm tra bằng phiên local riêng, đồng hồ tiến và bám dữ
+  liệu. Phát lại, tua cuối, 2D/3D, đổi lớp, bật/tắt bảng và đóng đoạn
+  hành lang đã kiểm tra trên trình duyệt desktop. Build và 22 test JS đạt.
+- Header mới là đề xuất: giữ Live Map, Missions, System và trạng thái nguồn.
+  Fleet vào bảng bản đồ, Orders vào Missions, Analytics vào báo cáo.
+  Kết nối và replay vào bộ chọn phiên, Campus 3D vào lớp/công cụ không phận,
+  Lab và schema vào Công cụ. Loại tín hiệu vận hành giả khỏi header.
+
 ## Sửa bế tắc policy campus v2 (2026-12-09)
 
 - Observation88/action7, edge actor v2; thêm tiến độ cạnh, clearance dự báo,

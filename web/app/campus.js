@@ -1,5 +1,8 @@
 import { buildNetwork, planRoute, routePosition } from "./campus-network.js";
-import { campusModelAxes } from "./campus-frame.js";
+import { campusOrigin, campusOverview } from "./campus-frame.js";
+import { createLocalFrame } from "../coordinates/localFrame.js";
+import { createSceneViewer } from "../scene/SceneViewer.js";
+import { addCampusPad, addCorridorNetwork, loadCampusModels } from "../layers/campus/SharedCampus.js";
 const $ = (id) => document.getElementById(id);
 let viewer;
 async function start() {
@@ -17,48 +20,11 @@ async function start() {
   );
   const network = buildNetwork(layout, source),
     closed = new Set();
-  viewer = new C.Viewer("campus-viewer", {
-    baseLayer: false,
-    globe: false,
-    skyBox: false,
-    skyAtmosphere: false,
-    baseLayerPicker: false,
-    geocoder: false,
-    homeButton: false,
-    sceneModePicker: false,
-    navigationHelpButton: false,
-    animation: false,
-    timeline: false,
-    fullscreenButton: false,
-    infoBox: false,
-    selectionIndicator: false,
-    requestRenderMode: true,
-  });
-  viewer.scene.backgroundColor = C.Color.fromCssColorString("#e8eee9");
-  viewer.scene.fog.enabled = false;
-  viewer.resolutionScale = Math.min(devicePixelRatio, 1.5);
-  const control = viewer.scene.screenSpaceCameraController;
-  control.minimumZoomDistance = 8;
-  control.maximumZoomDistance = 2200;
-  viewer.scene.light = new C.DirectionalLight({
-    direction: new C.Cartesian3(-1, -0.6, -0.8),
-    intensity: 2.2,
-  });
-  const frame = C.Transforms.eastNorthUpToFixedFrame(
-    C.Cartesian3.fromDegrees(0, 0, 0),
-  );
-  const world = (p) =>
-    C.Matrix4.multiplyByPoint(
-      frame,
-      C.Cartesian3.fromArray(p),
-      new C.Cartesian3(),
-    );
+  viewer = createSceneViewer(C, { container: "campus-viewer", campus: true });
+  const { matrix, world } = createLocalFrame(C, campusOrigin);
   const color = (s) => C.Color.fromCssColorString(s);
   let followUav = false;
-  let target = [0, 0, 22],
-    range = 1000,
-    heading = 135,
-    pitch = -48;
+  let { target, range, heading, pitch } = campusOverview;
   const fly = () => {
     viewer.camera.lookAt(
       world(target),
@@ -79,10 +45,7 @@ async function start() {
   };
   $("overview").onclick = () => {
     followUav = false;
-    target = [0, 0, 22];
-    range = 1000;
-    pitch = -48;
-    heading = 135;
+    ({ target, range, pitch, heading } = campusOverview);
     fly();
     document.querySelector(".scene-title").hidden = false;
   };
@@ -109,29 +72,8 @@ async function start() {
   fly();
   $("load-detail").textContent =
     `Mô hình nguồn ${(metadata.glb_bytes / 1048576).toFixed(1)} MB + khu mở rộng`;
-  const models = await Promise.all(
-    ["utc-campus.glb", "extension.glb", "stands.glb"].map((url) =>
-      C.Model.fromGltfAsync({
-        ...campusModelAxes(C),
-        url: "assets/campus/" + url,
-        modelMatrix: frame,
-        imageBasedLighting: new C.ImageBasedLighting({
-          imageBasedLightingFactor: new C.Cartesian2(1.2, 1),
-        }),
-      }),
-    ),
-  );
-  let readyCount = 0;
-  for (const model of models) {
-    viewer.scene.primitives.add(model);
-    model.errorEvent.addEventListener(showError);
-    const ready = () => {
-      readyCount++;
-      if (readyCount === models.length) $("loading").hidden = true;
-    };
-    if (model.ready) ready();
-    else model.readyEvent.addEventListener(ready);
-  }
+  await loadCampusModels(C, viewer.scene, matrix);
+  $("loading").hidden = true;
   const box = (b, fill, alpha, outline) => {
     const p = b.min.map((v, i) => (v + b.max[i]) / 2);
     return viewer.entities.add({
@@ -172,7 +114,7 @@ async function start() {
     zones = [],
     bounds = [],
     junctions = [],
-    edgeEntities = new Map();
+    closedOverlays = new Map();
   const selectedBox = box(
     { min: [0, 0, 0], max: [1, 1, 1] },
     "#d6efb5",
@@ -264,6 +206,7 @@ async function start() {
     );
     entity.buildingId = b.id;
     entity.localPoint = p;
+    entity.worldPoint = world(p);
     entity.labelWidth = Math.min(175, Math.max(80, b.name.length * 6));
     labels.push(entity);
   }
@@ -295,20 +238,12 @@ async function start() {
     entity.show = false;
     bounds.push(entity);
   }
-  for (const e of network.edges) {
-    const a = network.nodes.get(e.a),
-      b = network.nodes.get(e.b),
-      shade = layout.levels[Math.max(0, a.level)]?.color || "#77948b";
-    const entity = viewer.entities.add({
-      polyline: {
-        positions: [world(a.p), world(b.p)],
-        width: e.kind === "vertical" ? 1 : 1.4,
-        arcType: C.ArcType.NONE,
-        material: color(shade).withAlpha(e.kind === "access" ? 0.3 : 0.22),
-      },
-    });
-    edgeEntities.set(e.id, entity);
-  }
+  const corridors = addCorridorNetwork(
+    C, viewer.scene,
+    network.edges.map(edge => ({...edge, level: network.nodes.get(edge.a).level})),
+    id => network.nodes.get(id).p,
+    layout.levels, world, 0.22,
+  );
   for (const n of network.nodes.values()) {
     if (n.level < 0) continue;
     const entity = viewer.entities.add({
@@ -321,29 +256,7 @@ async function start() {
     });
     junctions.push(entity);
   }
-  for (const p of layout.pads) {
-    const isHub = p.id === "hub";
-    viewer.entities.add({
-      position: world([p.position[0],p.position[1],p.surface_z]),
-      buildingId: p.building_id,
-      point: {
-        pixelSize: isHub ? 12 : 7,
-        color: color(isHub ? "#e8bb63" : "#edf7d8"),
-        outlineColor: color("#366f59"),
-        outlineWidth: 2,
-      },
-      label: {
-        text: p.code,
-        font: "11px sans-serif",
-        fillColor: color("#345f49"),
-        showBackground: true,
-        backgroundColor: C.Color.WHITE.withAlpha(0.9),
-        pixelOffset: new C.Cartesian2(0, 18),
-        disableDepthTestDistance: 0,
-        distanceDisplayCondition: new C.DistanceDisplayCondition(0, 220),
-      },
-    });
-  }
+  for (const pad of layout.pads) addCampusPad(C, viewer, world, pad);
   const normalize = (s) =>
     s
       .normalize("NFD")
@@ -385,7 +298,11 @@ async function start() {
       viewer.scene.requestRender();
     };
   };
-  toggle("show-network", [...edgeEntities.values()]);
+  $("show-network").onchange = ({target}) => {
+    corridors.show = target.checked;
+    for (const overlay of closedOverlays.values()) overlay.show = target.checked;
+    viewer.scene.requestRender();
+  };
   toggle("show-zones", zones);
   toggle("show-obstacles", bounds);
   toggle("show-junctions", junctions);
@@ -405,14 +322,14 @@ async function start() {
     )) {
       const screen = C.SceneTransforms.worldToWindowCoordinates(
         viewer.scene,
-        world(entity.localPoint),
+        entity.worldPoint,
       );
       let show =
         labelsEnabled &&
         !(followUav && Math.hypot(...entity.localPoint.map((v,i)=>v-target[i])) < 20) &&
         !!screen &&
         C.Cartesian3.distance(
-          world(entity.localPoint),
+          entity.worldPoint,
           viewer.camera.positionWC,
         ) < 900;
       if (show) {
@@ -437,7 +354,7 @@ async function start() {
           );
         if (show) occupied.push(box);
       }
-      entity.show = show;
+      if (entity.show !== show) entity.show = show;
     }
   });
   const pick = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -462,6 +379,8 @@ async function start() {
     flightTime = 0,
     playing = false,
     lastTick = 0,
+    lastReadout = -1,
+    lastLeg = -1,
     rafId = 0,
     downloadUrl;
   const drone = viewer.entities.add({
@@ -488,6 +407,13 @@ async function start() {
       fly();
     }
     $("flight-slider").value = flightTime;
+    const readout = Math.floor(flightTime);
+    if (lastReadout === readout && lastLeg === state.leg && flightTime < route.duration) {
+      viewer.scene.requestRender();
+      return;
+    }
+    lastReadout = readout;
+    lastLeg = state.leg;
     $("flight-time").value =
       `${flightTime.toFixed(0)} / ${route.duration.toFixed(0)} s`;
     $("flight-state").textContent =
@@ -560,6 +486,7 @@ async function start() {
         : `${layout.pads.find((p) => p.id === $("origin").value).name} → ${layout.pads.find((p) => p.id === $("destination").value).name}`;
     stopPlayback();
     flightTime = 0;
+    lastReadout = -1;
     routeEntities.forEach((e) => viewer.entities.remove(e));
     routeEntities = [];
     route = planRoute(
@@ -697,8 +624,15 @@ async function start() {
       close.setAttribute("aria-label", `Đóng chặng ${i + 1}`);
       close.onclick = () => {
         closed.add(e.id);
-        edgeEntities.get(e.id).polyline.material = color("#ed7863");
-        edgeEntities.get(e.id).polyline.width = 3;
+        closedOverlays.set(e.id, viewer.entities.add({
+          show: corridors.show,
+          polyline: {
+            positions: [world(network.nodes.get(e.a).p), world(network.nodes.get(e.b).p)],
+            arcType: C.ArcType.NONE,
+            width: 3,
+            material: color("#ed7863"),
+          },
+        }));
         updateRoute();
       };
       li.append(button, close);
@@ -732,14 +666,8 @@ async function start() {
   $("origin").onchange = updateRoute;
   $("destination").onchange = updateRoute;
   $("reopen").onclick = () => {
-    for (const id of closed) {
-      const e = network.edges.find((e) => e.id === id),
-        n = network.nodes.get(e.a);
-      edgeEntities.get(id).polyline.material = color(
-        layout.levels[Math.max(0, n.level)].color,
-      ).withAlpha(0.22);
-      edgeEntities.get(id).polyline.width = 1.4;
-    }
+    for (const overlay of closedOverlays.values()) viewer.entities.remove(overlay);
+    closedOverlays.clear();
     closed.clear();
     updateRoute();
   };

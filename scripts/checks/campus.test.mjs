@@ -152,3 +152,28 @@ test('v2 campus replay identifies its packaged checkpoint and audited geometry',
   const run=campusReplay(replay);
   assert.equal(run.online.snapshot.policy.name,'campus-gnn-mappo-v2');
 });
+
+test("live campus interpolates received telemetry and holds across missing samples", async () => {
+  const C = await import("cesium");
+  const { addUavLayer } = await import("../../web/layers/uav/UavLayer.js");
+  const viewer = {entities: new C.EntityCollection()};
+  const epoch = C.JulianDate.fromIso8601("2026-01-01T00:00:00Z");
+  const at = t => C.JulianDate.addSeconds(epoch, t, new C.JulianDate());
+  const sample = (time_s, x, y, z) => ({uav_id: "UAV-01", time_s, x, y, z});
+  const start = sample(0, 10, 20, 4), rise = sample(1, 10, 20, 14);
+  const afterGap = sample(4, 30, 20, 35);
+  const run = {
+    scenario: {campus: true},
+    live: true,
+    plans: [{uav_id: "UAV-01"}],
+    telemetry: [start],
+  };
+  const layer = addUavLayer(C, viewer, run, C.Cartesian3.fromArray, at);
+  layer.appendTelemetry([start, rise, afterGap]);
+  const position = layer.entities[0].position;
+  assert.deepEqual(position.getValue(at(0.5)), new C.Cartesian3(10, 20, 9));
+  assert.deepEqual(position.getValue(at(3.9999)), new C.Cartesian3(10, 20, 14));
+  assert.deepEqual(position.getValue(at(4)), new C.Cartesian3(30, 20, 35));
+  assert.deepEqual(position.getValue(at(8)), new C.Cartesian3(30, 20, 35));
+  assert.equal(layer.routes.length, 0);
+});

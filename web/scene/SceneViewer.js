@@ -1,5 +1,8 @@
-export function createSceneViewer(C) {
-  const viewer = new C.Viewer("viewer", {
+export function createSceneViewer(C, { container = "viewer", campus = false } = {}) {
+  const viewer = new C.Viewer(container, {
+    ...(campus ? {globe: false} : {}),
+    requestRenderMode: campus,
+    maximumRenderTimeChange: 0,
     baseLayer: false,
     baseLayerPicker: false,
     geocoder: false,
@@ -15,11 +18,23 @@ export function createSceneViewer(C) {
     skyBox: false,
     skyAtmosphere: false,
   });
-  viewer.scene.globe.baseColor = C.Color.fromCssColorString("#607d58");
-  viewer.scene.backgroundColor = C.Color.fromCssColorString("#a8c7da");
-  viewer.scene.fog.enabled = false;
-  viewer.scene.globe.showGroundAtmosphere = false;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 60;
-  viewer.resolutionScale = Math.min(devicePixelRatio, 1.5);
+  const scene = viewer.scene;
+  scene.fog.enabled = false;
+  scene.screenSpaceCameraController.minimumZoomDistance = campus ? 8 : 60;
+  if (campus) {
+    scene.backgroundColor = C.Color.fromCssColorString("#dce6df");
+    scene.screenSpaceCameraController.maximumZoomDistance = 2200;
+    scene.light = new C.DirectionalLight({
+      direction: new C.Cartesian3(-1, -0.6, -0.8),
+      intensity: 2.2,
+    });
+    // Bound drawing-buffer cost on high-DPI displays. HTML remains at native resolution.
+    viewer.resolutionScale = Math.min(devicePixelRatio || 1, 1.25);
+  } else {
+    scene.backgroundColor = C.Color.fromCssColorString("#a8c7da");
+    scene.globe.baseColor = C.Color.fromCssColorString("#607d58");
+    scene.globe.showGroundAtmosphere = false;
+    viewer.resolutionScale = Math.min(devicePixelRatio || 1, 1.5);
+  }
   return viewer;
 }

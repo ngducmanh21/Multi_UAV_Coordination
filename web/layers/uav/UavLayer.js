@@ -4,17 +4,49 @@ export const droneImage =
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="110" viewBox="0 0 160 110"><g stroke="#22374c" stroke-width="7" stroke-linecap="round"><path d="M45 32L115 74M115 32L45 74"/></g><g fill="#edf7ff" stroke="#8da6b8" stroke-width="2"><ellipse cx="40" cy="30" rx="31" ry="8"/><ellipse cx="120" cy="30" rx="31" ry="8"/><ellipse cx="40" cy="76" rx="31" ry="8"/><ellipse cx="120" cy="76" rx="31" ry="8"/><path d="M57 42Q80 30 103 42L99 62Q80 74 61 62Z"/></g><path d="M68 67v22m24-22v22" stroke="#21354b" stroke-width="4"/><rect x="69" y="76" width="23" height="23" rx="3" fill="#d7a65a"/><path d="M80 76v23" stroke="#ffe4ad" stroke-width="3"/><ellipse cx="80" cy="49" rx="12" ry="7" fill="#d6e4ef"/><circle cx="80" cy="60" r="4" fill="#26aaff"/></svg>`,
   );
-export function addUavLayer(C, viewer, run, world, start, at) {
-  const entities = [],
-    routes = [];
+// Campus core records one point per simulation second. Hold across a gap
+// instead of drawing or flying a shortcut between non-adjacent samples.
+function consecutiveSeconds(begin, end) {
+  return end - begin === 1;
+}
+
+export function addUavLayer(C, viewer, run, world, at) {
+  const entities = [];
+  const routes = [];
+  const tracks = new Map();
+  const campus = Boolean(run.scenario.campus);
+  function appendTelemetry(rows) {
+    const pending = new Map();
+    for (const row of rows) {
+      const track = tracks.get(row.uav_id);
+      if (!track || (track.last && row.time_s <= track.last.time_s)) continue;
+      if (!pending.has(track)) pending.set(track, {times: [], points: []});
+      const {times, points} = pending.get(track);
+      const point = world([row.x, row.y, row.z]);
+      if (campus && track.last && !consecutiveSeconds(track.last.time_s, row.time_s)) {
+        track.gaps.addInterval(new C.TimeInterval({
+          start: at(track.last.time_s),
+          stop: at(row.time_s),
+          isStopIncluded: false,
+          data: track.lastPoint,
+        }));
+      }
+      times.push(at(row.time_s));
+      points.push(point);
+      track.last = row;
+      track.lastPoint = point;
+    }
+    for (const [track, {times, points}] of pending) track.position.addSamples(times, points);
+  }
   run.plans.forEach((plan, i) => {
-    const rows = run.telemetry.filter((r) => r.uav_id === plan.uav_id);
-    if (!rows.length) return;
-    const position = new C.SampledPositionProperty();
-    rows.forEach((r) =>
-      position.addSample(at(r.time_s), world([r.x, r.y, r.z])),
-    );
-    position.forwardExtrapolationType = C.ExtrapolationType.HOLD;
+    const sampled = new C.SampledPositionProperty();
+    sampled.forwardExtrapolationType = C.ExtrapolationType.HOLD;
+    const gaps = new C.TimeIntervalCollection();
+    tracks.set(plan.uav_id, { position: sampled, gaps, last: null, lastPoint: null });
+    const position = campus ? new C.CallbackPositionProperty((time, result) => {
+      const held = gaps.findDataForIntervalContainingDate(time);
+      return held ? C.Cartesian3.clone(held, result) : sampled.getValue(time, result);
+    }, false) : sampled;
     const color = C.Color.fromCssColorString(routeColors[i % 4]);
     entities.push(
       viewer.entities.add({
@@ -36,12 +68,12 @@ export function addUavLayer(C, viewer, run, world, start, at) {
           fillColor: C.Color.WHITE,
           disableDepthTestDistance: Infinity,
         },
-        ellipse: {
+        ...(!run.scenario.campus && {ellipse: {
           semiMajorAxis: 5,
           semiMinorAxis: 5,
           material: color.withAlpha(0.4),
           height: 1,
-        },
+        }}),
       }),
     );
     if (run.preview) {
@@ -70,23 +102,30 @@ export function addUavLayer(C, viewer, run, world, start, at) {
         }),
       );
     }
-    const points = plan.segments
-      .flatMap((s) => [s[2], s[3]])
-      .filter((p, j, a) => !j || p.some((v, k) => v !== a[j - 1][k]));
-    if (points.length > 1)
-      routes.push(
-        viewer.entities.add({
-          polyline: {
-            positions: points.map(world),
-            arcType: C.ArcType.NONE,
-            width: 3,
-            material: new C.PolylineGlowMaterialProperty({
-              glowPower: 0.15,
-              color,
-            }),
-          },
-        }),
-      );
+    // A live aircraft follows received telemetry. Recorded paths belong to replay.
+    if (run.live) return;
+    const paths = [[]];
+    for (const [begin, end, from, to] of plan.segments) {
+      if (campus && !consecutiveSeconds(begin, end)) {
+        paths.push([]);
+        continue;
+      }
+      const path = paths.at(-1);
+      if (!path.length) path.push(from);
+      if (to.some((value, axis) => value !== path.at(-1)[axis])) path.push(to);
+    }
+    for (const points of paths) {
+      if (points.length < 2) continue;
+      routes.push(viewer.entities.add({
+        polyline: {
+          positions: points.map(world),
+          arcType: C.ArcType.NONE,
+          width: 3,
+          material: new C.PolylineGlowMaterialProperty({ glowPower: 0.15, color }),
+        },
+      }));
+    }
   });
-  return { entities, routes };
+  appendTelemetry(run.telemetry);
+  return { entities, routes, appendTelemetry };
 }

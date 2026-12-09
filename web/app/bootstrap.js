@@ -1,3 +1,4 @@
+import { campusOrigin, campusOverview } from "./campus-frame.js";
 import { loadRun } from "../data/loadRun.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { configureClock } from "../playback/clock.js";
@@ -45,43 +46,66 @@ try {
     .forEach((el) => (el.innerHTML = icon(el.dataset.weather)));
   const connection = await chooseLiveCampus();
   const policyQuery = new URLSearchParams(location.search).get("policy");
-  const replayFile = {"campus-gnn-mappo":"./data/campus-learned-example.json", "campus-gnn-mappo-v2":"./data/campus-stable-example.json"}[policyQuery];
+  const replayFile = new Map([
+    ["campus-gnn-mappo", "./data/campus-learned-example.json"],
+    ["campus-gnn-mappo-v2", "./data/campus-stable-example.json"],
+  ]).get(policyQuery);
   const run = connection?.run ?? await loadRun(replayFile);
   if (!run.online && run.run_status && run.run_status !== "success")
     throw new Error(
       `Run ${run.run_status}: ${run.failure_reason}. Open System for failure details.`,
     );
-  const viewer = createSceneViewer(C),
-    { origin, world } = createLocalFrame(C, run.scenario.origin.lon_lat_height),
-    { start, at } = configureClock(C, viewer, run.metrics.duration_s);
-  const campus = await addCampusLayer(C, viewer, run, world),
-    uavs = addUavLayer(C, viewer, run, world, start, at);
+  const isCampus = Boolean(run.scenario.campus);
+  const viewer = createSceneViewer(C, { campus: isCampus });
+  const { origin, world } = createLocalFrame(
+    C, isCampus ? campusOrigin : run.scenario.origin.lon_lat_height,
+  );
+  const { start, at } = configureClock(C, viewer, run.metrics.duration_s);
   let flat = false;
   const compactLayout = window.matchMedia("(max-width: 900px)");
+  if (isCampus) {
+    const map = document.querySelector("main");
+    const panel = document.querySelector("#panel");
+    map.classList.add("campus-map");
+    const observer = new ResizeObserver(() => {
+      // Reserve room for the collapsed fleet sheet on a narrow screen.
+      map.style.setProperty("--fleet-sheet-height", `${panel.offsetHeight + 16}px`);
+      viewer.scene.requestRender();
+    });
+    observer.observe(panel);
+  }
   function home() {
+    const target = isCampus ? world(flat ? [0, 0, 0] : campusOverview.target) : origin;
     viewer.camera.lookAt(
-      origin,
+      target,
       new C.HeadingPitchRange(
-        C.Math.toRadians(15),
-        C.Math.toRadians(flat ? -89 : -48),
+        C.Math.toRadians(isCampus ? (flat ? 0 : campusOverview.heading) : 15),
+        C.Math.toRadians(flat ? -89 : campusOverview.pitch),
         run.preview
           ? compactLayout.matches && innerWidth < 480
             ? 800
             : 600
-          : run.scenario.campus ? 1050 : 440,
+          : isCampus ? campusOverview.range * (compactLayout.matches ? 1.16 : 1.08) : 440,
       ),
     );
-    if (!compactLayout.matches) viewer.camera.moveRight(80);
+    if (!isCampus && !compactLayout.matches) viewer.camera.moveRight(80);
+    viewer.scene.requestRender();
   }
   home();
-  compactLayout.addEventListener("change", home);
+  if (!isCampus) compactLayout.addEventListener("change", home);
+  const campus = await addCampusLayer(C, viewer, run, world);
+  const uavs = addUavLayer(C, viewer, run, world, at);
   bindPlaybackControls(C, viewer, run, start);
   bindDashboard(C, viewer, run, start, uavs);
-  if(connection)followLiveCampus(connection,run,C,viewer,world,start,uavs);
+  if (connection) followLiveCampus(connection, run, C, viewer, start, uavs);
   if(run.online) {
     document.querySelector(".demo").textContent=run.live ? "LIVE · CORE CAMPUS" : (run.online.snapshot.policy.name.startsWith("campus-gnn-mappo") ? "GRAPH-MAPPO · REPLAY THỬ NGHIỆM" : "HEURISTIC CAMPUS · REPLAY");
     document.querySelector(".live").textContent=run.live ? "Live backend" : "Replay";
-    document.querySelector(".online").textContent="Campus mô phỏng · 23 bãi đỗ";
+    if (!run.live) {
+      document.querySelector(".online").textContent =
+        `Campus mô phỏng · ${run.scenario.campus.pads.length} bãi đỗ`;
+    }
+    document.querySelector(".map-heading h1").textContent = "Campus UTC";
   }
   if (run.preview) {
     viewer.clock.currentTime = at(36);
@@ -94,6 +118,7 @@ try {
       stopLoading();
     }
   });
+  viewer.scene.requestRender();
   document.querySelector("#home").onclick = home;
   for (const mode of ["2d", "3d"])
     document.querySelector(`#mode-${mode}`).onclick = () => {
@@ -103,10 +128,11 @@ try {
       document.querySelector("#mode-3d").classList.toggle("active", !flat);
     };
   document.querySelector("#layers").onchange = (e) => {
-    campus.buildings.forEach((x) => (x.show = e.target.value !== "routes"));
-    [...campus.routes, ...uavs.routes].forEach(
-      (x) => (x.show = e.target.value !== "buildings"),
+    campus.buildings.forEach(x => (x.show = e.target.value !== "routes"));
+    [...campus.routes, ...(campus.zones ?? []), ...uavs.routes].forEach(
+      x => (x.show = e.target.value !== "buildings"),
     );
+    viewer.scene.requestRender();
   };
   document.querySelector("#fullscreen").onclick = async () => {
     try {

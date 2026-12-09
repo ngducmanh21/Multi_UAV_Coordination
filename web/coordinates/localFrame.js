@@ -4,5 +4,5 @@ export function createLocalFrame(C, lonLatHeight) {
   const matrix = C.Transforms.eastNorthUpToFixedFrame(origin);
   const world = point => C.Matrix4.multiplyByPoint(
     matrix, new C.Cartesian3(...point), new C.Cartesian3());
-  return {origin, world};
+  return {origin, matrix, world};
 }

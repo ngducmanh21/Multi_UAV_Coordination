@@ -150,7 +150,9 @@ export function bindDashboard(C, viewer, run, start, uavs) {
             "",
           )}</div>${run.preview ? `<div class="chart-card"><div class="chart-title"><b>Delivery activity</b><span>Today</span></div><div class="bars">${chart.map((v, i) => `<div><span style="height:${v}%"></span><small>${["08", "09", "10", "11", "12", "13", "14", "15"][i]}</small></div>`).join("")}</div><div class="chart-legend"><i></i> Completed deliveries · hourly</div></div><div class="insight">${icon("check")}<div><b>Campus running smoothly</b><p>All routes available. Next maintenance in 12 flight hours.</p></div></div>` : ""}`;
     } else if (run.online) {
-      $("#list").innerHTML = run.online.snapshot.orders.map(o=>`<div class="delivery-card"><div class="delivery-heading"><strong>${esc(o.order_id)}</strong><span class="pill" data-order="${esc(o.order_id)}"></span></div><div class="delivery-route">${esc(padName(o.goal))} · ${o.mass_kg} kg</div><div class="delivery-footer">${esc(o.assigned_uav ?? "Chưa phân công")} · Hạn ${o.deadline_s}s</div></div>`).join("");
+      $("#list").innerHTML = run.online.snapshot.orders.map(order =>
+        `<div class="delivery-card" data-order-card><div class="delivery-heading"><strong>${esc(order.order_id)}</strong><span class="pill" data-order="${esc(order.order_id)}"></span></div><div class="delivery-route">${esc(padName(order.goal))} · ${order.mass_kg} kg</div><div class="delivery-footer"><span data-assigned></span> · Hạn ${order.deadline_s}s</div></div>`,
+      ).join("");
     } else {
       $("#list").innerHTML =
         `<div class="section-intro"><span class="overline">${view === "orders" ? "DELIVERY QUEUE" : "MISSION CONTROL"}</span><h3>${view === "orders" ? "Every parcel, in view." : "On course. On time."}</h3><p>Select a delivery to inspect its aircraft.</p></div>` +
@@ -167,7 +169,10 @@ export function bindDashboard(C, viewer, run, start, uavs) {
       : run.live ? "● Live campus · backend" : run.online ? `● ${run.online.snapshot.policy.name} · Replay campus · kết quả toàn phiên: ${run.online.snapshot.status}` : "● Simulation replay · Imported run";
     tick();
   }
-  window.addEventListener("campus-update",()=>{if(view==="orders" || view==="missions" || view==="analytics")buildView();});
+  window.addEventListener("campus-update", () => {
+    if (view === "orders" || view === "missions" || view === "analytics") buildView();
+    else tick();
+  });
   function select(id) {
     const previous = view;
     selected = id;
@@ -229,7 +234,20 @@ export function bindDashboard(C, viewer, run, start, uavs) {
   function tick() {
     const states = run.plans.map(state);
     if(run.online) {
-      document.querySelectorAll("[data-order]").forEach(el=>{const o=run.online.snapshot.orders.find(o=>o.order_id===el.dataset.order);const a=run.online.assignments.find(a=>a.order_id===o.order_id && a.time_s<=currentTime);el.textContent=o.delivered_at!=null && o.delivered_at<=currentTime ? "Đã giao" : a ? "Đã phân công" : "Chờ";});
+      document.querySelectorAll("[data-order]").forEach(element => {
+        const order = run.online.snapshot.orders.find(item => item.order_id === element.dataset.order);
+        const card = element.closest("[data-order-card]");
+        card.hidden = order.release_time_s > currentTime;
+        const assigned = run.online.assignments.findLast(item =>
+          item.order_id === order.order_id && item.time_s <= currentTime,
+        );
+        const status = order.delivered_at != null && order.delivered_at <= currentTime
+          ? "Đã giao" : assigned ? "Đã phân công" : "Chờ";
+        if (element.textContent !== status) element.textContent = status;
+        const assignee = card.querySelector("[data-assigned]");
+        const name = assigned?.uav_id ?? "Chưa phân công";
+        if (assignee.textContent !== name) assignee.textContent = name;
+      });
       const v=run.online.vehicle_state.filter(v=>v.uav_id===selected && v.time_s<=currentTime).at(-1);
       set('[data-detail="cargo"]',v ? `${v.cargo?.length ?? 0} kiện` : "—");
       const goal=run.online.snapshot.orders.find(o=>o.order_id===v?.cargo?.[0])?.goal ?? run.online.config.fleet.find(v=>v.uav_id===selected)?.home;

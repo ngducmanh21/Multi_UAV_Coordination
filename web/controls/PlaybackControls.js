@@ -12,10 +12,12 @@ export function bindPlaybackControls(C, viewer, run, start) {
     )
       viewer.clock.currentTime = start.clone();
     viewer.clock.shouldAnimate = !viewer.clock.shouldAnimate;
+    viewer.scene.requestRender();
   };
   document.querySelector("#reset").onclick = () => {
     viewer.clock.currentTime = start.clone();
     viewer.clock.shouldAnimate = false;
+    viewer.scene.requestRender();
   };
   scrubber.oninput = () => {
     viewer.clock.currentTime = C.JulianDate.addSeconds(
@@ -23,6 +25,7 @@ export function bindPlaybackControls(C, viewer, run, start) {
       +scrubber.value,
       new C.JulianDate(),
     );
+    viewer.scene.requestRender();
   };
   document.querySelector("#speed").onchange = (e) => {
     viewer.clock.multiplier = +e.target.value;
@@ -31,6 +34,8 @@ export function bindPlaybackControls(C, viewer, run, start) {
     `${Math.floor(t / 60)}:${Math.floor(t % 60)
       .toString()
       .padStart(2, "0")}`;
+  const timeLabel = document.querySelector("#time");
+  let lastLabel;
   viewer.clock.onTick.addEventListener((clock) => {
     const t = C.JulianDate.secondsDifference(clock.currentTime, start);
     if (t >= run.metrics.duration_s - 1e-6) clock.shouldAnimate = false;
@@ -38,13 +43,13 @@ export function bindPlaybackControls(C, viewer, run, start) {
     if (play.dataset.state !== state) {
       play.innerHTML = icon(state);
       play.dataset.state = state;
+      play.setAttribute("aria-label", state === "pause" ? "Pause simulation" : "Play simulation");
     }
-    play.setAttribute(
-      "aria-label",
-      clock.shouldAnimate ? "Pause simulation" : "Play simulation",
-    );
-    scrubber.value = t;
-    document.querySelector("#time").textContent =
-      `${format(t)} / ${format(run.metrics.duration_s)}`;
+    if (Number(scrubber.value) !== t) scrubber.value = t;
+    const label = `${format(t)} / ${format(run.metrics.duration_s)}`;
+    if (label !== lastLabel) {
+      timeLabel.textContent = label;
+      lastLabel = label;
+    }
   });
 }

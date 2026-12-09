@@ -2201,3 +2201,21 @@ nav .system-link {
 /* Keep all management destinations reachable without widening the viewport. */
 header nav { min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: thin; }
 header nav > * { flex-shrink: 0; white-space: nowrap; }
+
+/* Keep the campus overview inside the usable map, beside the inspector. */
+.campus-map { background: #dce6df; }
+.campus-map .map-heading :is(h1, small) {
+  color: #203a43;
+  text-shadow: none;
+}
+.campus-map .delivery-card[hidden] { display: none; }
+@media (min-width: 901px) {
+  .campus-map:has(#panel:not([hidden])) #viewer {
+    right: calc(var(--panel-width) + 28px);
+  }
+}
+@media (max-width: 900px) {
+  .campus-map:not(.sheet-expanded) #viewer {
+    bottom: calc(var(--playback-height) + var(--fleet-sheet-height, 138px));
+  }
+}

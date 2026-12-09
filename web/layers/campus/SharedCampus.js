@@ -1,22 +1,134 @@
-import {campusModelAxes} from '../../app/campus-frame.js';
-/** Shared by the management dashboard and live simulation; config is exported by core. */
-export async function addSharedCampus(C,viewer,config,world,options={}) {
-  const assets='assets/campus/';
-  const current=await fetch(assets+'network.json').then(r=>{if(!r.ok)throw new Error('Không tải được mạng campus');return r.json();});
-  if(current.sha256!==config.campus.sha256)throw new Error('Phiên dùng phiên bản campus khác. Hãy tạo phiên mới hoặc dùng đúng bộ assets của replay.');
-  const buildings=[],routes=[];
-  const frame=C.Transforms.eastNorthUpToFixedFrame(world([0,0,0]));
+import { campusModelAxes } from "../../app/campus-frame.js";
+
+const assets = "assets/campus/";
+const modelFiles = ["utc-campus.glb", "extension.glb", "stands.glb"];
+
+export async function loadCampusModels(C, scene, frame) {
+  const fetched = await Promise.allSettled(modelFiles.map(file => C.Model.fromGltfAsync({
+    url: assets + file,
+    modelMatrix: frame,
+    ...campusModelAxes(C),
+    imageBasedLighting: new C.ImageBasedLighting({
+      imageBasedLightingFactor: new C.Cartesian2(1.2, 1),
+    }),
+  })));
+  const models = fetched.flatMap(entry => entry.status === "fulfilled" ? [entry.value] : []);
+  const failure = fetched.find(entry => entry.status === "rejected");
+  if (failure) {
+    models.forEach(model => model.destroy());
+    throw failure.reason;
+  }
+  const ready = Promise.all(models.map(model => new Promise((resolve, reject) => {
+    scene.primitives.add(model);
+    const removeError = model.errorEvent.addEventListener(reject);
+    if (model.ready) {
+      removeError();
+      resolve();
+    } else {
+      const removeReady = model.readyEvent.addEventListener(() => {
+        removeError();
+        removeReady();
+        resolve();
+      });
+    }
+  })));
+  scene.requestRender();
   try {
-    for(const file of ['utc-campus.glb','extension.glb','stands.glb']) {
-      const model=await C.Model.fromGltfAsync({url:assets+file,modelMatrix:frame,...campusModelAxes(C)});
-      viewer.scene.primitives.add(model);buildings.push(model);
-    }
-    for(const zone of config.campus.layout.no_fly_zones) {
-      const p=world(zone.min.map((v,i)=>(v+zone.max[i])/2));
-      buildings.push(viewer.entities.add({position:p,orientation:C.Transforms.headingPitchRollQuaternion(p,new C.HeadingPitchRoll()),box:{dimensions:new C.Cartesian3(...zone.max.map((v,i)=>v-zone.min[i])),material:C.Color.RED.withAlpha(.07),outline:true,outlineColor:C.Color.RED.withAlpha(.35)}}));
-    }
-    for(const p of config.campus.pads) buildings.push(viewer.entities.add({position:world([p.position[0],p.position[1],p.surface_z+1]),label:{text:p.code+' · '+p.name,font:'11px sans-serif',showBackground:true,backgroundColor:C.Color.fromCssColorString('#163c32').withAlpha(.85),distanceDisplayCondition:new C.DistanceDisplayCondition(0,350)}}));
-    if(options.routes!==false)for(const [a,b] of config.edges) routes.push(viewer.entities.add({polyline:{positions:[world(config.nodes[a]),world(config.nodes[b])],arcType:C.ArcType.NONE,width:1,material:C.Color.fromCssColorString('#5bb9b3').withAlpha(.07)}}));
-  } catch(error) { for(const x of buildings) {if(viewer.scene.primitives.contains(x))viewer.scene.primitives.remove(x);else viewer.entities.remove(x);} throw error; }
-  return {buildings,routes,dispose(){for(const x of [...buildings,...routes]) {if(viewer.scene.primitives.contains(x))viewer.scene.primitives.remove(x);else viewer.entities.remove(x);}}};
+    await ready;
+  } catch (error) {
+    models.forEach(model => scene.primitives.remove(model));
+    throw error;
+  }
+  return models;
+}
+
+export function addCorridorNetwork(C, scene, edges, nodes, levels, world, opacity) {
+  const positions = new Map();
+  const point = id => {
+    if (!positions.has(id)) positions.set(id, world(nodes(id)));
+    return positions.get(id);
+  };
+  const geometryInstances = edges.map(edge => new C.GeometryInstance({
+    geometry: new C.PolylineGeometry({
+      positions: [point(edge.a), point(edge.b)],
+      width: edge.kind === "vertical" ? 1 : 1.4,
+      arcType: C.ArcType.NONE,
+      vertexFormat: C.PolylineColorAppearance.VERTEX_FORMAT,
+    }),
+    attributes: {
+      color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(
+        levels[edge.level]?.color ?? "#77948b",
+      ).withAlpha(opacity)),
+    },
+  }));
+  return scene.primitives.add(new C.Primitive({
+    geometryInstances,
+    appearance: new C.PolylineColorAppearance({ translucent: true }),
+    allowPicking: false,
+  }));
+}
+
+export function addCampusPad(C, viewer, world, pad) {
+  const color = value => C.Color.fromCssColorString(value);
+  const marker = viewer.entities.add({
+    position: world([pad.position[0], pad.position[1], pad.surface_z]),
+    point: {
+      pixelSize: pad.id === "hub" ? 12 : 7,
+      color: color(pad.id === "hub" ? "#e8bb63" : "#edf7d8"),
+      outlineColor: color("#366f59"),
+      outlineWidth: 2,
+    },
+    label: {
+      text: pad.code,
+      font: "11px sans-serif",
+      fillColor: color("#345f49"),
+      showBackground: true,
+      backgroundColor: C.Color.WHITE.withAlpha(0.9),
+      pixelOffset: new C.Cartesian2(0, 18),
+      distanceDisplayCondition: new C.DistanceDisplayCondition(0, 220),
+    },
+  });
+  marker.buildingId = pad.building_id;
+  return marker;
+}
+
+export async function addSharedCampus(C, viewer, config, world, {routes: showRoutes = true} = {}) {
+  const response = await fetch(assets + "network.json");
+  if (!response.ok) throw new Error("Không tải được mạng campus.");
+  const current = await response.json();
+  if (current.sha256 !== config.campus.sha256) {
+    throw new Error("Phiên dùng phiên bản campus khác. Hãy tạo phiên mới hoặc dùng đúng bộ assets của replay.");
+  }
+  const scene = viewer.scene;
+  const frame = C.Transforms.eastNorthUpToFixedFrame(world([0, 0, 0]));
+  const models = await loadCampusModels(C, scene, frame);
+  const zones = config.campus.layout.no_fly_zones.map(zone => {
+    const center = world(zone.min.map((value, i) => (value + zone.max[i]) / 2));
+    return viewer.entities.add({
+      position: center,
+      orientation: C.Transforms.headingPitchRollQuaternion(center, new C.HeadingPitchRoll()),
+      box: {
+        dimensions: new C.Cartesian3(...zone.max.map((value, i) => value - zone.min[i])),
+        material: C.Color.fromCssColorString("#e76e62").withAlpha(0.085),
+        outline: true,
+        outlineColor: C.Color.fromCssColorString("#e76e62").withAlpha(0.65),
+      },
+    });
+  });
+  const pads = config.campus.pads.map(pad => addCampusPad(C, viewer, world, pad));
+  const routes = [];
+  if (showRoutes) {
+    routes.push(addCorridorNetwork(C, scene, current.edge_metadata.map(edge => ({
+      ...edge, level: current.layout.levels.findIndex(level => level.z === current.nodes[edge.a][2]),
+    })), id => current.nodes[id], current.layout.levels, world, 0.14));
+  }
+  return {
+    buildings: [...models, ...pads],
+    zones,
+    routes,
+    dispose() {
+      for (const primitive of [...models, ...routes]) scene.primitives.remove(primitive);
+      for (const entity of [...zones, ...pads]) viewer.entities.remove(entity);
+    },
+  };
 }
