@@ -4,6 +4,18 @@ Cập nhật: 2026-12-09. Đây là ghi nhận có thời điểm, không phải
 
 ## Quy trình kho, điều phối và biên nhận trên Campus
 
+- Diễn tập web trên PostgreSQL riêng: hai UAV, một đơn thuốc khẩn và hai
+  đơn thường. Đơn thuốc thay đề xuất của hồ sơ cùng kho, hai UAV cùng
+  xuất kho, hành lang 289–310 đóng ở t=33 s. System ghi lập lại hai tuyến.
+  Cả 3 đơn được xác nhận, UAV cuối về bãi và đóng sự cố ở t=806 s.
+  Export kiểm tra 0 bước vi phạm khoảng cách, nhỏ nhất 20 m, không đi
+  qua đoạn đã đóng trong thời gian sự cố. Dữ liệu diễn tập ở
+  `runs/campus-drill-20261209/run.json`, chỉ lưu local.
+- Sửa tải trọng System, đếm UAV đang bay theo telemetry và tính lại ETA
+  tuyến dự phòng khi duyệt. Kiểm tra trình duyệt, 54 test Python với DB
+  kiểm thử, 23 test JS, syntax, build và diff đạt. Cách chạy và diễn tập
+  được ghi trong `HOW_TO_RUN.md`.
+
 - Missions nhận đơn tay/Excel với kho lấy hàng, SKU, số lượng, kích thước,
   hạn và mức ưu tiên. Kho hàng xem tồn, lượng giữ và khả dụng theo bãi.
 - Ca Campus có bốn kho, mỗi kho một UAV. Greedy xếp đơn khẩn trước, sau đó

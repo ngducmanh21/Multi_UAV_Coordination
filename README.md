@@ -1,6 +1,6 @@
 # Multi UAV Coordination
 
-**Bản online hiện hành:** engine corridor-4, Greedy/ALNS + reservation theo thời gian, IPPO/MAPPO/Graph-MAPPO, API/WebSocket và PostgreSQL local. Bắt đầu từ [hướng dẫn chạy local](docs/online/IMPLEMENTATION.md), [thiết kế core](docs/online/CORE_V4.md), [đối chiếu DOCX](docs/online/ACCEPTANCE.md) và [kết quả đo](docs/online/ACCEPTANCE_RESULTS.md). Các mục baseline bên dưới giữ cho hồi quy v1/v2.
+**Bản online hiện hành:** engine corridor-4, Greedy/ALNS + reservation theo thời gian, IPPO/MAPPO/Graph-MAPPO, API/WebSocket và PostgreSQL local. Bắt đầu từ [HOW_TO_RUN.md](HOW_TO_RUN.md), [thiết kế core](docs/online/CORE_V4.md), [đối chiếu DOCX](docs/online/ACCEPTANCE.md) và [kết quả đo](docs/online/ACCEPTANCE_RESULTS.md). Các mục baseline bên dưới giữ cho hồi quy v1/v2.
 
 **Campus 3D từ model nguồn của trường:** mở `/campus.html` hoặc mục Campus 3D
 trên dashboard. [Nguồn dữ liệu và cách build model](docs/data/CAMPUS_3D.md).
