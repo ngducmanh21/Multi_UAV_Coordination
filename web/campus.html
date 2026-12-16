@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="vi">
   <head>
+    <link rel="icon" href="data:," />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>UTC · Không phận giao hàng 3D</title>
@@ -46,7 +47,7 @@
           <button id="retry">Thử lại</button>
         </div>
         <div class="view-tools" aria-label="Góc nhìn">
-          <button id="overview">↗ <span>Toàn cảnh</span></button
+          <button id="map-play" aria-label="Phát hoặc dừng đội bay">▶</button><button id="overview">↗ <span>Toàn cảnh</span></button
           ><button id="top-view" aria-pressed="false">▦ <span>Từ trên cao</span></button
           ><button id="route-view">⌁ <span>Theo tuyến</span></button
           ><button id="rotate-view" aria-label="Kéo để xoay Campus" aria-pressed="false">↻</button
@@ -114,6 +115,27 @@
           ><button class="text-button" id="hub-origin">
             Dùng trung tâm điều phối làm điểm xuất phát ↗
           </button>
+          <div class="fleet-controls">
+            <label>Đội bay<select id="fleet-size">
+              <option value="1">1 UAV</option>
+              <option value="2">2 UAV</option>
+              <option value="3">3 UAV</option>
+              <option value="4">4 UAV</option>
+              <option value="5">5 UAV</option>
+              <option value="6" selected>6 UAV</option>
+              <option value="7">7 UAV</option>
+              <option value="8">8 UAV</option>
+            </select></label>
+            <label>Bề rộng<select id="fleet-width">
+              <option value="6">6 m</option><option value="12" selected>12 m</option><option value="18">18 m</option>
+            </select></label>
+            <label>Phân tầng<select id="fleet-levels">
+              <option value="1">Cùng tuyến</option><option value="2">2 tầng</option><option value="3" selected>3 tầng</option>
+            </select></label>
+          </div>
+          <p id="fleet-summary" class="helper"></p>
+          <div id="fleet-list" aria-label="Chọn UAV để xem hành trình"></div>
+          <div id="parallel-moments"></div>
           <div id="route-status" role="status" class="route-status">
             Đang tính tuyến…
           </div>
@@ -202,7 +224,7 @@
           <h3>Các lớp không gian</h3>
           <div class="layer-list">
             <label
-              ><input id="show-network" type="checkbox" checked /> Mạng hành
+              ><input id="show-network" type="checkbox" /> Mạng hành
               lang 3 tầng</label
             ><label
               ><input id="show-labels" type="checkbox" checked /> Tên &amp;
@@ -228,8 +250,11 @@
           <details class="source-info">
             <summary>Quy tắc hành lang</summary>
             <p>
-              Hành lang rộng 6 m. Kiểm tra tâm đường với bao vật cản nới 6 m (3
-              m nửa bề rộng + 3 m đệm). Lưới bay ngang 20 m, trục đổi tầng
+              Mạng gốc rộng 6 m. Mỗi làn mô phỏng rộng 6 m. Đoạn mở rộng
+              phải còn 3 m đệm ngoài biên. UAV nhập hàng ở đoạn hẹp
+              và các trục đứng. Tầng ưu tiên phụ thuộc lối lên và đoạn đang mở.
+              Mỗi UAV vào mô phỏng khi cất cánh và rời sau khi đỗ 2 giây.
+              Lưới bay ngang 20 m, trục đổi tầng
               riêng và trục tiếp cận thẳng đứng tại từng điểm giao; không bay
               chéo xuống điểm đỗ. UAV 3D bị công trình che khuất đúng theo vị trí.
               Mỗi tòa có bãi đỗ 8 × 8 m cố định dưới đất, ký hiệu H và mã P.

@@ -1,3 +1,5 @@
+import { corridorLines } from "../../web/layers/campus/SharedCampus.js";
+import { planFleet, fleetPosition, closest } from "../../web/app/campus-fleet.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -219,4 +221,94 @@ test("live fleet still counts airborne UAVs at the newest telemetry sample", asy
   plan.segments.pop();
   run.online.telemetry.pop();
   assert.equal(flightState(run, plan, 1).speed, 3);
+});
+
+
+test("corridor boundaries preserve metric width and altitude in both directions", () => {
+  const a = [0, 0, 35], b = [3, 4, 35];
+  const edge = {kind: "corridor", width: 6};
+  for (const [start, end] of [[a,b], [b,a]]) {
+    const [left, right] = corridorLines(start, end, edge);
+    for (const [i, center] of [start, end].entries()) {
+      const diff = left[i].map((v,k) => v - right[i][k]);
+      assert.ok(Math.abs(Math.hypot(...diff) - 6) < 1e-9);
+      assert.ok(Math.abs(3*diff[0] + 4*diff[1]) < 1e-9);
+      assert.equal(left[i][2], center[2]);
+      assert.equal(right[i][2], center[2]);
+    }
+  }
+  const upper = [0,0,65];
+  assert.deepEqual(corridorLines(a, upper, {kind:"vertical", width:6}), [[a, upper]]);
+  assert.deepEqual(corridorLines(a, b, {...edge, width:0}), [[a,b]]);
+});
+
+
+function dispatch(settings = {}, closed = new Set()) {
+  return planFleet(network, layout, "medical", "a1", closed,
+    {count:6, width:12, levels:3, ...settings});
+}
+
+test("fleet uses parallel lanes on the same real edge at all three heights", () => {
+  const fleet = dispatch();
+  assert.deepEqual(fleet.parallel.map(m => m.z), [35,65,105]);
+  for (const {pair,time,z} of fleet.parallel) {
+    const [a,b] = pair.map(i => {
+      const f = fleet.flights[i], state = fleetPosition(f,time);
+      assert.equal(state.point[2], z);
+      assert.equal(state.status, "Đang bay");
+      return f.route.legs[state.leg];
+    });
+    assert.equal(a.id,b.id);
+    assert.notEqual(a.lane,b.lane);
+    assert.equal(a.width,12);
+  }
+  assert.ok(fleet.minimum >= 6 - 1e-7);
+  for (const f of fleet.flights) {
+    assert.equal(fleetPosition(f,f.departure-0.1).visible,false);
+    assert.deepEqual(fleetPosition(f,f.departure).point,network.nodes.get("pad:medical").p);
+    const end = f.departure + f.route.duration;
+    assert.deepEqual(fleetPosition(f,end+1).point,network.nodes.get("pad:a1").p);
+    assert.equal(fleetPosition(f,end+3).visible,false);
+  }
+});
+
+test("all width and tier choices keep continuous separation and actual obstacle clearance", () => {
+  for (const width of [6,12,18]) for (const levels of [1,2,3]) {
+    const fleet = dispatch({width,levels,count:8});
+    assert.equal(fleet.flights.length,8);
+    assert.ok(fleet.minimum >= 6-1e-7);
+    if (width===6) assert.equal(fleet.parallel.length,0);
+    assert.equal(Math.max(...fleet.flights.map(f=>f.lane)),width/6);
+    for (const {route,axis} of fleet.flights) {
+      route.legs.forEach((e,i) => {
+        assert.ok(network.clear(route.points[i],route.points[i+1]),e.id);
+        assert.ok(e.lane===null || e.lane<=e.width/6);
+        assert.ok(e.speed_mps<=8.000001);
+      });
+      axis.legs.forEach((e,i) => {
+        if (e.width<=6) return;
+        assert.ok(!network.restrictions.some(box =>
+          segmentIntersectsBox(axis.points[i],axis.points[i+1],box,e.width/2+3)));
+      });
+    }
+  }
+});
+
+test("fleet replans closed segments, shares narrow sections and rejects blocked pads", () => {
+  const before = dispatch({width:18});
+  assert.ok(before.flights.some(f=>f.route.legs.some(e=>e.kind==="corridor" && !e.lane)));
+  const edge = before.flights[0].route.legs.find(e=>e.lane);
+  const after = dispatch({},new Set([edge.id]));
+  assert.ok(after.flights.every(f=>!f.route.legs.some(e=>e.id===edge.id)));
+  assert.equal(dispatch({},new Set([before.flights[0].route.legs[0].id])),null);
+  assert.equal(dispatch({width:10}),null);
+  assert.equal(dispatch({count:0}),null);
+});
+
+test("fleet separation includes between-sample crossings and touchdown holds", () => {
+  const a = [{start:0,end:1,p:[0,0,35],v:[20,0,0]}];
+  const b = [{start:0,end:1,p:[10,-10,35],v:[0,20,0]}];
+  assert.equal(closest(a,b),0);
+  assert.equal(closest(a,b,2),Infinity);
+  assert.equal(closest(a,[{start:1,end:3,p:[20,0,35],v:[0,0,0]}]),0);
 });

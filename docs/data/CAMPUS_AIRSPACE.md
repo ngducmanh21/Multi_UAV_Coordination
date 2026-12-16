@@ -23,7 +23,7 @@ Một đơn vị model được dùng như một mét mô phỏng, chưa đối 
 - Graph Campus dùng chung có 2.045 nút, 3.991 cạnh hai chiều và ba tầng
   35/65/105 m. Ca vận hành bổ sung bốn ô sạc H1–H4 và bốn cạnh đứng.
   [Tích hợp Campus với core](../online/CAMPUS_INTEGRATION.md)
-- Hành lang rộng 6 m. Đường tâm được kiểm tra liên tục với hộp bao mở
+- Hành lang gốc rộng 6 m. Đường tâm được kiểm tra liên tục với hộp bao mở
   rộng 6 m, gồm nửa bề rộng 3 m và đệm 3 m. Hộp khu mở rộng bao cả thiết bị
   trên mái. Lưới ngang cách 20 m. Điểm đổi tầng và trục tiếp cận bãi đi
   theo phương đứng.
@@ -33,18 +33,38 @@ Một đơn vị model được dùng như một mét mô phỏng, chưa đối 
   mặt bãi 0,55 m. Ngoại lệ tiếp xúc nền chỉ áp dụng đúng trục bãi, giữ
   đầy đủ ràng buộc với công trình, vật cản và vùng cấm.
 
-## Xem tuyến minh họa
+## Thử nhiều UAV trên Campus 3D
 
-Trên trang **Không phận 3D**, chọn điểm lấy/giao rồi dùng **Theo tuyến**.
-Ví dụ Trung tâm y tế → Tòa A/A1. Trang này định tuyến minh họa bằng Dijkstra
-theo thời gian, với tốc độ quy ước 8 m/s theo phương ngang và 3 m/s theo
-phương đứng. Mở **Các chặng & cao độ** để kiểm tra đường đi và thử đóng đoạn.
-Trong **Khu vực**, chọn tòa rồi nhấn **Xem bãi đỗ** để xem vị trí hạ cánh.
-Dùng **Không phận** để đổi lớp hiển thị hoặc xuất mạng và tuyến đã chọn.
-Việc ẩn lớp vùng cấm chỉ đổi hiển thị.
+Mở **Giao hàng** và chọn hai bãi. Tuyến mẫu Trung tâm y tế → A1 dùng
+6 UAV, bề rộng 12 m và 3 tầng. Bấm **Xem bay song song** ở 35, 65 hoặc
+105 m để tua tới lúc hai UAV đi trên hai làn của cùng một cạnh. Nút chỉ
+hiện khi có đoạn bay đồng thời. Chọn một UAV để xem thời điểm xuất phát,
+cao độ tối đa, tốc độ từng chặng và tuyến màu vàng. Tua theo đồng hồ chung.
+Dùng **Các chặng & cao độ** để đóng đoạn, tính lại cả đội và mở lại tuyến.
 
-Để xem đặt chỗ giữa nhiều UAV, tải, pin và đổi tuyến của một ca, dùng
-[Live Map và System](../../HOW_TO_RUN.md).
+- Chọn từ 1 đến 8 UAV. Bề rộng 6, 12 hoặc 18 m cho tối đa 1, 2 hoặc 3 làn
+  cách tâm 6 m. Chỉ mở rộng cạnh ngang trong biên Campus nếu hộp bao nới
+  thêm nửa bề rộng và 3 m đệm vẫn không giao đường tâm. Đoạn thiếu chỗ
+  trở về 6 m. Trục đứng và lối vào bãi dùng chung.
+- **Cùng tuyến** dùng Dijkstra theo thời gian danh định. Khi phân tầng,
+  chi phí cạnh ngang ngoài tầng ưu tiên nhân 12 để ưu tiên các lối lên
+  có sẵn. Đường thực tế phụ thuộc vật cản, lối lên và đoạn đóng.
+  Tốc độ dọc là 3 m/s. Tốc độ ngang trên các làn lần lượt là 8,
+  6,5/8 hoặc 5/6,5/8 m/s theo bề rộng. Mỗi đoạn lệch tâm được kiểm tra lại.
+- Lập lịch cất cánh theo bước 0,5 giây. Với mỗi cặp đoạn trùng thời gian,
+  tính cực tiểu khoảng cách 3D liên tục và thử giờ sau nếu dưới 6 m.
+  Mỗi UAV xuất hiện khi cất cánh và rời mô phỏng sau 2 giây ở bãi đích.
+  Các giá trị này chỉ dùng cho mô phỏng thiết kế.
+- **Xuất tuyến & không phận JSON** dùng phiên bản `campus-airspace-2`.
+  So với bản 1, `route` là quỹ đạo lệch làn của UAV đang chọn. Dùng
+  `fleet.flights[].axis.ids` để tra nút trên mạng gốc. Từng chuyến có
+  `departure` theo giây, `route.points` và `route.legs` gồm cả đoạn nhập làn.
+  `settings` lưu cấu hình và `fleet.minimum` là khoảng cách nhỏ nhất
+  theo mét, hoặc null nếu không có hai UAV cùng hoạt động.
+
+Đây là mô phỏng trên trình duyệt. [Live Map và System](../../HOW_TO_RUN.md)
+tiếp tục dùng graph gốc, đặt chỗ, tải và pin của ca. Không nhập trực tiếp
+file kế hoạch Campus vào ca vận hành.
 
 ## Dữ liệu và tái tạo
 

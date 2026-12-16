@@ -1,4 +1,6 @@
-import { buildNetwork, planRoute, routePosition } from "./campus-network.js";
+import { buildNetwork } from "./campus-network.js";
+import { planFleet, fleetPosition } from "./campus-fleet.js";
+import { fleetView } from "./campus-fleet-view.js";
 import { campusOrigin } from "./campus-frame.js";
 import { createLocalFrame } from "../coordinates/localFrame.js";
 import { createSceneViewer } from "../scene/SceneViewer.js";
@@ -232,6 +234,7 @@ async function start() {
     id => network.nodes.get(id).p,
     layout.levels, world, 0.22,
   );
+  corridors.show = $("show-network").checked;
   for (const n of network.nodes.values()) {
     if (n.level < 0) continue;
     const entity = viewer.entities.add({
@@ -313,7 +316,7 @@ async function start() {
         entity.worldPoint,
       );
       let show =
-        labelsEnabled &&
+        labelsEnabled && (priority(entity) >= 0 || $("panel-mission").hidden) &&
         !(followUav && Math.hypot(...entity.localPoint.map((v,i)=>v-view.target()[i])) < 20) &&
         !!screen &&
         C.Cartesian3.distance(
@@ -371,46 +374,39 @@ async function start() {
     lastLeg = -1,
     rafId = 0,
     downloadUrl;
-  const drone = viewer.entities.add({
-    show: false,
-    position: world([0, 0, 0]),
-    orientation: C.Transforms.headingPitchRollQuaternion(world([0,0,0]), new C.HeadingPitchRoll()),
-    model: { uri: 'assets/campus/uav.glb', scale: 1 },
-
-  });
+  let fleet, selected = 0;
+  const {drawFleet, drawRoutes, roster} = fleetView(C, viewer, world, layout);
   function stopPlayback() {
     playing = false;
     cancelAnimationFrame(rafId);
+    $("map-play").textContent = "▶";
     $("play-route").textContent = "▶ Bay thử tuyến";
   }
   function flight() {
     if (!route) return;
-    const state = routePosition(route, flightTime);
-    drone.position = world(state.point);
-    drone.show = true;
-    if (followUav) {
-      view.follow(state.point);
-    }
+    const states = fleet.flights.map(f => fleetPosition(f, flightTime));
+    drawFleet(fleet, states, selected);
+    const state = states[selected], f = fleet.flights[selected];
+    if (followUav) view.follow(state.point);
     $("flight-slider").value = flightTime;
-    const readout = Math.floor(flightTime);
-    if (lastReadout === readout && lastLeg === state.leg && flightTime < route.duration) {
+    const readout = Math.floor(flightTime * 10);
+    if (lastReadout === readout && lastLeg === state.leg) {
       viewer.scene.requestRender();
       return;
     }
     lastReadout = readout;
     lastLeg = state.leg;
-    $("flight-time").value =
-      `${flightTime.toFixed(0)} / ${route.duration.toFixed(0)} s`;
-    $("flight-state").textContent =
-      flightTime >= route.duration
-        ? `Đã hạ cánh tại ${layout.pads.find(p=>p.id === $("destination").value).code} · UAV đậu dưới đất.`
-        : `${flightTime === 0 ? "Đang đậu tại bãi xuất phát" : state.leg === 0 ? "Đang cất cánh thẳng đứng" : state.leg === route.legs.length-1 ? "Đang hạ cánh xuống bãi đỗ" : "Đang bay trong hành lang"} · Chặng ${state.leg + 1}/${route.legs.length} · Z=${state.point[2].toFixed(1)} m. Minh họa 4×.`;
+    $("flight-time").value = `${flightTime.toFixed(1)} / ${fleet.duration.toFixed(1)} s`;
+    const leg = route.legs[state.leg];
+    const track = leg.lane ? `Làn ${leg.lane}` : "Đoạn dùng chung";
+    const flying = states.filter(s => s.status === "Đang bay").length;
+    $("flight-state").textContent = `${f.id} · ${state.status} · ${track} · ${leg.width} m · Z ${state.point[2].toFixed(1)} m · ${flying}/${states.length} đang bay · 4×`;
     viewer.scene.requestRender();
   }
   $("follow-uav").onclick = () => {
     if (followUav) { stopFollowing(); return; }
     if (!route) return;
-    view.focus(routePosition(route, flightTime).point, 70, -65);
+    view.focus(fleetPosition(fleet.flights[selected], flightTime).point, 70, -65);
     followUav = true;
     $("follow-uav").setAttribute("aria-pressed", "true");
     $("follow-uav").textContent = "Dừng bám";
@@ -420,11 +416,11 @@ async function start() {
   function tick(now) {
     if (playing && route) {
       flightTime = Math.min(
-        route.duration,
+        fleet.duration,
         flightTime + ((now - lastTick) / 1000) * 4,
       );
       flight();
-      if (flightTime >= route.duration) stopPlayback();
+      if (flightTime >= fleet.duration) stopPlayback();
     }
     lastTick = now;
     if (playing) rafId = requestAnimationFrame(tick);
@@ -435,12 +431,15 @@ async function start() {
       stopPlayback();
       return;
     }
-    if (flightTime >= route.duration) flightTime = 0;
+    if (flightTime >= fleet.duration) flightTime = 0;
     playing = true;
     lastTick = performance.now();
+    $("map-play").textContent = "Ⅱ";
+    if (innerWidth <= 760) document.querySelector(".scene").scrollIntoView();
     $("play-route").textContent = "Ⅱ Tạm dừng";
     rafId = requestAnimationFrame(tick);
   };
+  $("map-play").onclick = () => $("play-route").click();
   $("reset-route").onclick = () => {
     stopPlayback();
     flightTime = 0;
@@ -448,7 +447,7 @@ async function start() {
   };
   $("flight-slider").oninput = (e) => {
     stopPlayback();
-    flightTime = Math.min(route.duration, Number(e.target.value));
+    flightTime = Math.min(fleet.duration, Number(e.target.value));
     flight();
   };
   $("hub-origin").onclick = () => {
@@ -469,22 +468,51 @@ async function start() {
     document.querySelector(".scene-title").hidden = true;
   }
   $("route-view").onclick = routeView;
-  function updateRoute() {
+  function updateRoute(reselect = false) {
+    const width = Number($("fleet-width").value);
+    const count = Number($("fleet-size").value);
+    const levels = Number($("fleet-levels").value);
+    if (!reselect) {
+      selected = 0;
+      flightTime = 0;
+      fleet = planFleet(network, layout, $("origin").value, $("destination").value, closed,
+        {count, width, levels});
+    }
+    stopFollowing();
+    roster(fleet, selected, width, i => {
+      selected = i;
+      updateRoute(true);
+    });
     document.querySelector(".mission-heading h3").textContent =
       $("origin").value === "medical" && $("destination").value === "a1"
         ? "Vật tư y tế đến Tòa A"
         : `${layout.pads.find((p) => p.id === $("origin").value).name} → ${layout.pads.find((p) => p.id === $("destination").value).name}`;
     stopPlayback();
-    flightTime = 0;
     lastReadout = -1;
-    routeEntities.forEach((e) => viewer.entities.remove(e));
-    routeEntities = [];
-    route = planRoute(
-      network,
-      $("origin").value,
-      $("destination").value,
-      closed,
-    );
+    if (!reselect) {
+      routeEntities.forEach((e) => viewer.entities.remove(e));
+      routeEntities = [];
+    }
+    route = fleet?.flights[selected].route;
+    $("follow-uav").disabled = !route;
+    $("map-play").disabled = !route;
+    const moments = $("parallel-moments");
+    moments.replaceChildren();
+    if (fleet?.parallel.length) moments.append("Xem bay song song");
+    for (const {z, time, pair} of fleet?.parallel ?? []) {
+      const button = document.createElement("button");
+      button.textContent = z + " m";
+      button.onclick = () => {
+        selected = pair[0];
+        flightTime = time;
+        updateRoute(true);
+        const [a,b] = pair.map(i => fleetPosition(fleet.flights[i], time).point);
+        document.querySelector(".scene-title").hidden = true;
+        if (innerWidth <= 760) document.querySelector(".scene").scrollIntoView();
+        focus(a.map((v,i)=>(v+b[i])/2), 66, -68);
+      };
+      moments.append(button);
+    }
     $("reopen").hidden = closed.size === 0;
     $("route-legs").replaceChildren();
     $("altitude-profile").replaceChildren();
@@ -508,7 +536,8 @@ async function start() {
         "route-segments",
       ])
         $(id).textContent = "—";
-      drone.show = false;
+      $("flight-time").value = "0 s";
+      $("flight-slider").value = 0;
       $("flight-state").textContent =
         "Không có tuyến khả dụng; không vẽ đường xuyên vùng cấm.";
       viewer.scene.requestRender();
@@ -516,63 +545,19 @@ async function start() {
     }
     $("route-status").className = "route-status";
     $("route-status").textContent =
-      `✓ Tuyến khả dụng · ${route.legs.length} chặng đã kiểm tra bao vật cản${closed.size ? " · đã tính lại sau đóng đoạn" : ""}`;
+      `${fleet.flights[selected].id} · ${route.legs.length} chặng đã kiểm tra bao vật cản${closed.size ? " · đã tính lại sau đóng đoạn" : ""}`;
     $("route-distance").textContent = Math.round(route.length) + " m";
     $("route-altitude").textContent = Math.round(route.maxAltitude) + " m";
     $("route-duration").textContent = Math.round(route.duration) + " s";
     $("route-segments").textContent = route.legs.length + " CHẶNG";
-    $("flight-slider").max = Math.ceil(route.duration * 10) / 10;
-    const positions = route.points.map(world);
-    routeEntities.push(
-      viewer.entities.add({
-        polyline: {
-          positions,
-          width: 5,
-          arcType: C.ArcType.NONE,
-          material: new C.PolylineGlowMaterialProperty({
-            glowPower: 0.18,
-            color: color("#f5c277"),
-          }),
-        },
-      }),
-    );
-    // Straight local-frame cylinders, never geodesic/extruded bends that depart from the validated segments.
-    route.legs.forEach((leg, i) => {
-      const a = positions[i], b = positions[i + 1];
-      const delta = C.Cartesian3.normalize(C.Cartesian3.subtract(b,a,new C.Cartesian3()), new C.Cartesian3());
-      const axis = C.Cartesian3.cross(C.Cartesian3.UNIT_Z, delta, new C.Cartesian3());
-      const q = delta.z < -0.999999
-        ? C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X, Math.PI)
-        : C.Quaternion.normalize(new C.Quaternion(axis.x,axis.y,axis.z,1+delta.z),new C.Quaternion());
+    $("flight-slider").max = Math.ceil(fleet.duration * 10) / 10;
+    drawRoutes(fleet, selected, routeEntities);
+    if (!reselect) for (const p of [route.points[0],route.points.at(-1)]) {
       routeEntities.push(viewer.entities.add({
-        position: C.Cartesian3.midpoint(a,b,new C.Cartesian3()), orientation:q,
-        cylinder:{length:leg.length,topRadius:leg.width/2,bottomRadius:leg.width/2,
-          material:color(leg.kind==='approach'||leg.kind==='vertical'?'#67c5c1':'#e9bb6d').withAlpha(.17),slices:12},
+        position:world(p),
+        point:{pixelSize:7, color:color("#fff3c9"), outlineColor:color("#ba8c44"), outlineWidth:1},
       }));
-    });
-    route.points.forEach((p, i) =>
-      routeEntities.push(
-        viewer.entities.add({
-          position: world(p),
-          point: {
-            pixelSize: 6,
-            color: color("#fff3c9"),
-            outlineColor: color("#ba8c44"),
-            outlineWidth: 1,
-          },
-          label: {
-            distanceDisplayCondition: new C.DistanceDisplayCondition(0, 550),
-            text: i === 0 || i === route.points.length - 1 ? "" : String(i + 1).padStart(2, "0"),
-            font: "9px sans-serif",
-            fillColor: color("#73552b"),
-            showBackground: true,
-            backgroundColor: C.Color.WHITE.withAlpha(0.85),
-            pixelOffset: new C.Cartesian2(0, -14),
-            disableDepthTestDistance: Infinity,
-          },
-        }),
-      ),
-    );
+    }
     let distance = 0;
     const profile = route.points.map((p, i) => {
       if (i) distance += route.legs[i - 1].length;
@@ -603,7 +588,7 @@ async function start() {
         button = document.createElement("button"),
         close = document.createElement("button");
       button.className = "leg-focus";
-      button.textContent = `${i + 1}. ${e.kind === 'approach' ? 'Trục tiếp cận' : e.kind === 'vertical' ? 'Đổi tầng' : 'Bay ngang'} · Z ${route.points[i][2].toFixed(0)} → ${route.points[i + 1][2].toFixed(0)} m · ${e.length.toFixed(0)} m · rộng ${e.width} m`;
+      button.textContent = `${i + 1}. ${e.kind === 'approach' ? 'Trục tiếp cận' : e.kind === 'vertical' ? 'Đổi tầng' : 'Bay ngang'} · Z ${route.points[i][2].toFixed(0)} → ${route.points[i + 1][2].toFixed(0)} m · ${e.length.toFixed(0)} m · ${e.speed_mps.toFixed(1)} m/s · rộng ${e.width} m · ${e.lane ? "làn "+e.lane : "chung"}`;
       button.onclick = () =>
         focus(
           route.points[i].map((v, j) => (v + route.points[i + 1][j]) / 2),
@@ -629,7 +614,10 @@ async function start() {
       $("route-legs").append(li);
     });
     const exported = {
-      schema_version: "campus-airspace-1",
+      schema_version: "campus-airspace-2",
+      selected_uav: fleet.flights[selected].id,
+      fleet,
+      settings: {count, width_m:width, preferred_levels:levels},
       source: "designed_simulation",
       georeferenced: false,
       dimensions_verified: false,
@@ -653,8 +641,9 @@ async function start() {
     $("download-plan").href = downloadUrl;
     flight();
   }
-  $("origin").onchange = updateRoute;
-  $("destination").onchange = updateRoute;
+  for (const id of ["origin","destination","fleet-size","fleet-width","fleet-levels"]) {
+    $(id).onchange = () => updateRoute();
+  }
   $("reopen").onclick = () => {
     for (const overlay of closedOverlays.values()) viewer.entities.remove(overlay);
     closedOverlays.clear();
@@ -664,7 +653,7 @@ async function start() {
   $("scene-summary").textContent =
     `${layout.buildings.length} khối chức năng · ${layout.pads.length} điểm giao · ${network.edges.length} đoạn hành lang`;
   $("network-summary").textContent =
-    `${network.nodes.size} nút · ${network.edges.length} đoạn nối · ${layout.levels.length} tầng cao độ. ${source.obstacles.length} bao vật cản nguồn + ${layout.obstacles.length} vật cản bổ sung. ${layout.no_fly_zones.length} vùng cấm bay từ mặt đất tới 130 m.`;
+    `${network.nodes.size} nút · ${network.edges.length} đoạn nối · Hành lang rộng ${layout.corridor_width_m} m · ${layout.levels.length} tầng (${layout.levels.map(l => l.z).join(" / ")} m). ${source.obstacles.length} bao vật cản nguồn + ${layout.obstacles.length} vật cản bổ sung. ${layout.no_fly_zones.length} vùng cấm bay từ mặt đất tới 130 m.`;
   $("source-summary").textContent =
     `${metadata.mesh_count} mesh từ ${metadata.source_file}. ${layout.buildings.filter((b) => b.provenance === "simulation-extension").length} khu chức năng mở rộng. Mô hình nguồn được giữ riêng, không thay đổi bố cục.`;
   $("model-state").textContent =

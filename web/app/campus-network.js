@@ -111,7 +111,7 @@ export function buildNetwork(layout, source) {
   }
   return { nodes, edges, adj, clear, restrictions };
 }
-export function planRoute(network, from, to, closed = new Set()) {
+export function planRoute(network, from, to, closed = new Set(), cruiseZ = null) {
   const start = `pad:${from}`,
     goal = `pad:${to}`;
   if (!network.nodes.has(start) || !network.nodes.has(goal) || start === goal)
@@ -132,7 +132,10 @@ export function planRoute(network, from, to, closed = new Set()) {
       const next = e.a === at ? e.b : e.a;
       if (seen.has(next) || (next.startsWith("pad:") && next !== goal))
         continue;
-      const cost = distances.get(at) + e.duration;
+      // Prefer the requested cruise level, retaining the real shafts and pad access.
+      const offLevel = cruiseZ !== null && e.kind === "corridor" &&
+        network.nodes.get(at).p[2] !== cruiseZ;
+      const cost = distances.get(at) + e.duration * (offLevel ? 12 : 1);
       if (cost < (distances.get(next) ?? Infinity)) {
         distances.set(next, cost);
         previous.set(next, { at, e });

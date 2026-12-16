@@ -58,25 +58,36 @@ export async function loadCampusModels(C, scene, frame) {
   return models;
 }
 
+// Offset in local metres before projecting into Cesium.
+export function corridorLines(a, b, edge) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const length = Math.hypot(dx, dy);
+  if (edge.kind !== "corridor" || !length || !Number.isFinite(edge.width) || edge.width <= 0) {
+    return [[a, b]];
+  }
+  const offset = edge.width / (2 * length);
+  return [-offset, offset].map(scale =>
+    [a, b].map(([x, y, z]) => [x - dy * scale, y + dx * scale, z])
+  );
+}
+
 export function addCorridorNetwork(C, scene, edges, nodes, levels, world, opacity) {
-  const positions = new Map();
-  const point = id => {
-    if (!positions.has(id)) positions.set(id, world(nodes(id)));
-    return positions.get(id);
-  };
-  const geometryInstances = edges.map(edge => new C.GeometryInstance({
-    geometry: new C.PolylineGeometry({
-      positions: [point(edge.a), point(edge.b)],
-      width: edge.kind === "vertical" ? 1 : 1.4,
-      arcType: C.ArcType.NONE,
-      vertexFormat: C.PolylineColorAppearance.VERTEX_FORMAT,
-    }),
-    attributes: {
-      color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(
-        levels[edge.level]?.color ?? "#77948b",
-      ).withAlpha(opacity)),
-    },
-  }));
+  const geometryInstances = edges.flatMap(edge => {
+    const lines = corridorLines(nodes(edge.a), nodes(edge.b), edge);
+    return lines.map(([a, b]) => new C.GeometryInstance({
+      geometry: new C.PolylineGeometry({
+        positions: [world(a), world(b)],
+        width: lines.length === 2 ? 1.3 : 1,
+        arcType: C.ArcType.NONE,
+        vertexFormat: C.PolylineColorAppearance.VERTEX_FORMAT,
+      }),
+      attributes: {
+        color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(
+          levels[edge.level]?.color ?? "#77948b",
+        ).withAlpha(opacity)),
+      },
+    }));
+  });
   return scene.primitives.add(new C.Primitive({
     geometryInstances,
     appearance: new C.PolylineColorAppearance({ translucent: true }),

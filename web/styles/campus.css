@@ -720,3 +720,44 @@ h3 {
     animation: none;
   }
 }
+
+.fleet-controls, #fleet-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.fleet-controls label { font-size: 11px; color: #496856; }
+.fleet-controls select, #fleet-list button {
+  width: 100%;
+  background: #fafcf9;
+  color: #24563e;
+  border: 1px solid #dce7de;
+  border-radius: 8px;
+  padding: 9px 4px;
+  font-size: 11px;
+}
+.fleet-controls select { margin-top: 5px; }
+#fleet-list button { display: grid; gap: 4px; text-align: left; padding: 8px; }
+#fleet-list button[aria-pressed=true] { background: #215641; color: white; }
+#fleet-list strong { border-left: 4px solid var(--tier); padding-left: 5px; }
+#fleet-list span { font-size: 10px; }
+#fleet-summary { margin: 9px 0; }
+
+#parallel-moments:not(:empty) {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  gap: 4px;
+}
+#parallel-moments button {
+  border-radius: 14px;
+  padding: 7px 8px;
+  color: #20513e;
+  background: #ecf5ef;
+  border: 1px solid #c2ddcb;
+  white-space: nowrap;
+}
+#parallel-moments button:hover { background: #d7ecdf; }
