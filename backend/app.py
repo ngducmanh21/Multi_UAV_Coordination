@@ -90,6 +90,13 @@ class CreateRun(BaseModel):
 
 class OpenShift(BaseModel):
     switch_from: uuid.UUID | None = None
+    service_time_s: int | None = Field(default=None, ge=2, le=60)
+    rolling_horizon_s: int | None = Field(default=None, ge=3, le=60)
+
+
+class ResetShift(BaseModel):
+    service_time_s: int | None = Field(default=None, ge=2, le=60)
+    rolling_horizon_s: int | None = Field(default=None, ge=3, le=60)
 
 
 class SubmitOrders(BaseModel):
@@ -329,15 +336,44 @@ def validate_recovery(env, data):
             raise ValueError("Non-finite recovered vehicle")
         if sum(o["mass_kg"] for o in v["cargo"]) > v["capacity_kg"] + 1e-8:
             raise ValueError("Recovered overload")
-        if v.get("collection"):
-            ident = v["collection"]
+        route_stops = v.get("route_stops")
+        if route_stops:
             if not isinstance(env, HubWorkflowEnv):
-                raise ValueError("Pickup on unsupported workflow")
-            order, flow = env._order(ident)
-            if (ident in collections or order["state"] != "pending" or v["cargo"]
-                    or v["target"] != flow["pickup_node"] or flow["phase"] not in ("to_pickup", "pickup")):
-                raise ValueError("Recovered pickup mismatch")
-            collections.add(ident)
+                raise ValueError("PDPTW stops on unsupported workflow")
+            if v["target"] != route_stops[0]["node"]:
+                raise ValueError("Recovered stop target mismatch")
+            seen_pickups = {}
+            seen_deliveries = set()
+            for idx, st in enumerate(route_stops):
+                ident = st["order_id"]
+                order, flow = env._order(ident)
+                if st["kind"] == "pickup":
+                    if ident in collections or ident in seen_pickups or order["state"] != "pending" or flow["phase"] not in ("to_pickup", "pickup"):
+                        raise ValueError("Recovered pickup stop mismatch")
+                    collections.add(ident)
+                    seen_pickups[ident] = idx
+                elif st["kind"] == "delivery":
+                    if ident in seen_pickups and idx <= seen_pickups[ident]:
+                        raise ValueError("Recovered precedence mismatch")
+                    seen_deliveries.add(ident)
+                else:
+                    raise ValueError("Unknown stop kind")
+            if set(seen_pickups) - seen_deliveries:
+                raise ValueError("Recovered pickup missing delivery stop")
+            for o in v["cargo"]:
+                if o["order_id"] not in seen_deliveries:
+                    raise ValueError("Recovered onboard parcel missing delivery stop")
+        else:
+            batch = v.get("collection_batch") or ([v["collection"]] if v.get("collection") else [])
+            if batch:
+                if not isinstance(env, HubWorkflowEnv):
+                    raise ValueError("Pickup on unsupported workflow")
+                for ident in batch:
+                    order, flow = env._order(ident)
+                    if (ident in collections or order["state"] != "pending" or v["cargo"]
+                            or v["target"] != flow["pickup_node"] or flow["phase"] not in ("to_pickup", "pickup")):
+                        raise ValueError("Recovered pickup mismatch")
+                    collections.add(ident)
         for o in v["cargo"]:
             if o["assigned_uav"] != v["uav_id"] or o["state"] != "onboard":
                 raise ValueError("Recovered cargo ownership mismatch")
@@ -721,7 +757,12 @@ async def open_operations(request: OpenShift):
         prev = session
         if prev and isinstance(prev["env"], HubWorkflowEnv) and prev["env"].has_pending_receipt():
             raise HTTPException(409, "Ghi đủ biên nhận trong Missions trước khi mở ca mới.")
-        config = await asyncio.to_thread(campus_hub_scenario)
+        kwargs = {}
+        if request.service_time_s is not None:
+            kwargs["service_time_s"] = request.service_time_s
+        if request.rolling_horizon_s is not None:
+            kwargs["rolling_horizon_s"] = request.rolling_horizon_s
+        config = await asyncio.to_thread(campus_hub_scenario, **kwargs)
         prior_workflow = prev["env"].workflow if prev and isinstance(prev["env"], HubWorkflowEnv) else None
         env = HubWorkflowEnv(config, previous=prior_workflow)
         session = dict(
@@ -734,6 +775,43 @@ async def open_operations(request: OpenShift):
         except Exception as error:
             session = prev
             raise HTTPException(503, "Không lưu được ca điều phối.") from error
+        return operation_status(include_pads=True)
+
+
+@app.post("/api/operations/reset", dependencies=[Depends(operations_auth)])
+async def reset_operations(request: ResetShift | None = None):
+    global session
+    async with lock:
+        from core.online.campus import campus_hub_scenario
+
+        prev = session
+        prev_incident_pause = False
+        kwargs = {}
+        if request and request.service_time_s is not None:
+            kwargs["service_time_s"] = request.service_time_s
+        if request and request.rolling_horizon_s is not None:
+            kwargs["rolling_horizon_s"] = request.rolling_horizon_s
+        config = await asyncio.to_thread(campus_hub_scenario, **kwargs)
+        env = HubWorkflowEnv(config, previous=None)
+        env._event("shift_reset", "Đã reset backend và mở ca điều phối mới từ t=0 s", severity="info")
+        if prev and isinstance(prev, dict):
+            prev_incident_pause = bool(prev.get("incident_pause", False))
+        session = dict(
+            id=str(uuid.uuid4()),
+            env=env,
+            model=None,
+            control="running",
+            incident_pause=False,
+            policy_info={"name": "heuristic", "checkpoint_sha256": None},
+            metadata={"operation": True, "engine_version": ENGINE_VERSION, "code_revision": CODE_REVISION},
+        )
+        try:
+            await asyncio.to_thread(save)
+        except Exception as error:
+            session = prev
+            if prev and isinstance(prev, dict) and prev_incident_pause:
+                session["incident_pause"] = True
+            raise HTTPException(503, "Không lưu được ca điều phối mới sau khi reset.") from error
         return operation_status(include_pads=True)
 
 

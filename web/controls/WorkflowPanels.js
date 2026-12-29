@@ -195,7 +195,7 @@ export function bindIncidents(config, command) {
       box.append(element("strong", `#${i.id} · ${incidentNames[i.kind]}${i.uav_id ? " · " + i.uav_id : ""}`));
       box.append(element("p", i.resolved_at == null ? "Đang xử lý" : `Đã đóng t=${i.resolved_at}s`));
       if (i.edge) box.append(element("p", i.edge.join(" → ")));
-      box.append(actionButton(i.kind === "battery" ? "Cho phép sạc" : "Đánh dấu đã xử lý",
+      box.append(actionButton(i.kind === "battery" ? "Cho phép đổi / sạc pin" : "Đánh dấu đã xử lý",
         () => command({action:"resolve", incident_id:i.id}), writable));
       return box;
     }) : [element("p", "Chưa có sự cố đang mở.", "monitor-muted")]));

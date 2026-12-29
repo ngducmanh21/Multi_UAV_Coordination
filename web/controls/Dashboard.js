@@ -89,7 +89,7 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
     const metrics = liveMetrics(run.online);
     $("stat-airborne").textContent = metrics.airborne;
     $("stat-parked").textContent = metrics.aircraft - metrics.airborne;
-    $("stat-charging").textContent = metrics.charging;
+    $("stat-charging").textContent = metrics.swapping + metrics.charging;
     $("stat-alerts").textContent = metrics.alerts;
     $("stat-alerts").closest("a").dataset.tone = metrics.alerts ? "warning" : "";
     let count = 0;
@@ -103,15 +103,17 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
       row.setAttribute("aria-pressed", String(active));
       note.textContent = order ? `${id} · ${showPad(order.goal)}` : `Ô ${showPad(v.home)}`;
       status.textContent = vehicleStatus(v, snapshot.workflow);
-      status.classList.toggle("idle", !v.target && !v.charging);
+      status.classList.toggle("idle", !v.target && !v.charging && !v.swapping);
+      status.classList.toggle("swapping", Boolean(v.swapping));
       row.dataset.alert = String(Boolean(alert));
       battery.textContent = percent(batteryPercent(v));
       const entity = entities.get(v.uav_id);
-      entity.label.show = active || matching && (airborne || Boolean(alert));
-      entity.label.text = alert ? `${v.uav_id} !` : v.uav_id;
+      entity.label.show = active || matching && (airborne || Boolean(alert) || Boolean(v.swapping));
+      entity.label.text = alert ? `${v.uav_id} !` : v.swapping ? `${v.uav_id} ⚡` : v.uav_id;
       const critical = alert?.kind === "separation" || alert?.severity === "error";
-      entity.label.backgroundColor = C.Color.fromCssColorString(critical ? "#8e3036" : alert ? "#7c481e" : "#132e49")
-        .withAlpha(active ? 1 : 0.88);
+      entity.label.backgroundColor = C.Color.fromCssColorString(
+        critical ? "#8e3036" : alert ? "#7c481e" : v.swapping ? "#0f6853" : "#132e49",
+      ).withAlpha(active ? 1 : 0.88);
       entity.point.color = alert ? C.Color.fromCssColorString(critical ? "#f77b78" : "#ffc078") : color;
       entity.point.pixelSize = active ? 15 : airborne || alert ? 10 : 7;
       entity.point.outlineColor = active ? C.Color.WHITE : C.Color.fromCssColorString("#132e49");
@@ -134,7 +136,9 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
     $("map-uav-eta").textContent = Number.isFinite(eta)
       ? eta < snapshot.sim_time ? "Đã qua ETA" : `Còn ${eta - snapshot.sim_time} s` : "—";
     $("map-uav-load").textContent = `${load.toFixed(2)} / ${unit(v.capacity_kg, "kg", 0)}`;
-    $("map-uav-energy").textContent = `${percent(batteryPercent(v))} · ${unit(v.energy_wh, "Wh", 2)}`;
+    $("map-uav-energy").textContent = v.swapping
+      ? `Đổi pin tại ${v.swap_station_id ?? "trạm"} (còn ${v.swap_remaining ?? 0} s) · ${percent(batteryPercent(v))}`
+      : `${percent(batteryPercent(v))} · ${unit(v.energy_wh, "Wh", 2)}`;
     $("map-uav-altitude").textContent = unit(v.position[2], "m");
     $("map-uav-speed").textContent = unit(packet?.speed_mps, "m/s");
     $("map-flight-progress").hidden = phase < 0;
@@ -177,6 +181,15 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
     else camera.follow(entities.get(selected));
   };
   $("fit-workflow-route").onclick = () => { expanded(false); camera.fit(layers.routePoints()); };
+  const fitAllRoutes = $("fit-all-routes");
+  if (fitAllRoutes) {
+    fitAllRoutes.onclick = () => {
+      expanded(false);
+      layers.showAllRoutes();
+      const points = layers.allRoutePoints();
+      if (points.length) camera.fit(points);
+    };
+  }
   const revealMap = () => {
     if (compact.matches) document.querySelector(".map-stage").scrollIntoView({block:"nearest"});
   };
@@ -228,6 +241,10 @@ export function bindDashboard(C, viewer, run, uavs, camera, layers) {
   }
   return {
     showRoute, focusEdge,
+    focusNode(nodeId) {
+      camera.focusNode(nodeId, run.scenario.nodes);
+      revealMap();
+    },
     focusAircraft(ids) {
       const chosen = ids.filter(id => entities.has(id));
       if (!chosen.length) return;

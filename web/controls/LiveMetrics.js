@@ -29,8 +29,13 @@ export function bindMetricsHud(data) {
       [fraction(m.delivered, m.total), `${m.flyingOrders} đang bay · ${m.queued} chờ`],
       [rate(m.onTime), "Trong số đơn đã giao", onTimeTone(m.onTime)],
       [separation(m), `${m.violations} bước vi phạm`, m.violations ? "critical" : ""],
-      [fraction(m.airborne, m.aircraft) + " đang bay", `Pin TB ${percent(m.averageBattery)} · ${m.charging} sạc`],
-      [unit(m.energy, "Wh", 2), `Chờ ${m.wait} s · Shield ${rate(m.shield, 2)}`],
+      [fraction(m.airborne, m.aircraft) + " đang bay",
+        `Pin TB ${percent(m.averageBattery)} · ${m.swapping ? `${m.swapping} đổi pin` : `${m.charging} sạc`}`],
+      [unit(m.energy, "Wh", 2),
+        m.stationTotalPacks
+          ? `Trạm ${m.stationReadyPacks}/${m.stationTotalPacks} pin sẵn · ${m.stationSwaps} lượt đổi`
+          : `Chờ ${m.wait} s · Shield ${rate(m.shield, 2)}`,
+        m.stationTotalPacks && m.stationReadyPacks < Math.ceil(m.stationTotalPacks * 0.5) ? "warning" : ""],
       [`${m.incidents} sự cố · ${m.closed} đoạn đóng`, m.alerts ? `${m.alerts} cảnh báo · Mở System` : "Mở System ↗",
         m.incidents || m.closed ? "warning" : ""],
     ];
@@ -65,6 +70,8 @@ const groups = [
   ["Năng lượng & đội bay", [
     ["Pin thấp nhất", m => percent(m.minimumBattery)],
     ["Tổng năng lượng", m => unit(m.energy, "Wh", 2)],
+    ["Pin sẵn tại trạm", m => m.stationTotalPacks ? `${m.stationReadyPacks}/${m.stationTotalPacks}` : "—"],
+    ["Lượt đổi pin", m => m.stationSwaps],
     ["Đoạn hành lang đóng", m => m.closed],
   ]],
 ];
@@ -103,6 +110,9 @@ export const systemMetricGroups = [
     ["Bước vi phạm", m => m.violations, null, m => m.violations ? "critical" : "good"],
     ["Can thiệp Shield", m => rate(m.shield, 2)],
     ["Năng lượng & chờ", m => unit(m.energy, "Wh", 2), m => `Chờ cộng dồn ${m.wait} s`],
+    ["Trạm đổi pin", m => m.stationTotalPacks ? `${m.stationReadyPacks}/${m.stationTotalPacks} sẵn` : "—",
+      m => `${m.stationSwaps} lượt đổi · ${m.swapping} UAV đang đổi`,
+      m => m.stationTotalPacks && m.stationReadyPacks < Math.ceil(m.stationTotalPacks * 0.5) ? "warning" : "good"],
     ["Tính lại tuyến do hành lang", m => `${m.replan} lần`, m => `Kế hoạch #${m.plan} · TB ${replanDelay(m)}`],
   ]],
 ];

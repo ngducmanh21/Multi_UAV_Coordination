@@ -98,6 +98,9 @@ class WorkflowEnv(CorridorEnv):
         return (o for o in self.orders if o["state"] == "pending"
                 and self.workflow["orders"][o["order_id"]]["phase"] in ("queued", "approval"))
 
+    def _select_batch(self, order, v, route, remaining):
+        return [order], route
+
     def dispatch_pending(self):
         """Reserve each approved itinerary before evaluating the next order."""
         flows = self.workflow["orders"]
@@ -106,7 +109,10 @@ class WorkflowEnv(CorridorEnv):
             o["deadline_s"], o["release_time_s"],
         ))
         dispatched = []
-        for order in ranked:
+        claimed = set()
+        for index, order in enumerate(ranked):
+            if order["order_id"] in claimed:
+                continue
             record = flows[order["order_id"]]
             if order["deadline_s"] <= self.time:
                 record["plan"] = None
@@ -131,8 +137,12 @@ class WorkflowEnv(CorridorEnv):
                 item[1]["deliveries"][order["order_id"]],
                 item[1]["energy_wh"], self._distance(item[1]), item[0]["uav_id"],
             ))
-            self._commit_dispatch(order, record, v, route)
-            dispatched.append(order["order_id"])
+            remaining = [o for o in ranked[index + 1:] if o["order_id"] not in claimed and o["deadline_s"] > self.time]
+            batch, batch_route = self._select_batch(order, v, route, remaining)
+            self._commit_dispatch(batch, flows, v, batch_route)
+            for item in batch:
+                claimed.add(item["order_id"])
+                dispatched.append(item["order_id"])
         return dispatched
 
     def _order(self, order_id):

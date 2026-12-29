@@ -14,7 +14,7 @@ export function shiftLabel(info) {
   if (info.control_state === "paused") return info.paused_by_incident ? "Đang giữ vì sự cố" : "Tạm dừng";
   if (info.control_state === "stopped") return "Đã đóng ca";
   if (info.control_state === "ended") return info.status === "failed" ? "Ca lỗi" : "Hết ca";
-  if (info.charging) return "Đang sạc tại hub";
+  if (info.charging) return "Đang đổi / sạc pin";
   return info.waiting ? "Chờ đơn" : "Đang điều phối";
 }
 

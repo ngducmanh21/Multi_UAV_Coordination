@@ -442,13 +442,26 @@ class CorridorEnv:
             self._dispatch()
         return self.observe()
 
+    def _action_speed(self, v, action):
+        base = v["speed_mps"] * v["slow"]
+        if not action or v["edge"]:
+            return base
+        plan = self.reservations.get(v["uav_id"])
+        planned = plan.get("speeds", {}).get(str(self.time)) if plan else None
+        if planned is not None and 0 < planned <= base + 1e-9:
+            return float(planned)
+        return base
+
+    def _step_power(self, v, moving, dz=0.0):
+        return self.power(v, moving)
+
     def masks(self):
         masks = []
         for v in self.vehicles:
             mask = [True] + [False] * (self.action_size-1)
             if not v["edge"] and not v["service"] and v["target"] is not None:
                 for slot, nxt in enumerate(self.adj[v["node"]], 1):
-                    speed = v["speed_mps"] * v["slow"]
+                    speed = self._action_speed(v, slot)
                     duration = self.travel_ticks(self.distance(v["node"], nxt), speed)
                     remaining = dict(
                         v,
@@ -593,7 +606,7 @@ class CorridorEnv:
         elif action:
             end = self.nodes[self.adj[v["node"]][action - 1]]
             remaining = self.distance(v["node"], self.adj[v["node"]][action - 1]) / (
-                v["speed_mps"] * v["slow"]
+                self._action_speed(v, action)
             )
         else:
             return [(0, horizon, v["position"], v["position"], "waiting")]
@@ -689,16 +702,22 @@ class CorridorEnv:
             before = math.dist(v["position"], target)
             if action and not v["edge"]:
                 nxt = self.adj[v["node"]][action - 1]
+                speed = self._action_speed(v, action)
                 v["edge"] = {
                     "to": nxt,
-                    "speed_mps": v["speed_mps"] * v["slow"],
-                    "remaining": self.distance(v["node"], nxt)
-                    / (v["speed_mps"] * v["slow"]),
+                    "speed_mps": speed,
+                    "remaining": self.distance(v["node"], nxt) / speed,
                 }
             moving = v["edge"] is not None
             docked = not moving and not v["service"] and v["node"] == v["home"]
+            dz = 0.0
+            if moving:
+                edge = v["edge"]
+                end = self.nodes[edge["to"]]
+                fraction = min(1, 1 / edge["remaining"])
+                dz = (end[2] - v["position"][2]) * fraction
             cost = (
-                self.power(v, moving) / 3600
+                self._step_power(v, moving, dz) / 3600
                 if not docked and (moving or v["service"] or v["target"])
                 else 0
             )

@@ -127,11 +127,42 @@ export function bindDispatchWorkspace(connection) {
   }
   $("order-file").onchange = clearPreview;
 
+  const resetButton = $("reset-backend");
+  const menuResetButton = $("menu-reset-backend");
+  const resetDialog = $("reset-confirm");
+
   const accepting = () => connected && isActiveShift(info);
   function renderButtons() {
     for (const button of dialog.querySelectorAll("[data-write]")) button.disabled = !accepting() || submitting;
     $("get-template").disabled = !connected || submitting;
     $("quick-order").disabled = !accepting();
+    if (resetButton) resetButton.disabled = !connected || submitting;
+    if (menuResetButton) menuResetButton.disabled = !connected || submitting;
+  }
+
+  function openResetConfirm() {
+    $("session-selector").open = false;
+    if (!connected || submitting || !resetDialog) return;
+    resetDialog.returnValue = "";
+    resetDialog.showModal();
+  }
+  if (resetButton) resetButton.onclick = openResetConfirm;
+  if (menuResetButton) menuResetButton.onclick = openResetConfirm;
+  if (resetDialog) {
+    resetDialog.onclose = async () => {
+      if (resetDialog.returnValue !== "reset" || !connected || submitting) return;
+      submitting = true;
+      renderButtons();
+      $("dispatch-state").textContent = "Đang reset backend…";
+      try {
+        await request("/api/operations/reset", {method: "POST", body: {}});
+        location.reload();
+      } catch (error) {
+        $("dispatch-state").textContent = connectionError(error);
+        submitting = false;
+        renderButtons();
+      }
+    };
   }
 
   async function withFeedback(target, action) {

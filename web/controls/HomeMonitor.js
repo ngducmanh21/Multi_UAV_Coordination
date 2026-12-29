@@ -16,6 +16,7 @@ const eventLabels = {
   conflict_cleared:"Đã hết cảnh báo", delivered:"Đã giao hàng",
   service_restored:"Đã khôi phục ca ở trạng thái tạm dừng",
   incident_opened:"Đã mở sự cố mô phỏng", incident_resolved:"Đã xử lý sự cố",
+  battery_swap_started:"Bắt đầu đổi pin tại trạm", battery_swapped:"Đã đổi pin tại trạm",
 };
 
 function node(tag, text, className) {
@@ -35,7 +36,20 @@ const edgeOf = item => edgeLabel(item) ? item : null;
 export function bindHomeMonitor(run, dashboard) {
   const filters = [...document.querySelectorAll("[data-event-filter]")];
   const note = $("home-log-note");
-  let filter = "all", seenCursor, alertsStamp, lastConnected;
+  const alertsSection = $("home-alerts");
+  const alertList = $("home-alert-list");
+  const alertsToggle = $("toggle-home-alerts");
+  let filter = "all", seenCursor, alertsStamp, lastConnected, alertsCollapsed = false;
+
+  if (alertsToggle && alertsSection && alertList) {
+    alertsToggle.onclick = () => {
+      alertsCollapsed = !alertsCollapsed;
+      alertsSection.classList.toggle("is-collapsed", alertsCollapsed);
+      alertList.hidden = alertsCollapsed;
+      alertsToggle.setAttribute("aria-expanded", String(!alertsCollapsed));
+      alertsToggle.textContent = alertsCollapsed ? "Mở" : "Thu gọn";
+    };
+  }
 
   function card({title, subject, detail, tone, action, runAction}) {
     const article = node("article", null, `home-alert ${tone}`);
@@ -43,8 +57,8 @@ export function bindHomeMonitor(run, dashboard) {
     heading.innerHTML = icon(tone === "route" ? "reset" : "bell");
     heading.append(document.createTextNode(title));
     article.append(heading);
-    if (subject) article.append(node("p", subject, "home-alert-subject"));
-    if (detail) article.append(node("p", detail));
+    const bodyText = [subject, detail].filter(Boolean).join(" · ");
+    if (bodyText) article.append(node("p", bodyText));
     if (action) {
       const button = node("button", null, "home-event-action");
       button.type = "button";
@@ -63,7 +77,8 @@ export function bindHomeMonitor(run, dashboard) {
       (priority[a.kind] ?? 99) - (priority[b.kind] ?? 99));
     const blocked = (snapshot.workflow?.incidents ?? [])
       .filter(incident => incident.kind === "obstacle" && incident.hold && incident.resolved_at == null);
-    const recent = (events ?? []).filter(event => snapshot.sim_time - event.time_s <= 120);
+    const totalIssues = alerts.length + blocked.length;
+    const recent = !totalIssues ? (events ?? []).filter(event => snapshot.sim_time - event.time_s <= 30) : [];
     const latestReplan = recent.findLast(event => event.event_type === "mission_replanned");
     const triggeringEdge = latestReplan && recent.slice(0, recent.lastIndexOf(latestReplan))
       .findLast(event => ["close_edge","open_edge"].includes(event.event_type) &&
@@ -71,19 +86,20 @@ export function bindHomeMonitor(run, dashboard) {
     const mark = alerts.find(alert => ["separation","shield","near"].includes(alert.kind));
     dashboard.markRisk(mark);
     const status = $("home-alert-status");
-    const label = connected ? `${alerts.length + blocked.length} đang mở` : "Dữ liệu cuối";
+    const label = !connected ? "Dữ liệu cuối" : totalIssues ? `${totalIssues} đang mở` : "Ổn định";
     if (status.textContent !== label) status.textContent = label;
-    status.dataset.tone = !connected || alerts.length + blocked.length ? "warning" : "good";
+    status.dataset.tone = !connected || totalIssues ? "warning" : "good";
 
-    const visible = alerts.slice(0, 1);
+    const incident = blocked[0];
+    const visible = incident ? alerts.slice(0, 1) : alerts.slice(0, 2);
     const signature = JSON.stringify([visible.map(a => [
       a.kind, a.message, a.uav_ids, a.predicted_m, a.measured_m, a.limit_m, a.wait_until_s,
-    ]), blocked.map(incident => incident.edge), latestReplan?.event_id, triggeringEdge?.event_id]);
+    ]), blocked.map(item => item.edge), latestReplan?.event_id, triggeringEdge?.event_id]);
     if (signature === alertsStamp) return;
     alertsStamp = signature;
     const result = visible.map(alert => {
       const ids = Array.isArray(alert.uav_ids) ? alert.uav_ids : [];
-      const distance = Number.isFinite(alert.measured_m) ? `Đo được ${meters(alert.measured_m)}`
+      const distance = Number.isFinite(alert.measured_m) ? `Đo ${meters(alert.measured_m)}`
         : Number.isFinite(alert.predicted_m) ? `Dự kiến ${meters(alert.predicted_m)}` : "";
       const threshold = distance && Number.isFinite(alert.limit_m) ? `Ngưỡng ${meters(alert.limit_m)}` : "";
       return card({
@@ -91,33 +107,32 @@ export function bindHomeMonitor(run, dashboard) {
         subject: ids.join(" ↔ "),
         detail: [distance, threshold].filter(Boolean).join(" · ") || alert.message,
         tone: alert.kind === "separation" ? "critical" : "warning",
-        action: ids.length ? "Định vị trên bản đồ" : "",
+        action: ids.length ? "Định vị" : "",
         runAction: () => dashboard.focusAircraft(ids),
       });
     });
-    const incident = blocked[0];
     if (incident) {
       result.unshift(card({
-        title:"Đang giữ ca vì đóng hành lang",
+        title:"Giữ ca do đóng hành lang",
         detail: edgeLabel(incident.edge) ? `Đoạn ${edgeLabel(incident.edge)}` : "",
         tone:"warning",
-        action: edgeLabel(incident.edge) ? "Xem đoạn đang đóng" : "",
+        action: edgeLabel(incident.edge) ? "Xem đoạn đóng" : "",
         runAction: () => dashboard.focusEdge(incident.edge),
       }));
     }
-    if (latestReplan) {
+    if (!result.length && latestReplan) {
       const edge = edgeOf(triggeringEdge?.payload?.edge);
       result.push(card({
         title:"Đã tự đổi tuyến",
         subject: [latestReplan.uav_id, latestReplan.order_id].filter(Boolean).join(" · "),
         detail: edge ? `${eventLabels[triggeringEdge.event_type]} ${edgeLabel(edge)}` : latestReplan.message,
         tone:"route",
-        action: latestReplan.order_id ? "Xem tuyến mới" : "",
+        action: latestReplan.order_id ? "Xem tuyến" : "",
         runAction: () => dashboard.showRoute(latestReplan.order_id, edge),
       }));
     }
-    $("home-alert-list").replaceChildren(...(result.length ? result
-      : [node("p", "Chưa có cảnh báo đang mở.", "home-empty")]));
+    alertList.replaceChildren(...(result.length ? result
+      : [node("p", "Không có cảnh báo đang mở.", "home-empty")]));
   }
 
   function renderLogs() {

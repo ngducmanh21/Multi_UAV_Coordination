@@ -6,12 +6,24 @@ export function liveMetrics(data) {
   const fleet = snapshot.vehicles;
   const pads = new Set(data.config.campus.pads.map(p => p.node));
   const flying = fleet.filter(v => isAirborne(v, pads, data.config.nodes));
-  const flyingOrders = new Set(flying.flatMap(v => v.collection ? [v.collection]
-    : v.cargo.map(order => order.order_id)));
+  const flyingOrders = new Set(flying.flatMap(v => v.route_stops?.length
+    ? v.route_stops.map(s => s.order_id)
+    : v.collection_batch?.length ? v.collection_batch
+    : v.collection ? [v.collection] : v.cargo.map(order => order.order_id)));
   const batteries = fleet.map(batteryPercent).filter(Number.isFinite);
   const delivered = m.delivered;
   const deliveredOnTime = snapshot.orders.filter(order => order.state === "delivered" &&
     Number.isFinite(order.delivered_at) && order.delivered_at <= order.deadline_s).length;
+  const monStations = snapshot.monitor?.battery_stations;
+  const wfStations = Object.values(snapshot.workflow?.battery_stations ?? {});
+  const wfTotalPacks = wfStations.reduce((sum, st) => sum + (st.packs?.length ?? st.capacity ?? 0), 0);
+  const wfReadyPacks = wfStations.reduce(
+    (sum, st) => sum + (st.packs?.filter(p => p.ready || p.status === "ready").length ?? 0), 0);
+  const wfSwaps = wfStations.reduce((sum, st) => sum + (st.total_swaps ?? 0), 0);
+  const hasMonStations = Number.isFinite(monStations?.total_packs) && monStations.total_packs > 0;
+  const stationTotalPacks = hasMonStations ? monStations.total_packs : wfTotalPacks;
+  const stationReadyPacks = hasMonStations ? (monStations.ready_packs ?? 0) : wfReadyPacks;
+  const stationSwaps = hasMonStations ? (monStations.total_swaps ?? 0) : wfSwaps;
   return {
     total: m.total_orders, delivered, confirmed: business?.confirmed ?? delivered,
     queued: flows.length ? flows.filter(o => ["accepted", "checked", "approval", "queued"].includes(o.phase)).length
@@ -31,6 +43,10 @@ export function liveMetrics(data) {
     delay: m.replan_ms_mean, energy: m.energy_wh, wait: m.wait_s,
     aircraft: fleet.length, airborne: flying.length,
     charging: fleet.filter(v => v.charging).length,
+    swapping: fleet.filter(v => v.swapping).length,
+    stationReadyPacks,
+    stationTotalPacks,
+    stationSwaps,
     averageBattery: batteries.length ? batteries.reduce((total, battery) => total + battery, 0) / batteries.length : null,
     minimumBattery: batteries.length ? Math.min(...batteries) : null,
     closed: snapshot.closed_edges.length,
@@ -58,6 +74,7 @@ export function vehicleStatus(v, workflow) {
   const incidents = workflow?.incidents?.filter(i => i.resolved_at == null) ?? [];
   if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "offline")) return "Mất kết nối";
   if (incidents.some(i => i.uav_id === v.uav_id && i.kind === "battery")) return "Pin thấp";
+  if (v.swapping) return "Đổi pin";
   if (v.charging) return "Đang sạc";
   if (v.collection) return v.state === "pickup" ? "Đang lấy kiện" : "Đi lấy kiện";
   if (v.cargo.length) return "Đang giao";
@@ -66,7 +83,7 @@ export function vehicleStatus(v, workflow) {
 }
 
 export function vehicleOrder(snapshot, v) {
-  const id = v.collection ?? v.cargo[0]?.order_id;
+  const id = v.route_stops?.[0]?.order_id ?? v.collection ?? v.cargo[0]?.order_id;
   const order = snapshot.orders.find(o => o.order_id === id);
   const flow = snapshot.workflow?.orders?.[id];
   return {id, order, flow, load: v.cargo.reduce((total, o) => total + o.mass_kg, 0)};

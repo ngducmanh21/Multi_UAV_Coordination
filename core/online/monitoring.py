@@ -2,6 +2,8 @@
 
 import math
 
+from .battery_stations import battery_stations_summary
+
 
 def observe_conflicts(env, step, active):
     """Use shield decisions and measured continuous clearance as distinct signals."""
@@ -80,14 +82,20 @@ def monitor_snapshot(env):
         next_move = min((int(t) for t, action in plan["actions"].items()
                          if action and int(t) >= env.time), default=None) if plan else None
         orders = [o["order_id"] for o in v["cargo"]]
-        if v.get("collection"):
-            orders.append(v["collection"])
+        batch = v.get("collection_batch") or ([v["collection"]] if v.get("collection") else [])
+        for ident in batch:
+            if ident not in orders:
+                orders.append(ident)
+        stops = [
+            {"kind": st["kind"], "order_id": st["order_id"], "node": st["node"]}
+            for st in v.get("route_stops", [])
+        ]
         neighbor = min((other for other in env.vehicles if other is not v),
                        key=lambda other: math.dist(v["position"], other["position"]), default=None)
         fleet[uid] = dict(
             sample_s=last["time_s"], speed_mps=math.hypot(dx, dy), climb_mps=dz,
             heading_deg=math.degrees(math.atan2(dx, dy)) % 360 if math.hypot(dx, dy) > 1e-6 else None,
-            order_ids=orders, wait_s=v["hold_ticks"], next_move_s=next_move,
+            order_ids=orders, stops=stops, wait_s=v["hold_ticks"], next_move_s=next_move,
             plan_finish_s=plan["finish"] if plan else None,
             nearest_uav=neighbor["uav_id"] if neighbor else None,
             nearest_m=math.dist(v["position"], neighbor["position"]) if neighbor else None,
@@ -95,4 +103,6 @@ def monitor_snapshot(env):
             if env.can_charge(v) else None,
         )
     return dict(fleet=fleet, alerts=list(env.workflow.get("alerts", {}).values()),
-                separation_limit_m=env.config["separation_m"])
+                separation_limit_m=env.config["separation_m"],
+                dpdptw=env.workflow.get("dpdptw"),
+                battery_stations=battery_stations_summary(env))

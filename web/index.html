@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="styles/control-header.css" />
     <link rel="stylesheet" href="styles/operations.css" />
     <link rel="stylesheet" href="styles/live-map.css" />
+    <link rel="stylesheet" href="styles/schedule.css" />
+    <link rel="stylesheet" href="styles/battery-stations.css" />
   </head>
   <body class="live-dispatch">
     <header class="control-header">
@@ -29,6 +31,7 @@
           </summary>
           <div class="control-popover">
             <button id="reconnect" type="button">Kết nối lại</button>
+            <button id="menu-reset-backend" type="button" disabled>Reset backend</button>
             <button id="disconnect" type="button" disabled>Ngắt kết nối</button>
           </div>
         </details>
@@ -40,6 +43,9 @@
         <span><strong id="dispatch-state">Đang kết nối</strong><small id="live-time">0 s</small></span>
         <div class="dispatch-shortcuts">
           <button type="button" class="template-button" id="open-fleet" aria-controls="panel">Đội UAV</button>
+          <button type="button" class="schedule-shortcut" id="open-schedule">Lịch điều phối</button>
+          <button type="button" class="schedule-shortcut" id="open-stations">Trạm đổi pin</button>
+          <button type="button" class="reset-backend-btn" id="reset-backend" title="Xóa ca hiện tại và khởi tạo lại ca mới từ t=0 s">Reset backend</button>
           <button type="button" class="order-primary" id="quick-order">+ Tạo đơn</button>
         </div>
       </header>
@@ -52,7 +58,7 @@
           <div data-hud><span>Đúng hạn</span><strong></strong><small></small></div>
           <div data-hud><span>Khoảng cách nhỏ nhất</span><strong></strong><small></small></div>
           <div data-hud><span>Đội bay</span><strong></strong><small></small></div>
-          <div data-hud><span>Năng lượng</span><strong></strong><small></small></div>
+          <div data-hud><span>Năng lượng & Trạm pin</span><strong></strong><small></small></div>
           <a data-hud href="system.html#incidents"><span>Sự cố & hành lang</span><strong></strong><small></small></a>
         </div>
       </section>
@@ -73,6 +79,9 @@
               <select id="campus-area" aria-label="Xem khu vực 3D">
                 <option value="">Chọn khu vực</option>
               </select>
+              <button id="toggle-all-routes" type="button" class="map-route-btn" aria-pressed="true">Tuyến cả đội</button>
+              <button id="fit-all-routes" type="button" class="map-route-btn" title="Thu phóng để xem toàn bộ đường bay các UAV" disabled>Xem toàn bộ đường</button>
+              <button id="toggle-swap-stations" type="button" class="map-route-btn" aria-pressed="true" title="Hiện/ẩn các trạm đổi pin trên bản đồ 3D">Trạm pin</button>
               <a href="campus.html" class="airspace-link">Không phận 3D</a>
             </div>
             <div class="map-context">
@@ -91,22 +100,15 @@
                 <button id="mode-3d" type="button" class="active" aria-pressed="true">3D</button
                 ><button id="mode-2d" type="button" aria-label="Nhìn từ trên xuống" aria-pressed="false">2D</button>
               </div>
-              <button id="fullscreen" type="button" aria-label="Toàn màn hình">⛶</button>
+              <button id="fullscreen" type="button" aria-pressed="false" aria-label="Phóng to bản đồ 3D toàn màn hình" title="Phóng to bản đồ 3D toàn màn hình (Esc để thoát)"><span class="fullscreen-label">Full màn 3D</span></button>
             </div>
             <div class="legend">
               <span id="risk-legend" hidden></span>
-              <span id="route-legend" hidden>Tuyến đặt chỗ</span><span id="closure-legend" hidden></span>
+              <span id="route-legend" hidden>Tuyến đặt chỗ</span><span id="station-legend" hidden>Trạm đổi pin</span><span id="closure-legend" hidden></span>
             </div>
           </div>
         </section>
         <div class="live-inspector-rail">
-          <section id="home-alerts" class="home-alerts" aria-labelledby="home-alert-title">
-            <div class="live-section-bar">
-              <h2 id="home-alert-title">Cảnh báo</h2>
-              <span id="home-alert-status" role="status"></span>
-            </div>
-            <div id="home-alert-list"></div>
-          </section>
           <aside id="panel" aria-label="Đội UAV" hidden>
             <button
               id="panel-toggle"
@@ -161,7 +163,7 @@
                 <div id="summary" class="summary">
                   <div class="stat"><strong id="stat-airborne"></strong><small>Đang bay</small></div>
                   <div class="stat"><strong id="stat-parked"></strong><small>Trên bãi</small></div>
-                  <div class="stat"><strong id="stat-charging"></strong><small>Đang sạc</small></div>
+                  <div class="stat"><strong id="stat-charging"></strong><small>Đổi / sạc pin</small></div>
                   <a class="stat" href="#home-alerts"><strong id="stat-alerts"></strong><small>Cảnh báo</small></a>
                 </div>
               </div>
@@ -169,8 +171,20 @@
             </div>
           </aside>
           <button id="open-panel" hidden>Đội UAV</button>
+          <section id="home-alerts" class="home-alerts" aria-labelledby="home-alert-title">
+            <div class="live-section-bar">
+              <h2 id="home-alert-title">Cảnh báo</h2>
+              <div class="home-alerts-controls">
+                <span id="home-alert-status" role="status"></span>
+                <button id="toggle-home-alerts" class="home-alerts-toggle" type="button" aria-expanded="true" aria-controls="home-alert-list">Thu gọn</button>
+              </div>
+            </div>
+            <div id="home-alert-list"></div>
+          </section>
         </div>
       </div>
+      <section id="schedule-overview" class="schedule-overview" aria-labelledby="schedule-title" hidden></section>
+      <section id="battery-stations" class="battery-stations" aria-labelledby="battery-stations-title" hidden></section>
       <section id="home-log" class="home-log" aria-labelledby="home-log-title" hidden>
         <div class="live-section-bar">
           <h2 id="home-log-title">Nhật ký live</h2>
@@ -202,6 +216,16 @@
         </details>
       </section>
       <dialog id="workspace" aria-labelledby="workspace-title"></dialog>
+      <dialog id="reset-confirm" class="confirm-dialog" aria-labelledby="reset-confirm-title">
+        <form method="dialog">
+          <h2 id="reset-confirm-title">Reset backend?</h2>
+          <p>Hủy ca hiện tại, xóa toàn bộ đơn đang chạy, sự cố và mở ca mới sạch từ t=0 s (pin đội UAV và 11 trạm đổi pin về 100%).</p>
+          <div class="shift-controls">
+            <button type="submit" value="cancel">Quay lại</button>
+            <button type="submit" value="reset" class="danger-primary">Xác nhận reset</button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script type="module" src="app/bootstrap.js"
       data-cesium-src="../node_modules/cesium/Build/Cesium/Cesium.js"></script>

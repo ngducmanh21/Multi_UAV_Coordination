@@ -52,7 +52,7 @@ def campus_scenario(seed,uavs,orders,horizon,dispatcher):
         mass_kg=1.5,release_time_s=0,deadline_s=max(1,horizon-60)) for i in range(orders)])
 
 
-def campus_hub_scenario():
+def campus_hub_scenario(service_time_s=2, rolling_horizon_s=10, reserve_ratio=0.15):
     """One operational hub with separate stands on checked vertical approaches."""
     config = campus_scenario(1, 4, 0, 3600, "greedy")
     campus = config["campus"]
@@ -74,6 +74,7 @@ def campus_hub_scenario():
                            role="charge", position=position, surface_z=floor,
                            building_id=locker["building_id"], node=node))
         vehicle["home"] = node
+        vehicle["reserve_wh"] = round(vehicle["battery_wh"] * float(reserve_ratio), 3)
     if any(math.dist(a["position"], b["position"]) < config["separation_m"]
            for a in stands for b in [locker, *stands] if a is not b):
         raise ValueError("Hub stands are too close")
@@ -84,6 +85,72 @@ def campus_hub_scenario():
     campus["pads"] = [*campus["pads"], *stands]
     campus["operations_hub"] = {"locker_node": locker["node"], "stands": [p["node"] for p in stands],
                                 "approaches": approaches, "charge_wh_per_s": 0.05}
-    config.update(scenario_id="utc-campus-single-hub", nodes=nodes, edges=edges,
-                  action_size=max(degree.values()) + 1, learned_policy_supported=False)
+    station_capacities = {
+        "P-HUB": 8,
+        "P-A1": 4,
+        "P-LIBRARY": 4,
+        "P-MEDICAL": 4,
+        "P-ENERGY": 4,
+        "P-SPORTS": 3,
+        "P-B": 3,
+        "P-C": 3,
+        "P-DORM": 3,
+        "P-A8": 3,
+        "P-LOGISTICS": 3,
+    }
+    pad_by_code = {pad["code"]: pad for pad in campus["pads"]}
+    stations = []
+    for code, capacity in station_capacities.items():
+        pad = pad_by_code.get(code)
+        if not pad:
+            continue
+        is_hub = code == "P-HUB"
+        nodes_cov = [pad["node"], *(p["node"] for p in stands)] if is_hub else [pad["node"]]
+        stations.append({
+            "station_id": code,
+            "pad_code": code,
+            "name": pad["name"],
+            "role": "hub" if is_hub else "field",
+            "node": pad["node"],
+            "nodes": nodes_cov,
+            "capacity": capacity,
+        })
+    campus["battery_swap"] = {
+        "enabled": True,
+        "swap_time_s": 10,
+        "ready_ratio": 0.85,
+        "hub_trigger_ratio": 0.95,
+        "field_trigger_ratio": 0.65,
+        "min_gain_wh": 2.5,
+        "bay_charge_wh_per_s": 0.08,
+    }
+    campus["battery_stations"] = stations
+    campus["dpdptw"] = {
+        "enabled": True,
+        "rolling_horizon_s": int(rolling_horizon_s),
+        "upper_time_budget_s": 0.25,
+        "alns_time_budget_s": 0.15,
+        "alns_iterations": 12,
+        "total_time_budget_s": 1.2,
+        "max_orders_per_uav": 3,
+        "max_window_orders": 16,
+        "regret_k": 2,
+        "uav_empty_mass_kg": 4.0,
+        "hover_coeff_w": 2.4,
+        "climb_coeff_w": 18.0,
+        "descent_coeff_w": 6.0,
+        "reserve_ratio": float(reserve_ratio),
+        "speed_min_mps": 1.8,
+        "speed_max_mps": 3.0,
+        "speed_factors": [1.0, 0.8, 0.6],
+        "service_time_s": int(service_time_s),
+        "directional_tier_bias": True,
+    }
+    config.update(
+        scenario_id="utc-campus-single-hub",
+        nodes=nodes,
+        edges=edges,
+        action_size=max(degree.values()) + 1,
+        learned_policy_supported=False,
+    )
     return config

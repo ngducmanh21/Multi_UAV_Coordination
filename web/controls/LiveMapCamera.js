@@ -54,6 +54,12 @@ export function createLiveMapCamera(C, viewer, frame, layout) {
     if (!edge?.every(id => nodes[id])) return;
     fit(edge.map(id => frame.world(nodes[id])));
   }
+  function focusNode(nodeId, nodes) {
+    if (!nodeId || !nodes?.[nodeId]) return;
+    stop();
+    select.value = "";
+    view.focus(nodes[nodeId], compact.matches ? 148 : 164, -51);
+  }
 
   const buildings = [...layout.buildings].sort((a, b) => a.name.localeCompare(b.name, "vi"));
   for (const building of buildings) select.add(new Option(building.name, building.id));
@@ -92,5 +98,5 @@ export function createLiveMapCamera(C, viewer, frame, layout) {
     };
   }
   overview();
-  return {fit, follow, locate, stop, focusEdge, following: () => following?.id};
+  return {fit, follow, locate, stop, focusEdge, focusNode, following: () => following?.id};
 }

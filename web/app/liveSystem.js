@@ -1,6 +1,8 @@
 import { icon } from "../controls/icons.js";
 import { systemMetricGroups } from "../controls/LiveMetrics.js";
 import { alertMarkup, bindOperationsMonitor, logsMarkup, monitorMarkup } from "../controls/OperationsMonitor.js";
+import { bindScheduleOverview } from "../controls/ScheduleOverview.js";
+import { bindBatteryStationsPanel } from "../controls/BatteryStationsPanel.js";
 import { bindIncidents, incidentMarkup } from "../controls/WorkflowPanels.js";
 import { liveMetrics } from "../data/liveMetrics.js";
 import {
@@ -11,7 +13,13 @@ const $ = id => document.getElementById(id);
 const styles = document.createElement("link");
 styles.rel = "stylesheet";
 styles.href = "styles/operations.css";
-document.head.append(styles);
+const scheduleStyles = document.createElement("link");
+scheduleStyles.rel = "stylesheet";
+scheduleStyles.href = "styles/schedule.css";
+const stationStyles = document.createElement("link");
+stationStyles.rel = "stylesheet";
+stationStyles.href = "styles/battery-stations.css";
+document.head.append(styles, scheduleStyles, stationStyles);
 document.documentElement.lang = "vi";
 document.title = "System · UTC UAV Control";
 
@@ -64,6 +72,7 @@ page.innerHTML = `
         <button id="resume-shift" type="button">Tiếp tục</button>
         <button id="end-shift" type="button">Kết thúc ca</button>
         <button id="next-shift" type="button">Mở ca mới</button>
+        <button id="reset-backend" type="button" class="danger-button">Reset backend</button>
         <button id="shift-export" type="button">↓ Xuất báo cáo JSON</button>
       </div>
       <p id="system-result" class="workspace-feedback" role="status"></p>
@@ -72,6 +81,8 @@ page.innerHTML = `
     <p id="system-empty" class="monitor-card" hidden></p>
     <div id="shift-data" hidden>
       <div id="live-kpis" aria-label="Chỉ số trong ca"></div>
+      <section id="schedule-overview" class="schedule-overview monitor-card" aria-labelledby="schedule-title"></section>
+      <section id="battery-stations" class="battery-stations monitor-card" aria-labelledby="battery-stations-title"></section>
       <div class="system-columns">
         <div>${monitorMarkup}</div>
         <div>
@@ -93,6 +104,13 @@ page.innerHTML = `
       <h2 id="stop-confirm-title">Kết thúc ca?</h2>
       <p>Các đơn còn chờ sẽ được hủy. Bạn có thể xuất báo cáo sau khi đóng ca.</p>
       <div class="shift-controls"><button value="cancel">Quay lại</button><button value="stop" class="order-primary">Kết thúc ca</button></div>
+    </form>
+  </dialog>
+  <dialog id="reset-confirm" class="confirm-dialog" aria-labelledby="reset-confirm-title">
+    <form method="dialog">
+      <h2 id="reset-confirm-title">Reset backend?</h2>
+      <p>Hủy ca hiện tại, xóa toàn bộ đơn đang chạy, sự cố và mở ca mới sạch từ t=0 s (pin đội UAV và 11 trạm đổi pin về 100%).</p>
+      <div class="shift-controls"><button type="submit" value="cancel">Quay lại</button><button type="submit" value="reset" class="danger-primary">Xác nhận reset</button></div>
     </form>
   </dialog>`;
 
@@ -120,6 +138,11 @@ for (const [heading, metrics] of systemMetricGroups) {
 }
 
 let request, info, data, monitorRun, monitor, incidents, refresh;
+const scheduleOverview = bindScheduleOverview($("schedule-overview"), {
+  onFocusUav: () => $("fleet-view")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+  showRouteAction: false,
+});
+const stationsPanel = bindBatteryStationsPanel($("battery-stations"));
 let connected = false, pending = false;
 const writeable = () => connected && !pending && isActiveShift(info);
 const shiftPath = () => `/api/operations/${encodeURIComponent(info.run_id)}`;
@@ -133,6 +156,7 @@ function renderControls() {
     || Boolean(data?.snapshot.workflow?.incidents.some(i => i.hold && i.resolved_at == null));
   $("end-shift").disabled = locked || !active;
   $("next-shift").disabled = locked || active || (!info?.operation && info?.control_state === "running");
+  $("reset-backend").disabled = locked;
   $("shift-export").disabled = locked || !data;
 }
 
@@ -162,6 +186,8 @@ function renderDetails() {
   monitor.renderFleet(data.snapshot, writeable());
   monitor.renderAlerts(data.snapshot);
   monitor.renderLogs();
+  scheduleOverview.render(data.snapshot, data.config, data.events ?? [], connected);
+  stationsPanel.render(data.snapshot, data.config);
 }
 
 function receive(status, payload, changed = false, error) {
@@ -240,6 +266,19 @@ $("next-shift").onclick = () => action(async () => {
   });
   return "Đã mở ca mới.";
 });
+const resetDialog = $("reset-confirm");
+$("reset-backend").onclick = () => {
+  resetDialog.returnValue = "";
+  resetDialog.showModal();
+};
+resetDialog.onclose = () => {
+  if (resetDialog.returnValue !== "reset") return;
+  action(async () => {
+    info = await request("/api/operations/reset", {method: "POST", body: {}});
+    monitorRun = null;
+    return "Đã reset backend và mở ca mới từ t=0 s.";
+  });
+};
 $("shift-export").onclick = () => action(async () => {
   const expected = data.run_id;
   const current = await readShift(request, {run_id: expected});

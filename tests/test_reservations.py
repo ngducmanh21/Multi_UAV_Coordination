@@ -56,6 +56,30 @@ class ReservationTests(unittest.TestCase):
             if plan:
                 self.assertTrue(any(p[0] <= env.time <= p[1] for p in plan["segments"]))
 
+    def test_campus_reroutes_around_conflicted_corridor(self):
+        from core.online.campus import campus_hub_scenario
+
+        env = CorridorEnv(campus_hub_scenario())
+        v = env.vehicles[0]
+        pads = {p["code"]: p["node"] for p in env.config["campus"]["pads"]}
+        start, goal = pads["P-HUB"], pads["P-SPORTS"]
+        _, base_arrival = leg(env, v, start, goal, 0, [], service=2)
+        _, shortest = env.route(start, goal)
+        horizontal = [
+            (a, b) for a, b in zip(shortest, shortest[1:])
+            if abs(env.nodes[a][2] - env.nodes[b][2]) < 1e-7
+        ]
+        self.assertTrue(horizontal)
+        mid_a, mid_b = horizontal[len(horizontal) // 2]
+        blocker = [(0, base_arrival + 60, env.nodes[mid_a], env.nodes[mid_b], "waiting")]
+        path, arrival = leg(env, v, start, goal, 0, [blocker], service=2)
+        self.assertIsNotNone(path)
+        self.assertLess(arrival, base_arrival + 40)
+        taken_edges = {tuple(sorted((a, b))) for _, a, b, _ in path if a != b}
+        self.assertNotIn(tuple(sorted((mid_a, mid_b))), taken_edges)
+        segments = [seg for _, _, _, parts in path for seg in parts]
+        self.assertGreaterEqual(separation(segments, blocker), env.config["separation_m"] - 1e-7)
+
 
 if __name__ == "__main__":
     unittest.main()

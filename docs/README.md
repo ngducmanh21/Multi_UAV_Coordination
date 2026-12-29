@@ -29,6 +29,7 @@
 
 ## Đóng góp và bàn giao
 
+- [Báo cáo kỹ thuật tổng hợp](project/REPORT.md) ([bản Word A4](project/REPORT_Multi_UAV_Coordination.docx)) tổng kết bài toán, sơ đồ khối phương pháp, kết quả và hướng phát triển.
 - [Quy trình đóng góp](../CONTRIBUTING.md) và [stack kỹ thuật](development/TECH_STACK.md).
 - [Hướng dẫn phiên mới](../AGENTS.md), [quy tắc project](project/RULES.md) và [trạng thái bàn giao](project/SESSION_STATE.md).
 - [Lịch sử kỹ thuật](project/HISTORY.md) lưu các mốc triển khai, số đo và kiểm thử theo từng phiên bản.

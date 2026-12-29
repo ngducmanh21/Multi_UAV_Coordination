@@ -32,3 +32,67 @@ export function airspacePaths(edges, nodes, closedEdges = []) {
   }
   return paths;
 }
+
+export function fleetRoutePlans(snapshot) {
+  const workflowOrders = snapshot?.workflow?.orders ?? {};
+  const allFlows = Object.values(workflowOrders);
+  const routes = [];
+  (snapshot?.vehicles ?? []).forEach((v, colorIndex) => {
+    const candidates = [
+      ...(v.route_stops ?? []).map(s => s.order_id),
+      ...(v.collection_batch ?? []),
+      v.collection,
+      ...(v.cargo ?? []).map(c => c.order_id),
+    ].filter(Boolean);
+    let orderId = null;
+    let planId = "";
+    let edges = [];
+    for (const candidate of candidates) {
+      const plan = workflowOrders[candidate]?.plan;
+      if (plan?.edges?.length) {
+        orderId = candidate;
+        planId = plan.id ?? "";
+        edges = plan.edges;
+        break;
+      }
+    }
+    const returningOrMoving = Boolean(v.edge)
+      || Boolean(v.target && v.target !== v.node)
+      || Boolean(v.node && v.home && v.node !== v.home);
+    if (!edges.length && returningOrMoving) {
+      let bestFlow = null;
+      let bestScore = -Infinity;
+      for (const flow of allFlows) {
+        if (flow?.plan?.uav_id !== v.uav_id || !flow.plan.edges?.length) continue;
+        const score = flow.plan.updated_at ?? flow.plan.eta_s ?? 0;
+        if (score >= bestScore) {
+          bestScore = score;
+          bestFlow = flow;
+        }
+      }
+      if (bestFlow) {
+        const planEdges = bestFlow.plan.edges;
+        let idx = planEdges.findIndex(e => e[0] === v.node && (!v.edge?.to || e[1] === v.edge.to));
+        if (idx < 0) idx = planEdges.findIndex(e => e[0] === v.node);
+        if (idx >= 0) {
+          orderId = bestFlow.order_id ?? bestFlow.id ?? null;
+          planId = bestFlow.plan.id ?? "";
+          edges = planEdges.slice(idx);
+        }
+      }
+      if (!edges.length && v.edge?.to) {
+        edges = [[v.node, v.edge.to]];
+      }
+    }
+    if (edges.length) {
+      routes.push({
+        uavId: v.uav_id,
+        colorIndex,
+        orderId,
+        planId,
+        edges,
+      });
+    }
+  });
+  return routes;
+}

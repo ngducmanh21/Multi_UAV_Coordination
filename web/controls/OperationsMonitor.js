@@ -7,7 +7,7 @@ const pageSize = 30;
 
 export const monitorMarkup = `
   <section id="fleet-view" class="monitor-card" aria-labelledby="fleet-monitor-title">
-    <div class="live-section-heading"><div><h2 id="fleet-monitor-title">Đội UAV & hub sạc</h2>
+    <div class="live-section-heading"><div><h2 id="fleet-monitor-title">Đội UAV & trạm đổi pin</h2>
       <p>Chọn UAV để xem telemetry và nhiệm vụ.</p></div><span class="live-label">P-HUB</span></div>
     <div id="monitor-vehicles" class="monitor-vehicles"></div>
     <section class="live-telemetry" aria-labelledby="monitor-vehicle-name">
@@ -75,8 +75,8 @@ const groups = {safety:"An toàn", dispatch:"Điều phối", fleet:"Đội bay"
 const reusedEvents = new WeakMap();
 const category = ({event_type: kind}) => {
   if (/^(conflict_|incident_|route_review|external_event|deadlock|flight_failure)/.test(kind)) return "safety";
-  if (/^(order|mission|receipt|delivered)/.test(kind)) return "dispatch";
-  if (/^(charge|fleet)/.test(kind)) return "fleet";
+  if (/^(order|mission|receipt|delivered|speed_adjusted|reservation_feedback|dpdptw_)/.test(kind)) return "dispatch";
+  if (/^(charge|fleet|energy_feedback|battery_swap)/.test(kind)) return "fleet";
   return "system";
 };
 
@@ -176,7 +176,9 @@ export function bindOperationsMonitor(run, command) {
     setPairs($("monitor-telemetry"), [
       ["Pin", `${fixed(vehicle.energy_wh,2)} / ${fixed(vehicle.battery_wh,0)} Wh`],
       ["Dự trữ", metric(vehicle.reserve_wh, "Wh", 2)],
-      ["Sạc còn", metric(sample.charge_remaining_s, "s", 0)],
+      ["Đổi / sạc còn", vehicle.swapping
+        ? `${vehicle.swap_remaining ?? 0} s (${vehicle.swap_station_id ?? "trạm"})`
+        : metric(sample.charge_remaining_s, "s", 0)],
       ["Tốc độ ngang", metric(sample.speed_mps, "m/s")],
       ["Leo / hạ độ cao", metric(sample.climb_mps, "m/s")],
       ["Hướng", heading],
@@ -186,9 +188,13 @@ export function bindOperationsMonitor(run, command) {
     ]);
     const decision = snapshot.policy_decisions.find(entry => entry.uav_id === selected);
     const decisionReason = {action_mask:"Không đáp ứng điều kiện bay", joint_reservation:"Nhường vì khoảng cách dự kiến"};
+    const stopsText = vehicle.route_stops?.length
+      ? vehicle.route_stops.map(s => `${s.kind === "pickup" ? "Lấy" : "Giao"} ${location(s.node)} (${s.order_id})`).join(" → ")
+      : "—";
     setPairs($("monitor-route"), [
       ["Mã đơn", id ?? "—"],
       ["Lấy → giao", order ? `${location(flow?.pickup_node)} → ${location(order.goal)}` : "—"],
+      ["Chuỗi PDPTW", stopsText],
       ["Vị trí trên graph", vehicle.edge ? `${location(vehicle.node)} → ${location(vehicle.edge.to)}` : location(vehicle.node)],
       ["Đích hiện tại", location(vehicle.target)],
       ["Hạn giao", sim(order?.deadline_s)],

@@ -1,0 +1,343 @@
+.schedule-overview {
+  background: var(--surface, #fff);
+  border: 1px solid var(--divider, #dae4ef);
+  border-radius: 12px;
+  overflow: hidden;
+  color: #172b45;
+}
+.schedule-overview[hidden] { display: none; }
+.schedule-shortcut {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #c5d6e4;
+  border-radius: 8px;
+  background: #fff;
+  color: #154064;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schedule-shortcut:hover { background: #eef5fb; }
+
+.schedule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  background: #f6fafe;
+  border-bottom: 1px solid #e1ebf3;
+}
+.schedule-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.schedule-title-wrap h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  color: #16334e;
+}
+.schedule-meta {
+  font-size: 12px;
+  color: #536981;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.schedule-dpdptw-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e6f2fb;
+  color: #09538f;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-toggle {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #c9dae8;
+  border-radius: 7px;
+  background: #fff;
+  color: #1b3853;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schedule-toggle:hover { background: #edf4fa; }
+
+.schedule-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+.schedule-body[hidden] { display: none; }
+
+.schedule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.schedule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 33px;
+  padding: 5px 11px;
+  border: 1px solid #d2e0ec;
+  border-radius: 999px;
+  background: #f7fafd;
+  color: #365169;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schedule-chip strong {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e3edf5;
+  color: #183a56;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-chip[aria-pressed="true"] {
+  border-color: #0b64a8;
+  background: #0b64a8;
+  color: #fff;
+}
+.schedule-chip[aria-pressed="true"] strong {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.schedule-toolbar {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(140px, 180px) minmax(180px, 1fr);
+  gap: 8px;
+}
+.schedule-toolbar label {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #506980;
+}
+.schedule-toolbar select,
+.schedule-toolbar input {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #cad9e6;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b45;
+  font-size: 12px;
+}
+
+.schedule-lanes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+.schedule-lane {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid #dbe6f0;
+  border-radius: 9px;
+  background: #fafcfe;
+}
+.schedule-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.schedule-uav-btn,
+.schedule-uav-link {
+  padding: 2px 7px;
+  border: 1px solid #bfd3e4;
+  border-radius: 6px;
+  background: #eaf3fb;
+  color: #09528d;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.schedule-uav-btn:hover,
+.schedule-uav-link:hover { background: #d9eaf9; }
+.schedule-lane-status {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eaf0f6;
+  color: #2f4961;
+  font-size: 11px;
+  font-weight: 700;
+}
+.schedule-lane-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: #526b81;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-stops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+}
+.schedule-stop {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.schedule-stop.pickup { background: #e3f5f1; color: #096356; border: 1px solid #bde5dd; }
+.schedule-stop.delivery { background: #e7f1fd; color: #0b5697; border: 1px solid #c2daf8; }
+.schedule-stop-arrow { color: #7a91a6; font-size: 11px; font-weight: 700; }
+.schedule-lane-idle,
+.schedule-lane-foot {
+  font-size: 11px;
+  color: #5d7489;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid #dce6f0;
+  border-radius: 9px;
+  background: #fff;
+}
+.schedule-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.schedule-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+  text-align: left;
+  background: #f3f7fb;
+  border-bottom: 1px solid #d8e3ee;
+  color: #466078;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.schedule-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #ecf1f6;
+  vertical-align: top;
+}
+.schedule-table tbody tr:last-child td { border-bottom: 0; }
+.schedule-table tbody tr[data-tone="warning"] { background: #fffbf2; }
+.schedule-table tbody tr[data-tone="critical"] { background: #fff6f6; }
+
+.schedule-order-id { font-size: 12.5px; color: #14304b; }
+.schedule-route-text { font-weight: 700; color: #1f3c58; }
+.schedule-sub { display: inline-block; margin-top: 2px; font-size: 11px; color: #5b7287; font-variant-numeric: tabular-nums; }
+
+.schedule-progress {
+  width: 100%;
+  min-width: 110px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e7eef5;
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+.schedule-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #0b6db8;
+  transition: width 0.25s ease;
+}
+tr[data-tone="good"] .schedule-progress-fill { background: #0c855e; }
+tr[data-tone="warning"] .schedule-progress-fill { background: #c57a09; }
+tr[data-tone="critical"] .schedule-progress-fill { background: #c73236; }
+
+.schedule-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+.schedule-tag {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #eef4fa;
+  border: 1px solid #d1dfec;
+  color: #194b76;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.schedule-note {
+  display: block;
+  font-size: 11px;
+  color: #5b7287;
+  max-width: 240px;
+}
+.schedule-route-btn {
+  margin-top: 4px;
+  padding: 3px 8px;
+  border: 1px solid #bdd2e4;
+  border-radius: 6px;
+  background: #f4f9fd;
+  color: #0b5897;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schedule-route-btn:hover { background: #e4f0fa; }
+.schedule-empty {
+  margin: 0;
+  padding: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #5a7287;
+  background: #f8fbfd;
+  border-radius: 8px;
+}
+
+.schedule-overview .priority-tag,
+.schedule-overview .phase-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+}
+.schedule-overview .priority-tag.urgent { background: #fdecea; color: #b42318; }
+.schedule-overview .priority-tag.important { background: #fff3db; color: #9a5600; }
+.schedule-overview .priority-tag.normal { background: #edf2f7; color: #3f576d; }
+.schedule-overview .phase-tag { background: #e8f1fb; color: #0c5492; }
+.schedule-overview .phase-tag.queued,
+.schedule-overview .phase-tag.approval,
+.schedule-overview .phase-tag.accepted,
+.schedule-overview .phase-tag.checked { background: #eef2f6; color: #476078; }
+.schedule-overview .phase-tag.confirmed { background: #e3f5ee; color: #096f4d; }
+.schedule-overview .phase-tag.failed,
+.schedule-overview .phase-tag.expired,
+.schedule-overview .phase-tag.canceled { background: #fdecec; color: #a9282b; }
+
+@media (max-width: 820px) {
+  .schedule-toolbar { grid-template-columns: 1fr 1fr; }
+  .schedule-toolbar label:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .schedule-head, .schedule-body { padding-inline: 10px; }
+  .schedule-toolbar { grid-template-columns: 1fr; }
+}
