@@ -1,0 +1,68 @@
+[
+  {
+    "fleet_size": 4,
+    "algorithm": "current_pair_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 4,
+    "dispatch_ms_mean": 1355.0,
+    "dispatch_ms_max": 1515.4,
+    "conflicts_resolved": null,
+    "wh_per_assigned": null
+  },
+  {
+    "fleet_size": 4,
+    "algorithm": "scalable_corridor_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 12,
+    "dispatch_ms_mean": 566.8,
+    "dispatch_ms_max": 575.3,
+    "upper_ms_mean": 561.4,
+    "lower_ms_mean": 5.2,
+    "wh_per_assigned": 3.738,
+    "conflicts_resolved": 2
+  },
+  {
+    "fleet_size": 8,
+    "algorithm": "current_pair_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 1,
+    "dispatch_ms_mean": 539.5,
+    "dispatch_ms_max": 565.2,
+    "conflicts_resolved": null,
+    "wh_per_assigned": null
+  },
+  {
+    "fleet_size": 8,
+    "algorithm": "scalable_corridor_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 23,
+    "dispatch_ms_mean": 854.4,
+    "dispatch_ms_max": 873.0,
+    "upper_ms_mean": 845.6,
+    "lower_ms_mean": 8.5,
+    "wh_per_assigned": 3.374,
+    "conflicts_resolved": 6
+  },
+  {
+    "fleet_size": 16,
+    "algorithm": "current_pair_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 1,
+    "dispatch_ms_mean": 682.7,
+    "dispatch_ms_max": 726.2,
+    "conflicts_resolved": null,
+    "wh_per_assigned": null
+  },
+  {
+    "fleet_size": 16,
+    "algorithm": "scalable_corridor_alns",
+    "orders_in_batch": 48,
+    "assigned_mean": 33,
+    "dispatch_ms_mean": 1130.4,
+    "dispatch_ms_max": 1180.4,
+    "upper_ms_mean": 1117.6,
+    "lower_ms_mean": 12.5,
+    "wh_per_assigned": 3.157,
+    "conflicts_resolved": 10
+  }
+]

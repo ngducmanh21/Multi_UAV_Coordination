@@ -188,7 +188,22 @@ Nhóm 2 chuẩn hóa **05 mô hình/thuật toán** chạy trên cùng engine `H
 | `tabu_search` | 792,6 ± 125,8 | 463,4 ± 68,5 | 201,0 ± 43,8 | 3,750 ± 0,370 | **0** |
 | `ga` | 801,6 ± 142,0 | 471,8 ± 71,7 | 205,2 ± 52,3 | 3,790 ± 0,350 | **0** |
 
-*Ghi chú mở rộng quy mô:* lượt thử `8 UAV` trên ca dồn đặc `06_burst_30_a1` vượt quá 10 phút CPU chưa hoàn tất do nút thắt replanning đặt chỗ `O(|K|²)`, xác nhận thực nghiệm nhu cầu nâng cấp *incremental reservation*.
+*Ghi chú mở rộng quy mô (`4 → 8 → 16 UAV`, [`benchmark_scale_results.json`](benchmark_scale_results.json)):*
+
+![So sánh thuật toán hiện tại vs Scalable Corridor-ALNS](figures/fig12_scalability_4_8_16.png)
+
+Cài đặt thêm [`core/online/scalable_pdptw.py`](../../core/online/scalable_pdptw.py) kết hợp 3 ý tưởng từ các bài báo 2024–2026: **Time-Expanded Corridor Capacity Index** (`Yao et al., 2026`), **Top-4 Spatial Candidate-UAV Pruning** (`Mulumba et al., 2024; Meng et al., 2024`) và **Swap-Station-Aware Bonus** (`Chen et al., 2025`). Trên cùng bài toán **48 đơn `CAMPUS_CORE`** (`3` lần lặp/cấu hình):
+
+| Đội bay | Thuật toán | Đơn gán / chu kỳ | Dispatch TB (ms) | Tầng dưới (ms) | Wh / đơn | Xung đột giải quyết |
+| :---: | --- | :---: | :---: | :---: | :---: | :---: |
+| **4 UAV** | `current_pair_alns` | 4,0 / 48 | 1.355,0 | — | — | — |
+| **4 UAV** | **`scalable_corridor_alns`** | **12,0 / 48 (3,0×)** | **566,8 (−58,2%)** | **5,2** | 3,738 | 2 |
+| **8 UAV** | `current_pair_alns` | 1,0 / 48 | 539,5 | — | — | — |
+| **8 UAV** | **`scalable_corridor_alns`** | **23,0 / 48 (23×)** | 854,4 | **8,5** | 3,374 | 6 |
+| **16 UAV** | `current_pair_alns` | 1,0 / 48 | 682,7 | — | — | — |
+| **16 UAV** | **`scalable_corridor_alns`** | **33,0 / 48 (33×)** | 1.130,4 | **12,5** | **3,157 (−15,5%)** | 10 |
+
+- **Phát hiện quan trọng:** Tầng dưới `TimeExpandedCorridorIndex` tăng gần tuyến tính (`5,2 ms → 8,5 ms → 12,5 ms` khi đội bay tăng gấp 4 lần từ `4 → 16 UAV`), trong khi `Wh/đơn` giảm `15,5%` nhờ pruning chọn UAV gần nhất & ưu tiên trạm đổi pin sẵn sàng. *Lưu ý:* `bucket_s = 10 s` là bộ lọc lập lịch nhanh; khâu thực thi vẫn cần lớp kiểm chứng va chạm liên tục `≥ 6 m` của `reservations.py` để giữ an toàn tuyệt đối.
 
 ---
 
