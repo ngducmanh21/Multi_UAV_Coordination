@@ -1,8 +1,8 @@
 """Unit tests for Tabu Search and Genetic Algorithm upper-layer D-PDPTW solvers."""
 
+import importlib.util
 import unittest
 
-from backend.operations import check_orders
 from core.online.campus import campus_hub_scenario
 from core.online.hub_workflow import HubWorkflowEnv
 
@@ -19,6 +19,8 @@ def _sample_rows():
 
 
 def _run_solver(solver_name, ticks=120):
+    from backend.operations import check_orders
+
     cfg = campus_hub_scenario(rolling_horizon_s=10)
     cfg["horizon_s"] = 1800
     cfg["campus"]["dpdptw"]["upper_solver"] = solver_name
@@ -36,6 +38,7 @@ def _run_solver(solver_name, ticks=120):
     return env
 
 
+@unittest.skipUnless(importlib.util.find_spec("pydantic") is not None, "Online dependencies required")
 class TestUpperLayerMetaheuristics(unittest.TestCase):
     def test_solvers_preserve_coupling_precedence_and_separation(self):
         for solver in ("regret2", "alns", "tabu", "ga"):

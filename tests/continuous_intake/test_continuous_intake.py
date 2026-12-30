@@ -1,9 +1,9 @@
 """Automated unit tests for continuous random order intake and mid-flight urgent injection."""
 
+import importlib.util
 import random
 import unittest
 
-from backend.operations import check_orders, delivery_pads
 from core.online.campus import campus_hub_scenario
 from core.online.hub_workflow import HubWorkflowEnv
 from tests.continuous_intake.generator import (
@@ -22,6 +22,7 @@ from tests.continuous_intake.stream_random_orders import (
 )
 
 
+@unittest.skipUnless(importlib.util.find_spec("pydantic") is not None, "Online dependencies required")
 class ContinuousIntakeTests(unittest.TestCase):
     def test_priority_weights_make_urgent_rarest(self):
         rng = random.Random(2026)
@@ -38,6 +39,8 @@ class ContinuousIntakeTests(unittest.TestCase):
         self.assertLess(counts["urgent"], 280)
 
     def test_generated_orders_pass_backend_validation(self):
+        from backend.operations import check_orders, delivery_pads
+
         env = HubWorkflowEnv(campus_hub_scenario())
         pad_codes = tuple(p["code"] for p in delivery_pads(env))
         rng = random.Random(77)

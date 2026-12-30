@@ -1,3 +1,4 @@
+import importlib.util
 import unittest
 
 from core.online.campus import campus_hub_scenario
@@ -8,6 +9,11 @@ from core.online.pdptw import (
     pdptw_power_w,
 )
 from core.online.reservations import itinerary_stops
+
+_require_online = unittest.skipUnless(
+    importlib.util.find_spec("pydantic") is not None,
+    "Online dependencies required",
+)
 
 
 class DpdptwTests(unittest.TestCase):
@@ -62,6 +68,7 @@ class DpdptwTests(unittest.TestCase):
         res = evaluate_stops_preliminary(env, v, valid, orders, v["home"], 0, v["energy_wh"], 0.0)
         self.assertIsNotNone(res)
 
+    @_require_online
     def test_dynamic_enroute_insertion_after_commitment_point(self):
         from backend.operations import check_orders
 
@@ -141,6 +148,7 @@ class DpdptwTests(unittest.TestCase):
         # Non-overlapping terminal slots at P-A1.
         self.assertTrue(slots1[0][1] <= slots2[0][0] or slots2[0][1] <= slots1[0][0])
 
+    @_require_online
     def test_energy_feedback_reassigns_when_lower_layer_exceeds_reserve(self):
         from backend.operations import check_orders
 
@@ -187,6 +195,7 @@ class DpdptwTests(unittest.TestCase):
         self.assertGreaterEqual(env.workflow["dpdptw"]["energy_feedback_reroutes"], 1)
         self.assertTrue(any(e["event_type"] == "energy_feedback" for e in env.events))
 
+    @_require_online
     def test_excel_30_and_50_order_bursts_complete_within_budget(self):
         from pathlib import Path
         from time import perf_counter
@@ -217,6 +226,7 @@ class DpdptwTests(unittest.TestCase):
                 )
             )
 
+    @_require_online
     def test_urgent_orders_spread_across_idle_uavs_and_never_delayed_by_normal(self):
         from pathlib import Path
         from backend.operations import check_orders, read_excel
@@ -243,6 +253,7 @@ class DpdptwTests(unittest.TestCase):
             self.assertEqual(veh["route_stops"][0]["order_id"], oid)
         self.assertEqual(len(set(assigned_uavs)), 3)
 
+    @_require_online
     def test_orphaned_to_pickup_orders_are_requeued_and_dispatched(self):
         from backend.operations import check_orders
 
@@ -265,6 +276,7 @@ class DpdptwTests(unittest.TestCase):
         self.assertEqual(env.dispatch_pending(), ["ORPHAN-1"])
         self.assertEqual(flow["phase"], "to_pickup")
 
+    @_require_online
     def test_normal_order_cannot_preempt_onboard_important_delivery(self):
         from backend.operations import check_orders
 
@@ -304,6 +316,7 @@ class DpdptwTests(unittest.TestCase):
             self.assertLess(delivery_stops.index("IMP-1"), delivery_stops.index("NRM-1"))
         self.assertLessEqual(env.workflow["orders"]["IMP-1"]["plan"]["eta_s"], imp_eta_before)
 
+    @_require_online
     def test_urgent_and_important_preempt_unlocked_normal_orders(self):
         from backend.operations import check_orders
 
@@ -357,6 +370,7 @@ class DpdptwTests(unittest.TestCase):
             if flow["phase"] == "queued":
                 self.assertIsNone(flow["plan"])
 
+    @_require_online
     def test_tier_gate_blocks_normal_while_feasible_important_waits(self):
         from backend.operations import check_orders
 
@@ -382,6 +396,7 @@ class DpdptwTests(unittest.TestCase):
         self.assertEqual(env.workflow["orders"]["IMP-1"]["phase"], "queued")
         self.assertEqual(env.workflow["orders"]["NRM-1"]["phase"], "queued")
 
+    @_require_online
     def test_hub_battery_swap_replenishes_uav_quickly_and_recharges_depleted_pack(self):
         from backend.operations import check_orders
 
@@ -418,6 +433,7 @@ class DpdptwTests(unittest.TestCase):
         self.assertGreater(depleted_packs[0]["energy_wh"], energy_before_recharge)
         self.assertTrue(any(e["event_type"] == "battery_swapped" for e in env.events))
 
+    @_require_online
     def test_field_pad_battery_swap_at_delivery_point(self):
         from backend.operations import check_orders
 
@@ -461,6 +477,7 @@ class DpdptwTests(unittest.TestCase):
         self.assertEqual(len(charging_after), 1)
         self.assertLess(charging_after[0]["energy_wh"], 19.5)
 
+    @_require_online
     def test_strict_global_priority_delivery_order_50_orders(self):
         from pathlib import Path
         from backend.operations import check_orders, read_excel
