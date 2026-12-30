@@ -865,7 +865,8 @@ def run_rolling_horizon(env):
             k=int(cfg.get("regret_k", 2)),
             deadline_clock=min(total_deadline, perf_counter() + upper_budget),
         )
-        if perf_counter() < started + 0.4:
+        upper_solver = str(cfg.get("upper_solver", "alns")).lower()
+        if upper_solver == "alns" and perf_counter() < started + 0.4:
             plans = pair_alns(
                 env,
                 plans,
@@ -877,6 +878,41 @@ def run_rolling_horizon(env):
                 max_iter=int(cfg.get("alns_iterations", 12)),
                 deadline_clock=min(total_deadline, started + 0.4),
             )
+        elif upper_solver == "tabu" and perf_counter() < started + 0.4:
+            from .metaheuristics import pair_tabu_search
+
+            plans = pair_tabu_search(
+                env,
+                plans,
+                orders_by_id,
+                forbidden_pairs,
+                commits,
+                candidate_ids,
+                budget_s=alns_budget,
+                max_iter=int(cfg.get("tabu_iterations", 16)),
+                tabu_tenure=int(cfg.get("tabu_tenure", 5)),
+                deadline_clock=min(total_deadline, started + 0.4),
+            )
+        elif upper_solver == "ga" and perf_counter() < started + 0.4:
+            from .metaheuristics import pair_genetic_algorithm
+
+            plans = pair_genetic_algorithm(
+                env,
+                plans,
+                orders_by_id,
+                forbidden_pairs,
+                commits,
+                candidate_ids,
+                budget_s=alns_budget,
+                pop_size=int(cfg.get("ga_pop_size", 10)),
+                generations=int(cfg.get("ga_generations", 8)),
+                mutation_rate=float(cfg.get("ga_mutation_rate", 0.35)),
+                deadline_clock=min(total_deadline, started + 0.4),
+            )
+        elif upper_solver in ("regret2", "none"):
+            pass
+        elif perf_counter() < started + 0.4:
+            raise ValueError(f"Unknown D-PDPTW upper_solver: {upper_solver!r}")
 
         # Lower Layer: Prioritized Planning + Terminal Resource Locking + Speed Modulation.
         # Strict priority tier order first; within same tier, airborne/committed then longest mission first.

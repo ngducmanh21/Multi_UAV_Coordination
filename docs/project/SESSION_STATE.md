@@ -1,7 +1,23 @@
 # Trạng thái bàn giao
 
-Cập nhật 2026-12-16. Kiểm tra nhánh, thay đổi local và health trước khi
+Cập nhật 2026-12-30. Kiểm tra nhánh, thay đổi local và health trước khi
 tiếp tục một phiên.
+
+## Cập nhật Nhóm 2 (2026-12-30)
+
+- **Bổ sung thuật toán tầng trên D-PDPTW** (`core/online/metaheuristics.py`,
+  cờ `upper_solver` trong `core/online/pdptw.py`: `"regret2"`, `"alns"` mặc
+  định, `"tabu"`, `"ga"`), cùng cờ tùy chọn `force_3d_energy` trong
+  `core/online/hub_workflow.py` để benchmark công bằng trên cùng mô hình năng
+  lượng 3D và mạng 11 trạm đổi pin.
+- **Kiểm chứng:** `.\.venv\Scripts\python.exe -m unittest tests/test_metaheuristics.py tests/test_dpdptw.py -v`
+  đạt **16/16 tests OK**. Benchmark công bằng **5 phương pháp × 5 kịch bản =
+  25/25 lượt** (`scripts/benchmark_group2.py`) lưu tại
+  `docs/project/benchmark_group2_results.json`, toàn bộ `0` bước vi phạm giãn
+  cách `≥ 6 m`.
+- **Báo cáo sơ bộ Nhóm 2:** `docs/project/PRELIMINARY_REPORT_GROUP2.md` kèm
+  biểu đồ `docs/project/figures/fig9_group2_comparison.svg` và phân tích 6
+  tuyến hành lang xa nhất trên `CAMPUS_CORE`.
 
 ## Trạng thái hiện tại
 

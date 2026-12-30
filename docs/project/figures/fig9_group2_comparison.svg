@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 340" width="980" height="340" font-family="Segoe UI, Arial, sans-serif">
+<rect width="980" height="340" fill="#ffffff"/>
+<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">So sánh 5 phương pháp điều phối (cùng mô hình năng lượng 3D + 11 trạm đổi pin)</text>
+<text x="182.5" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">50 đơn · Makespan (thấp tốt hơn)</text>
+<line x1="50" y1="272" x2="315" y2="272" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="50" y1="222.0" x2="315" y2="222.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="44" y="226.0" text-anchor="end" font-size="10" fill="#64748b">525</text>
+<line x1="50" y1="172.0" x2="315" y2="172.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="44" y="176.0" text-anchor="end" font-size="10" fill="#64748b">1050</text>
+<line x1="50" y1="122.0" x2="315" y2="122.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="44" y="126.0" text-anchor="end" font-size="10" fill="#64748b">1575</text>
+<line x1="50" y1="72.0" x2="315" y2="72.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="44" y="76.0" text-anchor="end" font-size="10" fill="#64748b">2100</text>
+<rect x="63.7" y="94.8" width="36.6" height="177.2" rx="4" fill="#64748b"/>
+<text x="82.0" y="89.8" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">1861</text>
+<text x="82.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Greedy 3D</text>
+<rect x="114.0" y="120.2" width="36.6" height="151.8" rx="4" fill="#0ea5e9"/>
+<text x="132.2" y="115.2" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">1594</text>
+<text x="132.2" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Regret-2</text>
+<rect x="164.2" y="114.4" width="36.6" height="157.6" rx="4" fill="#10b981"/>
+<text x="182.5" y="109.4" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">1655</text>
+<text x="182.5" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Pair-ALNS</text>
+<rect x="214.5" y="94.6" width="36.6" height="177.4" rx="4" fill="#f59e0b"/>
+<text x="232.8" y="89.6" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">1863</text>
+<text x="232.8" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Tabu Search</text>
+<rect x="264.7" y="128.8" width="36.6" height="143.2" rx="4" fill="#8b5cf6"/>
+<text x="283.0" y="123.8" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">1504</text>
+<text x="283.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">GA</text>
+<text x="182.5" y="304" text-anchor="middle" font-size="10" fill="#64748b">giây (s)</text>
+<text x="502.5" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">50 đơn · Năng lượng / đơn (thấp tốt hơn)</text>
+<line x1="370" y1="272" x2="635" y2="272" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="370" y1="222.0" x2="635" y2="222.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="364" y="226.0" text-anchor="end" font-size="10" fill="#64748b">1</text>
+<line x1="370" y1="172.0" x2="635" y2="172.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="364" y="176.0" text-anchor="end" font-size="10" fill="#64748b">2</text>
+<line x1="370" y1="122.0" x2="635" y2="122.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="364" y="126.0" text-anchor="end" font-size="10" fill="#64748b">3</text>
+<line x1="370" y1="72.0" x2="635" y2="72.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="364" y="76.0" text-anchor="end" font-size="10" fill="#64748b">4</text>
+<rect x="383.7" y="105.1" width="36.6" height="166.9" rx="4" fill="#64748b"/>
+<text x="402.0" y="100.1" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">2.92</text>
+<text x="402.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Greedy 3D</text>
+<rect x="434.0" y="114.3" width="36.6" height="157.7" rx="4" fill="#0ea5e9"/>
+<text x="452.2" y="109.3" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">2.76</text>
+<text x="452.2" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Regret-2</text>
+<rect x="484.2" y="120.0" width="36.6" height="152.0" rx="4" fill="#10b981"/>
+<text x="502.5" y="115.0" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">2.66</text>
+<text x="502.5" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Pair-ALNS</text>
+<rect x="534.5" y="105.7" width="36.6" height="166.3" rx="4" fill="#f59e0b"/>
+<text x="552.8" y="100.7" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">2.91</text>
+<text x="552.8" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Tabu Search</text>
+<rect x="584.7" y="116.0" width="36.6" height="156.0" rx="4" fill="#8b5cf6"/>
+<text x="603.0" y="111.0" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">2.73</text>
+<text x="603.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">GA</text>
+<text x="502.5" y="304" text-anchor="middle" font-size="10" fill="#64748b">Wh/đơn</text>
+<text x="822.5" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Chèn khẩn · Max giao khẩn (thấp tốt hơn)</text>
+<line x1="690" y1="272" x2="955" y2="272" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="690" y1="222.0" x2="955" y2="222.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="684" y="226.0" text-anchor="end" font-size="10" fill="#64748b">162</text>
+<line x1="690" y1="172.0" x2="955" y2="172.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="684" y="176.0" text-anchor="end" font-size="10" fill="#64748b">325</text>
+<line x1="690" y1="122.0" x2="955" y2="122.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="684" y="126.0" text-anchor="end" font-size="10" fill="#64748b">488</text>
+<line x1="690" y1="72.0" x2="955" y2="72.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="684" y="76.0" text-anchor="end" font-size="10" fill="#64748b">650</text>
+<rect x="703.7" y="94.2" width="36.6" height="177.8" rx="4" fill="#64748b"/>
+<text x="722.0" y="89.2" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">578</text>
+<text x="722.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Greedy 3D</text>
+<rect x="754.0" y="203.1" width="36.6" height="68.9" rx="4" fill="#0ea5e9"/>
+<text x="772.2" y="198.1" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">224</text>
+<text x="772.2" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Regret-2</text>
+<rect x="804.2" y="191.7" width="36.6" height="80.3" rx="4" fill="#10b981"/>
+<text x="822.5" y="186.7" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">261</text>
+<text x="822.5" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Pair-ALNS</text>
+<rect x="854.5" y="209.8" width="36.6" height="62.2" rx="4" fill="#f59e0b"/>
+<text x="872.8" y="204.8" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">202</text>
+<text x="872.8" y="287.0" text-anchor="middle" font-size="10" fill="#334155">Tabu Search</text>
+<rect x="904.7" y="214.8" width="36.6" height="57.2" rx="4" fill="#8b5cf6"/>
+<text x="923.0" y="209.8" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">186</text>
+<text x="923.0" y="287.0" text-anchor="middle" font-size="10" fill="#334155">GA</text>
+<text x="822.5" y="304" text-anchor="middle" font-size="10" fill="#64748b">giây (s)</text>
+</svg>

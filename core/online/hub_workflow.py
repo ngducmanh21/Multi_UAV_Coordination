@@ -60,7 +60,7 @@ class HubWorkflowEnv(WorkflowEnv):
         if v.get("swapping"):
             return 0.0
         cfg = pdptw_config(self)
-        if not cfg.get("enabled"):
+        if not cfg.get("enabled") and not cfg.get("force_3d_energy"):
             return self.power(v, moving)
         load = sum(o["mass_kg"] for o in v["cargo"])
         if moving and v["edge"]:
