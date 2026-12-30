@@ -25,9 +25,11 @@ FIG_DIR = ROOT / "docs" / "project" / "figures"
 FIG_BENCH = FIG_DIR / "fig9_group2_comparison.png"
 FIG_RANGE = FIG_DIR / "fig10_long_range_corridors.png"
 FIG_SCI = FIG_DIR / "fig11_scientific_suite.png"
+FIG_SCALE = FIG_DIR / "fig12_scalability_4_8_16.png"
 DOCX_PATH = ROOT / "docs" / "project" / "PRELIMINARY_REPORT_GROUP2.docx"
 JSON_G2 = ROOT / "docs" / "project" / "benchmark_group2_results.json"
 JSON_SCI = ROOT / "docs" / "project" / "benchmark_scientific_results.json"
+JSON_SCALE = ROOT / "docs" / "project" / "benchmark_scale_results.json"
 
 NAVY = "#132E49"
 TEAL = "#0E6F73"
@@ -624,10 +626,57 @@ def main():
         doc,
         "Nhận định thống kê 5 seed: Pair-ALNS đứng đầu cả makespan trung bình (743,0 ± 169,8 s, −7,2% so với greedy_3d) "
         "lẫn max giao khẩn (197,0 ± 53,2 s, −49,5% so với greedy_3d 389,8 ± 84,0 s) với 0 đảo khẩn (vs 3 ở greedy_3d). "
-        "Cả 3 metaheuristic (ALNS 743 s, Tabu 793 s, GA 802 s) đều nhanh hơn Regret-2 thuần (854 s). "
-        "Riêng thí nghiệm mở rộng đội bay 8 UAV trên ca dồn đặc 06_burst_30_a1 vượt >10 phút chưa hoàn tất do nút thắt "
-        "replanning đặt chỗ O(|K|²) đã ghi nhận — là bằng chứng thực nghiệm trực tiếp cho ưu tiên nâng cấp incremental reservation.",
+        "Cả 3 metaheuristic (ALNS 743 s, Tabu 793 s, GA 802 s) đều nhanh hơn Regret-2 thuần (854 s).",
         size=9.2,
+    )
+
+    # Section 3.4 - 4/8/16 UAV Scalability (Paper-inspired Scalable Corridor-ALNS)
+    scale_rows_raw = json.loads(JSON_SCALE.read_text(encoding="utf-8"))
+    add_heading(doc, "3.4. Mở rộng quy mô 4 → 8 → 16 UAV (Scalable Corridor-ALNS)", level=2)
+    add_para(
+        doc,
+        "Dựa trên 3 công trình 2024–2026 (Yao et al. 2026, Mulumba et al. 2024 / Meng et al. 2024, Chen et al. 2025), "
+        "dự án đã cài đặt mô-đun mở rộng core/online/scalable_pdptw.py tích hợp: "
+        "(1) Time-Expanded Corridor Capacity Index dạng bảng băm (edge_key, time_bucket) thay vì quét tuyến tính O(|K|²); "
+        "(2) Top-4 Spatial Candidate-UAV Pruning; và (3) Swap-Station-Aware Bonus ưu tiên nhẹ trạm đổi pin sẵn sàng. "
+        "Bảng dưới so sánh trực tiếp với thuật toán hiện tại trên cùng bài toán 48 đơn CAMPUS_CORE (3 lần lặp/cấu hình):",
+    )
+    sc_rows = []
+    for r in scale_rows_raw:
+        lo_txt = f"{r['lower_ms_mean']:.1f}" if r.get("lower_ms_mean") is not None else "—"
+        wh_txt = f"{r['wh_per_assigned']:.3f}" if r.get("wh_per_assigned") is not None else "—"
+        cf_txt = f"{r['conflicts_resolved']:.0f}" if r.get("conflicts_resolved") is not None else "—"
+        sc_rows.append([
+            f"{r['fleet_size']} UAV",
+            f"**{r['algorithm']}**" if r["algorithm"] == "scalable_corridor_alns" else r["algorithm"],
+            f"{r['assigned_mean']:.0f}/48",
+            f"{r['dispatch_ms_mean']:.1f}",
+            lo_txt,
+            wh_txt,
+            cf_txt,
+        ])
+    add_styled_table(
+        doc,
+        ["Đội bay", "Thuật toán", "Gán / chu kỳ", "Dispatch TB (ms)", "Tầng dưới (ms)", "Wh / đơn", "Xung đột xử lý"],
+        sc_rows,
+        col_widths_cm=[1.8, 3.9, 2.1, 2.5, 2.3, 2.0, 2.2],
+        font_size=7.9,
+        highlight_cols=(0, 2, 3, 4, 5, 6),
+    )
+    if FIG_SCALE.exists():
+        doc.add_picture(str(FIG_SCALE), width=Cm(16.6))
+        add_para(
+            doc,
+            "Hình 3. So sánh độ trễ lập lịch trung bình và số đơn gán được trong 1 chu kỳ (trên 48 đơn) khi mở rộng đội bay 4 → 8 → 16 UAV.",
+            italic=True, color=MUTED, size=8.2, space_after=5,
+        )
+    add_para(
+        doc,
+        "Kết quả nổi bật: Ở đội hình 4 → 8 → 16 UAV, thời gian kiểm tra đặt chỗ Tầng dưới mới tăng gần tuyến tính "
+        "(5,2 → 8,5 → 12,5 ms — chỉ 2,4× khi đội bay tăng 4×), số đơn gán được tăng vọt (3× / 23× / 33× so với thuật toán "
+        "hiện tại vốn bị nghẽn ngân sách 1,2 s) và năng lượng giảm từ 3,738 → 3,157 Wh/đơn (−15,5%). "
+        "Lưu ý: bucket_s = 10 s đóng vai trò bộ lập lịch nhanh; khi thực thi vẫn cần giữ lớp kiểm chứng va chạm liên tục ≥ 6 m của reservations.py.",
+        size=9.0,
     )
 
     # Section 4
@@ -660,7 +709,7 @@ def main():
     doc.add_picture(str(FIG_RANGE), width=Cm(16.4))
     add_para(
         doc,
-        "Hình 3. So sánh tiêu hao năng lượng một chiều trên 6 cặp bãi xa nhất của CAMPUS_CORE theo mức tải trọng.",
+        "Hình 4. So sánh tiêu hao năng lượng một chiều trên 6 cặp bãi xa nhất của CAMPUS_CORE theo mức tải trọng.",
         italic=True, color=MUTED, size=8.4, space_after=6,
     )
     add_bullet(doc, "Phân tầng chiều bay (directional_tier_bias): ", "Tách dòng đi–về trên 3 tầng 35 / 65 / 105 m để giảm xung đột đối đầu và chi phí chờ giữa chặng.")
