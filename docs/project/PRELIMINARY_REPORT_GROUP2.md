@@ -35,6 +35,18 @@ Hệ thống [`core/online/pdptw.py`](../../core/online/pdptw.py), [`hub_workflo
 | **Học tăng cường (MARL)** | `Graph-MAPPO v2` mới chạy CPU pilot, chỉ học bước di chuyển | Chậm hơn heuristic về thời gian chờ (`+31,4%`) | Huấn luyện đa seed trên GPU NVIDIA thật và mở rộng sang học phân đơn/nhường trục |
 | **Hạ tầng triển khai** | Backend chạy local (`PostgreSQL` hoặc `-JsonOnly`) | Chưa có backend HTTPS public / UAV thật | Chuẩn hóa dữ liệu đo thực nghiệm công suất pin và triển khai backend HTTPS/PostgreSQL |
 
+### 1.3. Tổng quan nghiên cứu Trung Quốc và quốc tế (Literature Review)
+
+Bối cảnh *kinh tế tầm thấp* (*Low-Altitude Economy / 低空经济*) tại Trung Quốc (Meituan, SF Express, các nhóm Beihang, Tsinghua, GDUT, PolyU) thúc đẩy mạnh các mô hình giao hàng đô thị dùng mạng hành lang an toàn, tủ nhận hàng và trạm đổi pin tự động:
+
+| Công trình | Bài toán & Phương pháp chính | Điểm giao thoa / Bài học cho dự án |
+| --- | --- | --- |
+| **Mulumba et al. (2024)**, *Computers & OR* | Drone-assisted PDP giải bằng ALNS | Khẳng định ALNS là chuẩn metaheuristic mạnh cho ghép cặp nhận–trả có UAV |
+| **Meng et al. (2024)**, *EJOR* | Multi-visit drone-assisted PDPTW | Cơ sở lý thuyết cho `route_stops` đa điểm dừng có cửa sổ thời gian |
+| **Chen, Zheng & Zhang (2025)**, *Mathematics* 13(20):3243, `10.3390/math13203243` | Multi-Depot Battery Swapping Cabinet LRP (`BSC-LRP`), Improved Branch-and-Price | Hướng nâng cấp từ 11 trạm cố định sang tối ưu đồng thời vị trí & số khay pin |
+| **Yao, Ding & Zhao (2026)**, `arXiv:2608.11477` (case study Thâm Quyến) | Stochastic Corridor Time Network Capacity Planning, Benders decomposition | Trùng khớp bài toán đặt chỗ hành lang theo khung thời gian (Tầng dưới) |
+| **Pillac et al. (2013)**, *EJOR* 225(1):1–11 | Tổng quan Dynamic VRP & rolling-horizon | Nền tảng thiết kế cửa sổ trượt `ΔT = 10 s` và điểm cam kết |
+
 ---
 
 ## 2. Các yếu tố ảnh hưởng đến vận hành UAV
@@ -61,6 +73,16 @@ Hệ thống [`core/online/pdptw.py`](../../core/online/pdptw.py), [`hub_workflo
 Nhóm 2 chuẩn hóa **05 mô hình/thuật toán** chạy trên cùng engine `HubWorkflowEnv`, cùng đồ thị `CAMPUS_CORE`, cùng mô hình năng lượng 3D (`force_3d_energy = True`) và cùng mạng 11 trạm đổi pin qua cờ `upper_solver` trong [`core/online/pdptw.py`](../../core/online/pdptw.py) và [`metaheuristics.py`](../../core/online/metaheuristics.py):
 
 ### 3.1. Mô tả từng mô hình theo chuẩn Input / Problem / Output
+
+*(Ghi chú chi tiết cơ chế hoạt động từng bước của cả 5 thuật toán — **Greedy 3D**, **Regret-2 Insertion**, **Pair-ALNS**, **Tabu Search**, **Genetic Algorithm** cùng **Tầng dưới dùng chung** — đã được trình bày đầy đủ trong Mục 3.0 của bản Word [`PRELIMINARY_REPORT_GROUP2.docx`](PRELIMINARY_REPORT_GROUP2.docx).)*
+
+**Tóm tắt cơ chế hoạt động chính:**
+- **`Greedy 3D`:** duyệt đơn chờ → gán ngay cho UAV rảnh có chi phí cục bộ thấp nhất; độ phức tạp `O(|I|·|K|)`; không chèn động đa điểm và không tái sắp xếp lại.
+- **`Regret-2`:** duyệt theo tầng `urgent → important → normal`; tính `Regret(o) = (Δc2 − Δc1) + slack_boost`; chèn đơn có tiếc nuối lớn nhất vào UAV tốt nhất và cập nhật sàn ETA.
+- **`Pair-ALNS` (Ropke & Pisinger, 2006):** khởi tạo từ `Regret-2`; lặp *Destroy → Repair* (`12` vòng, `0,15 s`) với 3 toán tử phá hủy thích nghi (*Random*, *Worst-cost*, *Shaw relatedness*), tái chèn bằng `Regret-2`, chấp nhận kiểu Simulated Annealing (`T: 50 → 1`).
+- **`Tabu Search` (Glover, 1989/1990):** khởi tạo từ `Regret-2`; mỗi vòng (`max_iter=16`, `0,15 s`) lấy mẫu lân cận *Relocate* (tối đa 5 cặp) và *Inter-UAV Swap* (tối đa 4 cặp chéo), cấm lặp qua danh sách tabu (`tabu_tenure=5`) kèm tiêu chuẩn *aspiration* nếu phá kỷ lục toàn cục.
+- **`Genetic Algorithm` (Goldberg, 1989):** quần thể `pop_size=10` (hạt giống 0 từ `Regret-2`), `generations=8` trong `0,15 s`; chọn lọc giải đấu (`size=2`), lai ghép bảo toàn cặp (giữ 50% từ Parent A, chèn phần còn lại ưu tiên UAV của Parent B), đột biến gỡ–chèn lại 1–2 cặp (`p=0,35`), giữ lại cá thể tốt nhất (`elitism=1`).
+- **Tầng dưới dùng chung:** `Prioritized Planning` (giãn cách `≥ 6,0 m`, khóa bãi độc chiếm, giải xung đột 3 lớp: giảm tốc `[1,0 / 0,8 / 0,6]` → đổi nhánh → hoãn cất cánh `30/60/90 s`), `Energy Feedback` (`forbidden_pairs` khi pin dự kiến `< 15%`), và đổi pin nhanh `10 s`.
 
 | Mô hình | **Input** | **Problem (Cơ chế giải)** | **Output** |
 | --- | --- | --- | --- |
@@ -140,6 +162,33 @@ Nhóm 2 chuẩn hóa **05 mô hình/thuật toán** chạy trên cùng engine `H
    - **`regret2` (baseline đa điểm nhanh & sạch ưu tiên):** giữ **`0` đảo ưu tiên** trên 4/5 kịch bản, nhưng ở `05_mid_12_orders` makespan cao hơn `pair_alns` (`1025 s` vs. `950 s`) và `Wh/đơn` ở 50 đơn cao hơn `pair_alns` (`2,76` vs. `2,66`).
 4. **Đề xuất lựa chọn cuối cùng:** Chọn **`D-PDPTW Bi-Layer (Regret-2 + Pair-ALNS) + Mạng 11 trạm đổi pin`** làm cấu hình vận hành chuẩn (cân bằng nhất về năng lượng, độ trễ và kỷ luật ưu tiên). Có thể kích hoạt **`ga`** hoặc **`tabu_search`** như chế độ tối ưu mở rộng cho các ca tải nặng `≥ 50` đơn hoặc ca chèn đơn khẩn dày đặc.
 5. **Đối chứng với nhánh MARL (`Graph-MAPPO v2`):** đạt 15/16 phiên hoàn tất (ngang Heuristic, 0 deadlock), nhưng thời gian chờ cao hơn `+31,4%` và replanning 8 UAV còn chậm — nên hiện tại **Bi-Layer D-PDPTW + Battery Swap** vẫn là lựa chọn tối ưu cho vận hành chính.
+
+### 3.4. Bộ thực nghiệm khoa học bổ sung ([`benchmark_scientific_results.json`](benchmark_scientific_results.json))
+
+![Bộ thực nghiệm khoa học bổ sung](figures/fig11_scientific_suite.png)
+
+1. **Exact Optimality Gap (`4` đơn, `2` UAV tĩnh — duyệt toàn bộ `936` phương án khả thi trong `286,8 ms`):** nghiệm tối ưu toàn cục = **`1.925,18`**. Cả 4 bộ giải (`regret2`, `pair_alns`, `tabu_search`, `ga`) đều đạt **`0,0% gap`**.
+2. **Battery Swap Ablation (`07_shift_50_orders`, `pair_alns`, cùng năng lượng 3D):**
+
+| Cấu hình | Makespan (s) | Avg (s) | Wh/đơn | Sạc hub (s) | Đổi pin | Energy FB | Vi phạm |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `hub_charge_only` | 2047 | 820,3 | 2,964 | 2194 | 0 | 109 | 0 |
+| `swap_trigger_0.50` | 1696 | 931,2 | 2,753 | 24 | 8 | 17 | 0 |
+| `swap_trigger_0.65` | 1644 | 864,1 | 2,754 | 40 | 12 | **0** | 0 |
+| `swap_trigger_0.80` | **1591** | 858,3 | **2,600** | **23** | 17 | **0** | 0 |
+
+3. **Budget Sensitivity (`05_mid_12_orders`):** `Pair-ALNS` và `Tabu Search` đều đạt makespan tốt nhất ở mốc `0,30 s` (`847 s` và `843 s`); `GA` cải thiện rõ nhất ở `0,50 s` (`816 s`).
+4. **Multi-seed statistical benchmark (`5` seed × `5` phương pháp = `25` lượt, `mean ± std`):**
+
+| Phương pháp | Makespan (s) | Avg giao (s) | Max khẩn (s) | Wh/đơn | Tổng đảo khẩn |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| `greedy_3d` | 800,4 ± 56,2 | 436,2 ± 32,2 | 389,8 ± 84,0 | **3,720 ± 0,060** | 3 |
+| `regret2` | 854,2 ± 167,2 | 456,1 ± 50,8 | 212,2 ± 51,2 | 3,780 ± 0,280 | **0** |
+| **`pair_alns`** | **743,0 ± 169,8** | 460,5 ± 55,6 | **197,0 ± 53,2** | 3,790 ± 0,280 | **0** |
+| `tabu_search` | 792,6 ± 125,8 | 463,4 ± 68,5 | 201,0 ± 43,8 | 3,750 ± 0,370 | **0** |
+| `ga` | 801,6 ± 142,0 | 471,8 ± 71,7 | 205,2 ± 52,3 | 3,790 ± 0,350 | **0** |
+
+*Ghi chú mở rộng quy mô:* lượt thử `8 UAV` trên ca dồn đặc `06_burst_30_a1` vượt quá 10 phút CPU chưa hoàn tất do nút thắt replanning đặt chỗ `O(|K|²)`, xác nhận thực nghiệm nhu cầu nâng cấp *incremental reservation*.
 
 ---
 
