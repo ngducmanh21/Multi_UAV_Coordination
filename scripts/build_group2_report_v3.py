@@ -52,8 +52,8 @@ METHOD_LABELS = {
     "pair_alns": "**★ Pair-ALNS (Của nhóm)***",
     "tabu_search": "Tabu Search",
     "ga": "Di truyền (GA)",
-    "current_pair_alns": "Pair-ALNS hiện tại",
-    "scalable_corridor_alns": "**★ Corridor-ALNS (Của nhóm — mở rộng)***",
+    "current_pair_alns": "Pair-ALNS (chưa tăng tốc)",
+    "scalable_corridor_alns": "**★ Pair-ALNS nâng cấp***",
 }
 SWAP_LABELS = {
     "hub_charge_only": "Chỉ sạc tại trạm chính (Hub)",
@@ -297,9 +297,10 @@ def main():
         doc,
         "Tóm tắt điều hành:",
         "Báo cáo này giải thích cặn kẽ toàn bộ hệ thống điều phối nhiều UAV bằng tiếng Việt dễ hiểu, kèm ví dụ tính toán "
-        "cụ thể và bảng thông số thực tế. Nhóm đã cài đặt và so sánh công bằng **6 thuật toán** (Tham lam, Regret-2, "
-        "Pair-ALNS, Tabu Search, Di truyền GA và Corridor-ALNS mới theo hướng các bài báo 2024–2026) trên cùng mô hình pin 3D, "
-        "với **67 lượt chạy mô phỏng thật**, **duyệt chính xác 936 phương án** và thử nghiệm mở rộng từ **4 → 8 → 16 UAV**. "
+        "cụ thể và bảng thông số thực tế. Nhóm đã cài đặt và so sánh công bằng **5 thuật toán**: **★ Pair-ALNS (Của nhóm)*** "
+        "(gồm chế độ tiêu chuẩn cho 4 UAV và chế độ tăng tốc cho 8–16+ UAV) đối chứng với 4 thuật toán khác "
+        "(Tham lam, Regret-2, Tabu Search, Di truyền GA) trên cùng mô hình pin 3D, với **67 lượt chạy mô phỏng thật**, "
+        "**duyệt chính xác 936 phương án** và thử nghiệm mở rộng từ **4 → 8 → 16 UAV**. "
         "Tất cả đều giữ **0 lần vi phạm khoảng cách an toàn ≥ 6 m**.",
     )
 
@@ -311,7 +312,7 @@ def main():
         [
             ["Mục 1", "Bài toán, thông số Campus & mô hình pin", "Hiểu rõ luật chơi, kích thước bản đồ và công thức tính pin"],
             ["Mục 2", "Bốn yếu tố ảnh hưởng đến hiệu quả bay", "Ví dụ số thật: chở nặng 3 kg tốn pin gấp đôi bay rỗng"],
-            ["Mục 3", "Giải thích chi tiết từng thuật toán (6 thuật toán)", "Ví von đời thường, từng bước chạy, ví dụ minh họa & tham số thật"],
+            ["Mục 3", "Giải thích chi tiết từng thuật toán (5 thuật toán)", "Ví von đời thường, từng bước chạy, ví dụ minh họa & tham số thật"],
             ["Mục 4", "Toàn bộ kết quả chạy thử & bảng chấm điểm chọn lọc", "Giải nghĩa từng cột số, 25 lượt so sánh, 5 seed, đổi pin, 4→8→16 UAV"],
             ["Mục 5", "Tổng quan nghiên cứu Trung Quốc & quốc tế", "Đối chiếu 8 tài liệu thật, ghi rõ phần nào có/chưa có số % công bố"],
             ["Mục 6", "Tối ưu đường bay cho các tuyến xa", "6 cặp bãi xa nhất (tới 746 m) và 3 giải pháp giảm tốn pin"],
@@ -394,13 +395,13 @@ def main():
     )
 
     # SECTION 3 - DEEP PLAIN-VIETNAMESE ALGORITHM EXPLANATIONS
-    h1(doc, "3. Giải thích chi tiết cách hoạt động của 6 thuật toán")
+    h1(doc, "3. Giải thích chi tiết cách hoạt động của 5 thuật toán")
     callout(
         doc,
         "Quy ước đánh dấu thuật toán của đề tài:",
-        "Các dòng **tô nền xanh ngọc, in đậm và có dấu ★ ...*** là **thuật toán chính của đề tài nhóm mình** "
-        "(**Pair-ALNS*** cho đội hình 4 UAV mặc định và **Corridor-ALNS*** cho bản mở rộng 8–16+ UAV). "
-        "Các thuật toán còn lại (Tham lam, Regret-2, Tabu Search, Di truyền GA) là **thuật toán đối chứng** để so sánh khách quan.",
+        "Nhóm chỉ đề xuất **1 thuật toán duy nhất**: **★ Pair-ALNS (Của nhóm)*** — được **tô nền xanh ngọc, in đậm và gắn dấu ★ ...***. "
+        "Khi đội bay đông (8–16+ UAV), chính thuật toán này bật thêm **chế độ tăng tốc** (lọc 4 UAV gần nhất + bảng tra giữ đường 10 s). "
+        "4 thuật toán còn lại (Tham lam, Regret-2, Tabu Search, Di truyền GA) là **thuật toán đối chứng** để so sánh khách quan.",
     )
     para(
         doc,
@@ -455,32 +456,27 @@ def main():
     bullet(doc, "Bước 4 (Đột biến & giữ quán quân): ", "Với xác suất **35%**, gỡ 1–2 đơn và chèn lại ngẫu nhiên để tạo ý tưởng mới. Luôn giữ lại **1 phương án tốt nhất** không bị mất sang thế hệ sau (tối đa **8 thế hệ trong 0,15 giây**).")
     bullet(doc, "Điểm mạnh / yếu: ", "Đa dạng hóa tốt nhất → **xong cả ca 50 đơn nhanh nhất (1.504 giây, nhanh hơn Tham lam 19,2%)** và giao đơn khẩn động nhanh nhất (**186 giây**). Nhược điểm: tốn sức đánh giá 10 phương án mỗi thế hệ nên dễ bị cắt sớm khi nghẽn 1 bãi như ca 30 đơn dồn A1.")
 
-    # 3.6 Scalable Corridor-ALNS
-    h3(doc, "3.6. ★ Thuật toán 6: Corridor-ALNS* (Của đề tài mình — Mở rộng 8, 16+ UAV)")
-    para(doc, "Khi đội bay tăng từ 4 lên 16 chiếc, cách làm cũ chậm lại vì phải xét hết 16 UAV cho từng đơn và so từng cặp UAV để tránh va chạm. Corridor-ALNS giải quyết tận gốc bằng **3 nâng cấp** học từ các bài báo 2024–2026:", bold_prefix="Vì sao cần bản mới: ")
-    bullet(doc, "Nâng cấp 1 — Chỉ xét 4 UAV tiềm năng nhất (Top-4 Pruning): ", "Trước khi tính toán chi tiết, lọc nhanh theo khoảng cách + lượng pin + số đơn đang cầm để chỉ giữ 4 UAV phù hợp nhất cho mỗi đơn. Nhờ đó 16 UAV cũng chỉ tốn công gần bằng 4 UAV.")
-    bullet(doc, "Nâng cấp 2 — Bảng tra giữ đường theo khung giờ (Time-Expanded Index): ", "Chia thời gian thành từng ô 10 giây. Mỗi đoạn đường bay và mỗi bãi đáp ghi thẳng vào bảng băm xem khung giờ đó đã có ai dùng chưa. Kiểm tra va chạm chỉ mất **5–12 ms** thay vì so từng cặp UAV.")
-    bullet(doc, "Nâng cấp 3 — Ưu tiên nhẹ bãi có sẵn pin đầy: ", "Nếu UAV đang dưới 75% pin và tuyến đi qua bãi có trạm đổi pin sẵn sàng, cộng một điểm thưởng nhỏ để đội bay luôn duy trì pin khỏe.")
+    # Upgrade mode inside our single algorithm
+    bullet(doc, "Chế độ nâng cấp khi mở rộng 8, 16+ UAV (tích hợp trong cùng ★ Pair-ALNS*): ", "Không phải thuật toán khác mà là **3 bước tăng tốc** bật lên khi đội bay đông: (1) **lọc nhanh 4 UAV gần và còn nhiều pin nhất** cho mỗi đơn thay vì xét cả 16 chiếc; (2) **bảng tra giữ đường theo từng ô 10 giây** (kiểm tra va chạm chỉ mất 5–12 ms thay vì so từng cặp UAV); và (3) **ưu tiên nhẹ bãi có sẵn pin đầy** khi UAV dưới 75% pin.")
 
-    # 3.7 Parameter comparison table
-    h2(doc, "3.7. Bảng tham số thực tế đang dùng trong mã nguồn")
+    # 3.6 Parameter comparison table
+    h2(doc, "3.6. Bảng tham số thực tế đang dùng trong mã nguồn")
     table(
         doc,
         ["Thuật toán", "Tệp mã nguồn", "Tham số chính", "Thời gian cho phép"],
         [
             ["Tham lam (Greedy)", "hub_workflow.py", "Không có vòng cải tiến, không ghép khác bãi", "Tức thời"],
             ["Regret-2", "core/online/pdptw.py", "k = 2, cửa sổ ≤ 16 đơn, tối đa 3 đơn/UAV", "≤ 0,25 s"],
-            ["**★ Pair-ALNS***", "core/online/pdptw.py", "12 vòng, 3 mẹo rút (1–3 cặp), T: 50 → 1", "≤ 0,15 s"],
+            ["**★ Pair-ALNS (Của nhóm)***", "pdptw.py / scalable_pdptw.py", "12 vòng, 3 mẹo rút (1–3 cặp), T: 50 → 1; bản nâng cấp thêm Top-4 UAV & ô giờ 10 s", "≤ 0,15 s"],
             ["Tabu Search", "core/online/metaheuristics.py", "16 vòng, sổ cấm 5 vòng, 5 relocate + 4 swap", "≤ 0,15 s"],
             ["Di truyền (GA)", "core/online/metaheuristics.py", "10 phương án, 8 thế hệ, đột biến 35%, giữ top 1", "≤ 0,15 s"],
-            ["**★ Corridor-ALNS***", "core/online/scalable_pdptw.py", "Top-4 UAV, ô giờ 10 s, 10 vòng ALNS nhanh", "≤ 0,12 s (ALNS)"],
         ],
-        widths=[3.0, 4.6, 6.7, 2.6],
+        widths=[3.4, 4.6, 6.4, 2.5],
         size=7.9,
         center=(3,),
     )
 
-    h3(doc, "3.8. Tầng dưới dùng chung (Người gác cổng an toàn)")
+    h3(doc, "3.7. Tầng dưới dùng chung (Người gác cổng an toàn)")
     para(
         doc,
         "Mọi kế hoạch do Tầng trên đề xuất đều phải đi qua **3 lớp bảo vệ** trước khi UAV được phép cất cánh: "
@@ -596,15 +592,44 @@ def main():
     doc.add_picture(str(FIG_SCALE), width=Cm(16.6))
     para(doc, "Hình 3. Khi tăng đội bay lên 8 và 16 chiếc, thuật toán hiện tại bị nghẽn ngân sách 1,2 giây nên chỉ kịp gán 1/48 đơn; bản Corridor-ALNS gán tới 23–33/48 đơn, bước giữ đường chỉ tăng từ 5,2 ms → 12,5 ms và tiền điện giảm 15,5% (3,738 → 3,157 Wh/đơn).", italic=True, color=MUTED, size=8.1)
 
-    h2(doc, "4.4. Bảng chọn nhanh thuật toán theo tình huống thực tế")
+    h2(doc, "4.4. Tóm tắt trực diện: ★ Pair-ALNS (Của nhóm)* hơn / kém các thuật toán khác bao nhiêu %?")
+    p_alns_ms = ms_sum["pair_alns"]
+    c50 = {(r["scenario"], r["method"]): r for r in g2_rows}
+    alns_50 = c50[("07_shift_50_orders", "pair_alns")]
+
+    def _pct(ours, other):
+        val = 100.0 * (ours - other) / other
+        return f"{val:+.1f}%"
+
+    delta_rows = []
+    for other_k in ("greedy_3d", "regret2", "tabu_search", "ga"):
+        o_ms = ms_sum[other_k]
+        o_50 = c50[("07_shift_50_orders", other_k)]
+        delta_rows.append([
+            f"So với {METHOD_LABELS[other_k]}",
+            _pct(p_alns_ms["makespan_s"]["mean"], o_ms["makespan_s"]["mean"]),
+            _pct(p_alns_ms["max_urgent_s"]["mean"], o_ms["max_urgent_s"]["mean"]),
+            _pct(alns_50["wh_per_order"], o_50["wh_per_order"]),
+            f"0 vs {o_ms['inv_urgent_total']}",
+        ])
     table(
         doc,
-        ["Tình huống vận hành", "Nên chọn thuật toán nào?", "Lý do ngắn gọn"],
+        ["Đối chiếu (số âm = của nhóm tốt hơn)", "Tổng TG (5 bộ đơn)", "Khẩn max (5 bộ đơn)", "Wh/đơn (50 đơn)", "Đơn khẩn bị đảo"],
+        delta_rows,
+        widths=[4.9, 3.0, 3.2, 2.9, 2.9],
+        size=8.0,
+        center=(1, 2, 3, 4),
+    )
+
+    h2(doc, "4.5. Bảng chọn nhanh theo tình huống thực tế")
+    table(
+        doc,
+        ["Tình huống vận hành", "Nên chọn phương án nào?", "Lý do ngắn gọn"],
         [
             ["Ca thường 4 UAV (mặc định)", "**★ Pair-ALNS + Đổi pin***", "Cân bằng tốt nhất: 743 s TB, 197 s đơn khẩn, 2,66 Wh/đơn (50 đơn)"],
+            ["Đội bay lớn (8, 16+ UAV)", "**★ Pair-ALNS nâng cấp***", "Gán gấp 23–33 lần, bước giữ đường vẫn chỉ 8,5–12,5 ms"],
             ["Ca rất đông (≥ 50 đơn)", "Di truyền (GA)", "Xong cả ca nhanh nhất (1.504 s) và giao khẩn động rất nhanh (186 s)"],
             ["Nhiều đơn khẩn chen bất ngờ", "Tabu Search", "Xong ca chèn khẩn nhanh nhất (779 s), độ ổn định đơn khẩn cao nhất"],
-            ["Đội bay lớn (8, 16+ UAV)", "**★ Corridor-ALNS***", "Gán gấp 23–33 lần, bước giữ đường vẫn chỉ 8,5–12,5 ms"],
             ["Cần đối chiếu làm nền", "Tham lam / Regret-2", "Dễ hiểu, tính rất nhanh, dùng làm thước đo so sánh"],
         ],
         widths=[4.6, 4.7, 7.6],
