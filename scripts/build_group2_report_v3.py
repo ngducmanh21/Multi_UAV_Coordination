@@ -49,11 +49,11 @@ SCENARIO_LABELS = {
 METHOD_LABELS = {
     "greedy_3d": "Tham lam (Greedy)",
     "regret2": "Regret-2",
-    "pair_alns": "Pair-ALNS",
+    "pair_alns": "**★ Pair-ALNS (Của nhóm)***",
     "tabu_search": "Tabu Search",
     "ga": "Di truyền (GA)",
     "current_pair_alns": "Pair-ALNS hiện tại",
-    "scalable_corridor_alns": "Corridor-ALNS (mới)",
+    "scalable_corridor_alns": "**★ Corridor-ALNS (Của nhóm — mở rộng)***",
 }
 SWAP_LABELS = {
     "hub_charge_only": "Chỉ sạc tại trạm chính (Hub)",
@@ -193,7 +193,7 @@ def callout(doc, title, text, bg=BG_TEAL, border_hex=TEAL):
     doc.add_paragraph().paragraph_format.space_after = Pt(3)
 
 
-def table(doc, headers, rows, widths=None, size=8.0, center=()):
+def table(doc, headers, rows, widths=None, size=8.0, center=(), highlight_substr=("★",)):
     tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
@@ -209,7 +209,9 @@ def table(doc, headers, rows, widths=None, size=8.0, center=()):
         r = p.add_run(h)
         r.font.name = "Segoe UI"; r.bold = True; r.font.size = Pt(size); r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
     for r_idx, row_data in enumerate(rows):
-        bg = BG_SOFT if r_idx % 2 == 1 else "FFFFFF"
+        row_text = " ".join(str(x) for x in row_data)
+        is_ours = any(tok in row_text for tok in highlight_substr)
+        bg = BG_TEAL if is_ours else (BG_SOFT if r_idx % 2 == 1 else "FFFFFF")
         for c_idx, val in enumerate(row_data):
             c = tbl.rows[r_idx + 1].cells[c_idx]
             _shade(c, bg)
@@ -393,6 +395,13 @@ def main():
 
     # SECTION 3 - DEEP PLAIN-VIETNAMESE ALGORITHM EXPLANATIONS
     h1(doc, "3. Giải thích chi tiết cách hoạt động của 6 thuật toán")
+    callout(
+        doc,
+        "Quy ước đánh dấu thuật toán của đề tài:",
+        "Các dòng **tô nền xanh ngọc, in đậm và có dấu ★ ...*** là **thuật toán chính của đề tài nhóm mình** "
+        "(**Pair-ALNS*** cho đội hình 4 UAV mặc định và **Corridor-ALNS*** cho bản mở rộng 8–16+ UAV). "
+        "Các thuật toán còn lại (Tham lam, Regret-2, Tabu Search, Di truyền GA) là **thuật toán đối chứng** để so sánh khách quan.",
+    )
     para(
         doc,
         "Điểm chung của hệ thống là chia làm **hai tầng rõ ràng**: **Tầng trên** quyết định *“UAV nào nhận đơn nào và đi "
@@ -419,7 +428,7 @@ def main():
     bullet(doc, "Điểm mạnh / yếu: ", "Giữ thứ tự ưu tiên cực sạch (**0 lần đảo trên 4/5 ca**). Nhược điểm: đã xếp xong là không quay lại chỉnh sửa nên vẫn còn có thể tối ưu thêm.")
 
     # 3.3 Pair-ALNS
-    h3(doc, "3.3. Thuật toán 3: Pair-ALNS (Phá ra xếp lại thích nghi — Mặc định)")
+    h3(doc, "3.3. ★ Thuật toán 3: Pair-ALNS* (Của đề tài mình — Mặc định)")
     para(doc, "Giống một người xếp hàng thông minh: sau khi Regret-2 xếp tạm xong, nó thử **rút ra 1–3 cặp đơn Thường** rồi xếp lại theo cách khác xem có gọn hơn, ít tốn pin hơn không. Mẹo nào hay giúp tiết kiệm thì nó sẽ tự “tăng điểm ưu tiên” để dùng mẹo đó nhiều hơn.", bold_prefix="Ví von dễ hiểu: ")
     bullet(doc, "Bước 1 (Khởi tạo): ", "Lấy kế hoạch ban đầu từ **Regret-2**. Tuyệt đối **không chạm vào** đơn Khẩn, đơn Quan trọng hay đoạn UAV đang bay dở.")
     bullet(doc, "Bước 2 (Rút đơn — 3 mẹo): ", "Chọn 1 trong 3 cách để gỡ 1–3 cặp (lấy, trả) mức Thường: (a) **Rút ngẫu nhiên** để thử hướng mới; (b) **Rút cặp xấu nhất** (quãng đường quá dài hoặc sát hạn giao); (c) **Rút nhóm gần nhau** (các đơn có điểm lấy và điểm trả nằm cạnh nhau để dễ ghép gọn lại).")
@@ -447,7 +456,7 @@ def main():
     bullet(doc, "Điểm mạnh / yếu: ", "Đa dạng hóa tốt nhất → **xong cả ca 50 đơn nhanh nhất (1.504 giây, nhanh hơn Tham lam 19,2%)** và giao đơn khẩn động nhanh nhất (**186 giây**). Nhược điểm: tốn sức đánh giá 10 phương án mỗi thế hệ nên dễ bị cắt sớm khi nghẽn 1 bãi như ca 30 đơn dồn A1.")
 
     # 3.6 Scalable Corridor-ALNS
-    h3(doc, "3.6. Thuật toán 6: Corridor-ALNS (Bản mở rộng cho 8, 16+ UAV — Mới viết thêm)")
+    h3(doc, "3.6. ★ Thuật toán 6: Corridor-ALNS* (Của đề tài mình — Mở rộng 8, 16+ UAV)")
     para(doc, "Khi đội bay tăng từ 4 lên 16 chiếc, cách làm cũ chậm lại vì phải xét hết 16 UAV cho từng đơn và so từng cặp UAV để tránh va chạm. Corridor-ALNS giải quyết tận gốc bằng **3 nâng cấp** học từ các bài báo 2024–2026:", bold_prefix="Vì sao cần bản mới: ")
     bullet(doc, "Nâng cấp 1 — Chỉ xét 4 UAV tiềm năng nhất (Top-4 Pruning): ", "Trước khi tính toán chi tiết, lọc nhanh theo khoảng cách + lượng pin + số đơn đang cầm để chỉ giữ 4 UAV phù hợp nhất cho mỗi đơn. Nhờ đó 16 UAV cũng chỉ tốn công gần bằng 4 UAV.")
     bullet(doc, "Nâng cấp 2 — Bảng tra giữ đường theo khung giờ (Time-Expanded Index): ", "Chia thời gian thành từng ô 10 giây. Mỗi đoạn đường bay và mỗi bãi đáp ghi thẳng vào bảng băm xem khung giờ đó đã có ai dùng chưa. Kiểm tra va chạm chỉ mất **5–12 ms** thay vì so từng cặp UAV.")
@@ -461,10 +470,10 @@ def main():
         [
             ["Tham lam (Greedy)", "hub_workflow.py", "Không có vòng cải tiến, không ghép khác bãi", "Tức thời"],
             ["Regret-2", "core/online/pdptw.py", "k = 2, cửa sổ ≤ 16 đơn, tối đa 3 đơn/UAV", "≤ 0,25 s"],
-            ["Pair-ALNS", "core/online/pdptw.py", "12 vòng, 3 mẹo rút (1–3 cặp), T: 50 → 1", "≤ 0,15 s"],
+            ["**★ Pair-ALNS***", "core/online/pdptw.py", "12 vòng, 3 mẹo rút (1–3 cặp), T: 50 → 1", "≤ 0,15 s"],
             ["Tabu Search", "core/online/metaheuristics.py", "16 vòng, sổ cấm 5 vòng, 5 relocate + 4 swap", "≤ 0,15 s"],
             ["Di truyền (GA)", "core/online/metaheuristics.py", "10 phương án, 8 thế hệ, đột biến 35%, giữ top 1", "≤ 0,15 s"],
-            ["Corridor-ALNS", "core/online/scalable_pdptw.py", "Top-4 UAV, ô giờ 10 s, 10 vòng ALNS nhanh", "≤ 0,12 s (ALNS)"],
+            ["**★ Corridor-ALNS***", "core/online/scalable_pdptw.py", "Top-4 UAV, ô giờ 10 s, 10 vòng ALNS nhanh", "≤ 0,12 s (ALNS)"],
         ],
         widths=[3.0, 4.6, 6.7, 2.6],
         size=7.9,
@@ -481,10 +490,12 @@ def main():
     )
 
     # SECTION 4 - RESULTS
-    h1(doc, "4. Toàn bộ kết quả chạy thử & phân tích dễ hiểu")
+    h1(doc, "4. Toàn bộ kết quả chạy thử & so sánh với thuật toán khác")
     para(
         doc,
-        "Để đọc nhanh các bảng số bên dưới: **Tổng (s)** = thời gian hoàn thành cả ca *(càng nhỏ càng tốt)*; "
+        "Trong mọi bảng bên dưới, **dòng nền xanh ngọc có dấu ★ ...*** là **thuật toán của đề tài nhóm mình**; "
+        "các dòng còn lại là thuật toán khác dùng để đối chứng. "
+        "Giải nghĩa nhanh: **Tổng (s)** = thời gian hoàn thành cả ca *(càng nhỏ càng tốt)*; "
         "**TB (s)** = thời gian giao trung bình mỗi đơn; **Khẩn max (s)** = đơn thuốc khẩn giao chậm nhất; "
         "**Bị đảo (K, QT)** = số lần đơn thường lại giao trước đơn Khẩn/Quan trọng *(0 là hoàn hảo)*; "
         "**Wh/đơn** = lượng điện trung bình tốn cho 1 đơn *(càng nhỏ càng tiết kiệm)*.",
@@ -541,7 +552,7 @@ def main():
     ms_sum = sci["multiseed_summary"]
     ms_rows = [
         [
-            f"**{METHOD_LABELS[mk]}**" if mk == "pair_alns" else METHOD_LABELS[mk],
+            METHOD_LABELS[mk],
             f"{ms_sum[mk]['makespan_s']['mean']:.1f} ± {ms_sum[mk]['makespan_s']['std']:.1f}",
             f"{ms_sum[mk]['avg_delivery_s']['mean']:.1f} ± {ms_sum[mk]['avg_delivery_s']['std']:.1f}",
             f"{ms_sum[mk]['max_urgent_s']['mean']:.1f} ± {ms_sum[mk]['max_urgent_s']['std']:.1f}",
@@ -565,7 +576,7 @@ def main():
     sc_rows = [
         [
             f"{r['fleet_size']} UAV",
-            f"**{METHOD_LABELS[r['algorithm']]}**" if r["algorithm"] == "scalable_corridor_alns" else METHOD_LABELS[r["algorithm"]],
+            METHOD_LABELS[r["algorithm"]],
             f"{r['assigned_mean']:.0f}/48",
             f"{r['dispatch_ms_mean']:.1f}",
             f"{r['lower_ms_mean']:.1f}" if r.get("lower_ms_mean") is not None else "—",
@@ -590,11 +601,11 @@ def main():
         doc,
         ["Tình huống vận hành", "Nên chọn thuật toán nào?", "Lý do ngắn gọn"],
         [
-            ["Ca thường 4 UAV (mặc định)", "**Regret-2 + Pair-ALNS + Đổi pin**", "Cân bằng tốt nhất: 743 s TB, 197 s đơn khẩn, 2,66 Wh/đơn (50 đơn)"],
-            ["Ca rất đông (≥ 50 đơn)", "**Di truyền (GA)**", "Xong cả ca nhanh nhất (1.504 s) và giao khẩn động rất nhanh (186 s)"],
-            ["Nhiều đơn khẩn chen bất ngờ", "**Tabu Search**", "Xong ca chèn khẩn nhanh nhất (779 s), độ ổn định đơn khẩn cao nhất"],
-            ["Đội bay lớn (8, 16+ UAV)", "**Corridor-ALNS**", "Gán gấp 23–33 lần, bước giữ đường vẫn chỉ 8,5–12,5 ms"],
-            ["Cần đối chiếu làm nền", "**Tham lam / Regret-2**", "Dễ hiểu, tính rất nhanh, dùng làm thước đo so sánh"],
+            ["Ca thường 4 UAV (mặc định)", "**★ Pair-ALNS + Đổi pin***", "Cân bằng tốt nhất: 743 s TB, 197 s đơn khẩn, 2,66 Wh/đơn (50 đơn)"],
+            ["Ca rất đông (≥ 50 đơn)", "Di truyền (GA)", "Xong cả ca nhanh nhất (1.504 s) và giao khẩn động rất nhanh (186 s)"],
+            ["Nhiều đơn khẩn chen bất ngờ", "Tabu Search", "Xong ca chèn khẩn nhanh nhất (779 s), độ ổn định đơn khẩn cao nhất"],
+            ["Đội bay lớn (8, 16+ UAV)", "**★ Corridor-ALNS***", "Gán gấp 23–33 lần, bước giữ đường vẫn chỉ 8,5–12,5 ms"],
+            ["Cần đối chiếu làm nền", "Tham lam / Regret-2", "Dễ hiểu, tính rất nhanh, dùng làm thước đo so sánh"],
         ],
         widths=[4.6, 4.7, 7.6],
         size=8.0,
