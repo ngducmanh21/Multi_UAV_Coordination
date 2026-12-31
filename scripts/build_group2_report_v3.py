@@ -590,7 +590,7 @@ def main():
         center=(0, 2, 3, 4, 5, 6),
     )
     doc.add_picture(str(FIG_SCALE), width=Cm(16.6))
-    para(doc, "Hình 3. Khi tăng đội bay lên 8 và 16 chiếc, thuật toán hiện tại bị nghẽn ngân sách 1,2 giây nên chỉ kịp gán 1/48 đơn; bản Corridor-ALNS gán tới 23–33/48 đơn, bước giữ đường chỉ tăng từ 5,2 ms → 12,5 ms và tiền điện giảm 15,5% (3,738 → 3,157 Wh/đơn).", italic=True, color=MUTED, size=8.1)
+    para(doc, "Hình 3. Khi tăng đội bay lên 8 và 16 chiếc, bản chưa tăng tốc bị nghẽn ngân sách 1,2 giây nên chỉ kịp gán 1/48 đơn; bản Pair-ALNS nâng cấp gán tới 23–33/48 đơn, bước giữ đường chỉ tăng từ 5,2 ms → 12,5 ms và tiền điện giảm 15,5% (3,738 → 3,157 Wh/đơn).", italic=True, color=MUTED, size=8.1)
 
     h2(doc, "4.4. Tóm tắt trực diện: ★ Pair-ALNS (Của nhóm)* hơn / kém các thuật toán khác bao nhiêu %?")
     p_alns_ms = ms_sum["pair_alns"]
@@ -651,7 +651,7 @@ def main():
             ["**Mulumba, Najy & Diabat (2024)**\nComputers & OR, Vol. 161", "Xe tải kết hợp UAV lấy–giao hàng, giải bằng ALNS", "Chứng minh ALNS giải nhanh và ổn định trên nhiều bộ mẫu so với cách tối ưu chính xác (số % chi tiết nằm trong bản gốc trả phí)", "Khẳng định Pair-ALNS là chuẩn mạnh cho bài toán lấy–giao"],
             ["**Meng et al. (2024)**\nEuropean J. Operational Research", "UAV ghé nhiều điểm lấy–giao có hạn giờ trong 1 chuyến", "Cho thấy gom nhiều điểm dừng giúp tận dụng tốt pin và tải trọng hơn bay từng đơn lẻ", "Cơ sở lý thuyết cho chuỗi nhiều điểm dừng của nhóm"],
             ["**Chen, Zheng & Zhang (2025)**\nMathematics 13(20):3243 (TQ)", "Vừa chọn chỗ đặt tủ đổi pin, vừa xếp đường giao hàng (Diệc Trang, Bắc Kinh & mẫu 7 nút)", "Branch-and-Price cải tiến giảm sai lệch so với nghiệm tối ưu khi tối ưu đồng thời vị trí tủ và lộ trình", "Định hướng nâng cấp: tối ưu chỗ đặt & số khay pin cho 11 trạm"],
-            ["**Yao, Ding & Zhao (2026)**\narXiv:2608.11477 (Thâm Quyến)", "Đặt trước sức chứa hành lang bay theo khung giờ khi nhu cầu biến động", "Thử nghiệm tại Thâm Quyến: chỗ đặt tập trung ở trục trung tâm; nhu cầu & giá quyết định *lượng* giữ chỗ nhiều hơn *hướng* bay", "Cảm hứng trực tiếp cho bảng giữ chỗ theo khung giờ của Corridor-ALNS"],
+            ["**Yao, Ding & Zhao (2026)**\narXiv:2608.11477 (Thâm Quyến)", "Đặt trước sức chứa hành lang bay theo khung giờ khi nhu cầu biến động", "Thử nghiệm tại Thâm Quyến: chỗ đặt tập trung ở trục trung tâm; nhu cầu & giá quyết định *lượng* giữ chỗ nhiều hơn *hướng* bay", "Cảm hứng trực tiếp cho bảng giữ chỗ theo khung giờ của Pair-ALNS nâng cấp"],
             ["**Pillac et al. (2013)**\nEJOR 225(1):1–11", "Tổng quan bài toán giao hàng động thời gian thực", "Chuẩn hóa cách lập lịch cửa sổ trượt (rolling-horizon) và khóa đoạn đã cam kết", "Nền tảng thiết kế chu kỳ 10 giây của dự án"],
         ],
         widths=[3.9, 4.1, 4.9, 4.0],
@@ -721,7 +721,7 @@ def main():
         doc,
         ["Giai đoạn", "Việc cần làm", "Mục tiêu đầu ra"],
         [
-            ["Giai đoạn 1 (Ngắn hạn)", "Tích hợp Corridor-ALNS vào vòng bay khép kín cho 8 & 16 UAV; tăng lên 10–30 bộ đơn ngẫu nhiên", "Kiểm chứng bay từ t=0 đến hết ca với đội bay lớn"],
+            ["Giai đoạn 1 (Ngắn hạn)", "Tích hợp chế độ Pair-ALNS nâng cấp vào vòng bay khép kín cho 8 & 16 UAV; tăng lên 10–30 bộ đơn ngẫu nhiên", "Kiểm chứng bay từ t=0 đến hết ca với đội bay lớn"],
             ["Giai đoạn 2 (Trung hạn)", "Bổ sung tìm đường A* theo năng lượng thực; chèn trạm đổi pin chủ động cho tuyến xa; tối ưu vị trí trạm theo Chen (2025)", "Giảm thêm điện năng tuyến dài & thời gian chờ đổi pin"],
             ["Giai đoạn 3 (Dài hạn)", "Đo dữ liệu pin & gió từ UAV thật; huấn luyện AI đồ thị (Graph-MAPPO) trên GPU NVIDIA", "Đưa thuật toán sát thực tế đô thị hơn"],
         ],
